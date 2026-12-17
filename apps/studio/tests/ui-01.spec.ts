@@ -39,7 +39,14 @@ test("library interactions and boundaries", async ({ page }) => {
   await expect(page.getByText("3 bytes selected")).toBeVisible();
   await button("Remove file").click();
   await button("Next page").click();
-  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(page.getByText("Page 2 of 3")).toBeVisible();
+  await button("Next page").click();
+  await expect(page.getByText("Page 3 of 3")).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Solar system estimator", exact: true }),
+  ).toBeVisible();
+  await expect(button("Next page")).toBeDisabled();
+  await button("Previous page").click();
   await button("Previous page").click();
   const state = page.getByRole("combobox", { name: "Display" });
   await state.click();
@@ -66,7 +73,7 @@ test("mobile navigation, filters and command palette", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 test("draft review and destructive action cancellation", async ({ page }) => {
-  await page.goto("/onboarding");
+  await page.goto("/create");
   await page.getByText("Continue", { exact: true }).click();
   await page.getByText("Continue", { exact: true }).click();
   await page.getByText("Continue", { exact: true }).click();

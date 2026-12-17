@@ -1,0 +1,5 @@
+# Frontend optimization
+
+Status: established engineering requirements under the product-owner amendment. Implementation is not authorized. Numerical targets remain proposed until measured.
+
+Use route/component splitting, dynamic imports and lazy loading for heavy/noncritical modules. Prefer React Server Components and minimal client boundaries; static/SSR/streaming/Suspense choices must preserve authorization and freshness. Fetch independent data in parallel; prefetch selectively; optimize fonts/images, tree shaking and hydration. Profile renders; use selective Zustand subscriptions, bounded state, deduped TanStack Query requests, debouncing/throttling and cancellation. Use React.memo/useMemo/useCallback/useTransition/useDeferredValue only when justified. Virtualize large lists when measured. Respect reduced motion with Motion; lazy-load Recharts. Public runtime must not import Studio, admin, AI, parser or editor packages; component registry loads only active widget needs. Measure iframe impact on the host page.

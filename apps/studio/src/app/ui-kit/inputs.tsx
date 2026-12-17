@@ -40,8 +40,10 @@ export function DateRange({
   );
 }
 export function FilePicker({
+  csvOnly = false,
   onChange,
 }: {
+  csvOnly?: boolean;
   onChange: (file: File | null) => void;
 }) {
   const [name, set] = useState(""),
@@ -55,11 +57,13 @@ export function FilePicker({
         ? "Choose one file."
         : !file || !file.size
           ? "Choose a nonempty file."
-          : file.size > 20 * 1024 * 1024
-            ? "Maximum file size is 20 MB."
-            : !/[.](pdf|xlsx|csv)$/i.test(file.name)
-              ? "Choose a PDF, XLSX or CSV file."
-              : "";
+          : csvOnly && (!/\.csv$/i.test(file.name) || file.size > 65536)
+            ? "Choose a CSV up to 64 KB."
+            : file.size > 20 * 1024 * 1024
+              ? "Maximum file size is 20 MB."
+              : !/[.](pdf|xlsx|csv)$/i.test(file.name)
+                ? "Choose a PDF, XLSX or CSV file."
+                : "";
     const selected = message ? null : (file ?? null);
     set(selected?.name ?? "");
     fail(message);
@@ -85,7 +89,7 @@ export function FilePicker({
         <input
           type="file"
           aria-label="Choose document"
-          accept=".pdf,.xlsx,.csv"
+          accept={csvOnly ? ".csv" : ".pdf,.xlsx,.csv"}
           onChange={(e) => {
             if (e.target.files?.length) choose(e.target.files);
             e.target.value = "";
@@ -93,7 +97,9 @@ export function FilePicker({
         />
         <FileUp />
         <b>{name || "Drop a file or browse"}</b>
-        <small>PDF, XLSX or CSV · Up to 20 MB</small>
+        <small>
+          {csvOnly ? "CSV · Up to 64 KB" : "PDF, XLSX or CSV · Up to 20 MB"}
+        </small>
       </label>
       {error && <p role="alert">{error}</p>}
       {name && (

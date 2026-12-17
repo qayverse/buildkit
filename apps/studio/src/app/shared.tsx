@@ -73,12 +73,12 @@ export function Test({ draft }: { draft: Draft }) {
   const [qty, set] = useState("100");
   return (
     <section className="test">
-      <small>Customer preview · Sample only</small>
+      <small>Customer simulation</small>
       <h2>{draft.name}</h2>
       <Field
         label={
           draft.template === 3
-            ? "Budget (USD)"
+            ? "Budget (" + (draft.currency ?? "USD") + ")"
             : "Quantity (" + templates[draft.template].unit + ")"
         }
         value={qty}

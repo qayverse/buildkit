@@ -1,0 +1,46 @@
+# BuildKit project handoff and scope map
+
+Status: UI/UX implementation started by explicit owner instruction on 2026-12-18; most product scope remains unimplemented. This is the starting point for a new engineer or agent. It indexes the known product scope; it does not claim the product is built, every business choice is settled, or future ideas are approved. Read [AGENTS.md](../../AGENTS.md) and the [engineering constitution](../engineering/engineering-constitution.md) before changing the repository.
+
+## Product goal and intended outcomes
+
+BuildKit is a guided, template-first, AI-assisted, multi-tenant SaaS builder. A nontechnical business owner should turn business knowledge, rates and documents into a useful interactive customer experience without writing code or knowing which widget type to choose. A customer should receive a working, responsive experience with a trustworthy result. The owner should be able to test, explicitly approve, publish and manage that experience. Business-critical calculations and decisions must be deterministic, versioned and business-approved; AI assists authoring only. See [product vision](product-vision.md).
+
+Candidate outcome measures are time to first approved publication, owner/customer task completion and calculation correctness. Exact targets, primary buyer, first industry, supported countries, pricing model and success-measure design remain open decisions. Do not present candidate targets or example rates as measured facts.
+
+## Known feature scope
+
+The [implementation gap audit](implementation-gap-audit.md) is the detailed status matrix for **every capability listed here**; the [phased implementation plan](phased-implementation-plan.md) supplies proposed order and exit gates. The [owner-assigned feature registry](feature-registry.md) is authoritative for FR-14 through FR-22 and their P0/P1 priorities. Other rows below are product intent or proposed sequencing, not new owner-approved FR IDs.
+
+| Group | Features and expected outcome | Source of detail |
+| --- | --- | --- |
+| Identity and workspaces | Sign up/sign in, workspace creation, roles/membership, tenant isolation, profile and permission management. A user sees only authorized workspace data. | [API](../api/api-specification.md), [multi-tenancy](../architecture/multi-tenancy.md), [security](../security/supabase-security.md) |
+| Guided discovery | Industry-specific adaptive questions (FR-18), business problem discovery, smart template recommendations with reasons (FR-14), save/resume (FR-15), central reusable business profile (FR-22). An owner can reach a relevant starting draft. | [discovery](../architecture/discovery-engine.md), [feature registry](feature-registry.md) |
+| Creation routes | Industry templates, guided setup, advanced manual configuration, natural-language create/edit, PDF/Excel/CSV/menu/catalogue/rate-card import. Every route produces the same versioned widget schema and requires validation and human review where appropriate. | [template engine](../architecture/template-engine.md), [documents](../architecture/document-processing.md), [AI](../architecture/ai-engine.md) |
+| Widget types | Calculators, estimators, quotations, recommendations, configurators, assessments, quizzes, comparisons and eligibility tools. The broader [market capability analysis](../research/market-capability-analysis.md) includes financial, tax, construction, health, real estate, e-commerce, shipping, events, simulations, conversions and external-data cases; these are opportunity categories, not all launch commitments. | [template catalogue](template-catalogue.md), [pattern catalogue](calculation-pattern-catalogue.md), [examples](../architecture/widget-examples.md) |
+| Rules and rendering | Universal schema, reusable components, typed deterministic rules, decimal and rounding policy, shared renderer, functional preview and live sample customer mode (FR-16). Preview calculations must match published behavior; sample mode has no production side effects. | [schema](../architecture/universal-widget-schema.md), [rules](../architecture/rules-engine.md), [renderer](../architecture/rendering-engine.md) |
+| Approval and distribution | Draft/version history, business approval of exact logic, publish/unpublish/rollback, secure preview links, public URL, website embed, QR sharing and server-recalculated quotation submission. Client sign-off (FR-17) is a separate P1 feature and cannot publish a widget. | [publishing](../architecture/preview-and-publishing.md), [API](../api/api-specification.md) |
+| Customer and growth | Lead capture/qualification/inbox, WhatsApp inquiries, analytics and relevant notifications. Consent, field access, retention and abuse handling must accompany the journey. | [API](../api/api-specification.md), [data model](../database/database-design.md), [gap audit](implementation-gap-audit.md) |
+| Expansion | Smart add-on recommendations (FR-19), reviewed rate-card change detection (FR-20), multilingual widget rendering (FR-21) in English, Urdu, Spanish, Dutch and Arabic with RTL/LTR support. P0 includes locale-ready foundations. | [feature registry](feature-registry.md), [document processing](../architecture/document-processing.md) |
+| Commercial and platform | Subscription plans, usage/entitlements, billing lifecycle, minimum platform administration, support access and audit. These require provider, region, legal and operational decisions before release. | [API](../api/api-specification.md), [data model](../database/database-design.md), [security architecture](../security/security-architecture.md) |
+
+The proposed first commercial journey is a printing quotation. The [template catalogue](template-catalogue.md) also proposes event packages, static shipping, product configuration and weighted quiz for MVP evaluation; service quotes and ROI are extensions. Mortgage, solar, eligibility, tax, engineering and health cases are later or deferred pending domain review. Catalogue examples are synthetic, not approved pricing or proven market demand. Keep one schema, rules engine and renderer; do not build one engine per industry.
+
+## Current state and decisions
+
+- **Present:** repository policies, product and architecture proposals, logical API/database specs, feature/test matrices, design references and the [approved core stack](../architecture/technology-stack.md) under [ADR-008](../architecture/decisions/ADR-008-approved-core-stack.md).
+- **In progress:** `apps/studio` now contains an initial Next.js product UI preview for sign-in, dashboard and goal selection. These screens are not connected to real identity, data or publication. A separate contributor has added `apps/api` foundation code and reports local checks passing; live Supabase/PostgreSQL verification and UI integration are pending. The [UI/UX plan](../design/ui-ux-implementation-plan.md) tracks the intended end-to-end journey.
+- **Absent:** completed end-to-end domain features, CI workflow, hosted environments, measured performance or release evidence. See [project status](project-status.md) and [gap audit](implementation-gap-audit.md).
+- **Approved:** named core technologies and owner-specified FR-14–FR-22 priorities. Do not substitute stack technologies without owner approval.
+- **Proposed:** other detailed ADRs, route/table design, template order, delivery stages, budgets and targets. Resolve the relevant proposal when its feature is selected; do not install every optional tool in advance.
+- **Research limit:** paid Mobbin access was unavailable. [Public design references](../design/public-reference-research.md) are recorded without claiming paid research.
+
+## Handoff path for the next contributor
+
+1. Read this page, [AGENTS.md](../../AGENTS.md), [project status](project-status.md), [feature registry](feature-registry.md), [gap audit](implementation-gap-audit.md), [phased plan](phased-implementation-plan.md) and [ADR-008](../architecture/decisions/ADR-008-approved-core-stack.md).
+2. Inspect Git status and the current repository, then read only the architecture/API/data/security/test docs relevant to the assigned slice. Preserve user changes. There are no application test baselines yet.
+3. Confirm that the owner has authorized the specific next scope. UI/UX implementation is authorized; application deployment, live migrations, provisioning and stack changes are not implied by this handoff. Coordinate file ownership with other contributors before parallel changes.
+4. Before a slice, resolve its open buyer/domain/privacy/provider decisions, write journey-level acceptance criteria and independent fixtures, then follow the [definition of done](../engineering/definition-of-done.md). Keep status, tests and docs synchronized as work actually lands.
+5. Report actual verification and remaining blockers. Never mark a planned API, table, UI or test as implemented solely because a specification exists.
+
+The repository is the durable handoff. A later contributor should not need this conversation to discover the known goals, features, approved stack, current state or proposed sequence. If new requirements arrive, add them to the product source of truth and gap audit, reconcile priority with the owner and update the plan rather than relying on chat history.

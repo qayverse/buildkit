@@ -1,0 +1,481 @@
+.ob {
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 0 0, #efedff, transparent 55%), var(--bg);
+  padding: 0 clamp(16px, 4vw, 72px) 48px;
+  overflow-wrap: anywhere;
+}
+.ob-top,
+.ob-nav,
+.ob-meta,
+.ob-row,
+.ob-question,
+.ob-question div,
+.ob-swatches,
+.ob-benefits span,
+.ob-meta span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ob-top,
+.ob-nav,
+.ob-meta,
+.ob-question {
+  justify-content: space-between;
+}
+.ob-top {
+  max-width: 1320px;
+  margin: auto;
+  min-height: 90px;
+}
+.ob-top .logo {
+  padding: 0;
+}
+.ob-frame,
+.ob-directory {
+  max-width: 1060px;
+  margin: clamp(12px, 4vh, 64px) auto 0;
+  background: white;
+  border-radius: 26px;
+  border: 1px solid var(--border);
+  box-shadow:
+    0 20px 60px #27184a0b,
+    0 2px 6px #27184a06;
+}
+.ob-frame {
+  display: grid;
+  grid-template-columns: 29% minmax(0, 1fr);
+  min-height: 660px;
+}
+.ob-directory {
+  max-width: 660px;
+  padding: clamp(22px, 5vw, 60px);
+}
+.ob-directory form {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 28px;
+}
+.ob-rail {
+  border-start-start-radius: 25px;
+  border-end-start-radius: 25px;
+  background:
+    linear-gradient(#f0eeff 0%, #f0eeff 68%, transparent 90%),
+    url(/horizon.svg) bottom/auto 32% no-repeat,
+    #f0eeff;
+  padding: 50px clamp(24px, 3vw, 46px) 170px;
+}
+.ob-kicker,
+.ob-meta {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 650;
+  color: #575379;
+}
+.ob-kicker,
+.ob-meta > span:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.ob-rail ol {
+  margin-top: 24px;
+}
+.ob-rail li {
+  position: relative;
+  padding-bottom: 16px;
+}
+.ob-rail li:not(:last-child):before {
+  position: absolute;
+  content: "";
+  width: 1px;
+  inset-inline-start: 17px;
+  top: 37px;
+  bottom: -6px;
+  background: #cfcaed;
+}
+.ob-rail button {
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--purple);
+  gap: 14px;
+}
+.ob-rail button:disabled {
+  opacity: 1;
+  color: #68677d;
+}
+.ob-rail button span {
+  background: #e4dffd;
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.ob-rail [aria-current] button {
+  color: var(--ink);
+}
+.ob-rail [aria-current] span {
+  color: white;
+  background: var(--purple);
+  box-shadow: 0 5px 12px #6143d933;
+}
+.ob-rail button:disabled:not([aria-current] button) span {
+  background: #faf9ff;
+}
+.ob-progress {
+  display: none;
+}
+.ob-form {
+  padding: clamp(26px, 5vw, 68px);
+  align-self: center;
+  min-width: 0;
+}
+.ob-form fieldset {
+  min-width: 0;
+}
+.ob-meta {
+  margin-bottom: 20px;
+  color: var(--purple);
+}
+.ob-meta span + span {
+  letter-spacing: normal;
+  color: #4b6460;
+  font-weight: 500;
+  gap: 6px;
+}
+.ob-meta svg {
+  width: 16px;
+}
+.ob h1 {
+  font-size: clamp(28px, 3.1vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.046em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.ob h1:focus {
+  outline: none;
+}
+.ob p {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 12px 0 24px;
+}
+.ob input,
+.ob .drop-trigger {
+  min-height: 46px;
+  width: 100%;
+  min-width: 0;
+}
+.ob .drop-trigger span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ob-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ob-grid .drop {
+  margin: 0;
+}
+.ob-scene {
+  background:
+    linear-gradient(90deg, #edeaff, transparent 90%),
+    url(/horizon.svg) center/cover;
+  border-radius: 18px;
+  min-height: 172px;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+}
+.ob-scene div {
+  display: grid;
+  gap: 4px;
+  background: #ffffffed;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px #352b6820;
+  padding: 18px 24px;
+  min-width: 46%;
+  max-width: 90%;
+}
+.ob-scene svg {
+  color: var(--purple);
+  margin-bottom: 12px;
+}
+.ob-scene strong {
+  font-size: 17px;
+}
+.ob-scene span,
+.ob-option span,
+.ob-row small,
+.ob dt {
+  color: var(--muted);
+}
+.ob-benefits {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+}
+.ob-benefits svg {
+  color: var(--purple);
+  width: 17px;
+}
+.ob-inline,
+.ob-import a,
+.ob-import summary {
+  font-weight: 600;
+  color: var(--purple);
+  cursor: pointer;
+  font-size: 14px;
+}
+.ob-inline {
+  margin-block: 14px 4px;
+}
+.ob-nav {
+  border-block-start: 1px solid var(--border);
+  margin-top: 26px;
+  padding-top: 22px;
+  flex-wrap: wrap;
+}
+.ob-nav .solid,
+.ob-row > :last-child {
+  margin-inline-start: auto;
+}
+.ob-nav .bk-button {
+  min-height: 46px;
+  padding-inline: 20px;
+}
+.ob-option,
+.ob-row,
+.ob-question button {
+  border: 1px solid #dddfee;
+  border-radius: 14px;
+  background: white;
+  padding: 16px;
+  transition: border-color 0.15s;
+}
+.ob-option {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  width: 100%;
+}
+.ob-option strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.ob-option span {
+  font-size: 14px;
+}
+.ob-option:hover,
+.ob-row:hover,
+.ob-question button:hover {
+  border-color: var(--purple);
+}
+.ob [aria-pressed="true"] {
+  border-color: var(--purple);
+  box-shadow: inset 0 0 0 1px var(--purple);
+  background: #f6f4ff;
+}
+.ob [aria-pressed="true"] strong {
+  color: var(--purple);
+}
+.ob-row,
+.ob-pick {
+  margin-block: 10px;
+  width: 100%;
+  gap: 14px;
+}
+.ob-row > * {
+  min-width: 0;
+}
+.ob-pick {
+  display: flex;
+  align-items: center;
+}
+.ob-pick > svg:first-child {
+  background: var(--soft);
+  color: var(--purple);
+  padding: 10px;
+  border-radius: 12px;
+  width: 42px;
+  height: 42px;
+}
+.ob-pick > span {
+  flex: 1;
+  min-width: 0;
+}
+.ob-pick span span {
+  display: block;
+  margin-top: 4px;
+}
+.ob-pick small {
+  display: inline-block;
+  color: #5135b9;
+  margin-inline-start: 8px;
+  font-weight: 700;
+}
+.ob-question {
+  margin-block: 22px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.ob-question button {
+  padding: 10px 20px;
+  border-radius: 10px;
+}
+.ob-swatches {
+  margin: 10px 0 24px;
+  flex-wrap: wrap;
+}
+.ob-swatches button {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  border-radius: 50%;
+  color: white;
+}
+.ob-swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.ob-brand {
+  display: grid;
+  gap: 12px;
+  border-radius: 16px;
+  padding: 24px;
+  color: white;
+}
+.ob-brand strong {
+  font-size: 24px;
+  letter-spacing: -0.035em;
+}
+.ob-import {
+  margin-block: 16px;
+}
+.ob-import a {
+  margin-bottom: 14px;
+}
+.ob-import .ob-nav {
+  border: 0;
+  padding: 0;
+}
+.ob-rates {
+  max-height: 225px;
+  overflow: auto;
+  padding: 4px;
+}
+.ob dl {
+  margin-block: 22px;
+}
+.ob dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-block-end: 1px solid var(--border);
+  padding-block: 10px;
+}
+.ob dd {
+  text-align: end;
+  font-weight: 600;
+}
+.ob [role="alert"] {
+  color: #96223e;
+  background: #fff2f4;
+  border-radius: 12px;
+  padding: 12px;
+  margin-block: 16px;
+}
+.ob:dir(rtl) .ob-nav svg,
+.ob:dir(rtl) .ob-inline svg {
+  transform: scaleX(-1);
+}
+@media (max-width: 800px) {
+  .ob-frame {
+    display: block;
+    min-height: 0;
+    max-width: 620px;
+    margin-top: 8px;
+  }
+  .ob-top {
+    min-height: 74px;
+    max-width: 620px;
+  }
+  .ob-rail {
+    padding: 0;
+    background: none;
+  }
+  .ob-rail ol,
+  .ob-kicker {
+    display: none;
+  }
+  .ob-progress {
+    display: block;
+    padding: 18px 22px 0;
+  }
+  .ob-progress progress {
+    display: block;
+    margin: 0;
+    height: 5px;
+    width: 100%;
+    accent-color: var(--purple);
+  }
+  .ob-form {
+    padding: 22px;
+  }
+  .ob h1 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 500px) {
+  .ob-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ob-grid .drop + .drop {
+    margin-top: 6px;
+  }
+  .ob {
+    padding-inline: 10px;
+  }
+  .ob-form {
+    padding: 18px;
+  }
+  .ob-nav .bk-button,
+  .ob-top .bk-button {
+    padding-inline: 12px;
+  }
+  .ob-top {
+    padding-inline: 6px;
+  }
+  .ob-meta {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .ob-meta span {
+    gap: 4px;
+  }
+  .ob-option {
+    padding: 13px;
+  }
+  .ob-scene {
+    padding: 12px;
+  }
+  .ob-scene div {
+    padding: 14px;
+  }
+  .ob-question {
+    display: grid;
+  }
+  .ob h1 {
+    font-size: 27px;
+  }
+  .ob dl div {
+    display: grid;
+    gap: 4px;
+  }
+  .ob dd {
+    text-align: start;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   Monitor,
@@ -139,6 +139,11 @@ function Account() {
       ) : (
         <p role="status">Checking access…</p>
       )}
+      {account && !error && (
+        <Link className="primary" href="/workspaces">
+          Open workspaces <ArrowRight />
+        </Link>
+      )}{" "}
       <Button
         disabled={busy}
         onClick={async () => {
@@ -161,6 +166,8 @@ function Account() {
     </>
   );
 }
+// Keep credential inputs disabled until React can handle submission.
+const subscribe = () => () => {};
 export function Access({
   start,
   enabled,
@@ -168,6 +175,11 @@ export function Access({
   start?: string;
   enabled: boolean;
 }) {
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const initial =
     start && Object.hasOwn(screens, start)
       ? (start as keyof typeof screens)
@@ -228,7 +240,7 @@ export function Access({
           {!enabled && (
             <div id="access-note">
               <ShieldCheck />
-              Account access is unavailable in this preview.
+              Account access is not configured in this environment.
             </div>
           )}
           {note && (
@@ -245,7 +257,7 @@ export function Access({
             <>
               <Button
                 variant="outline"
-                disabled={!!busy}
+                disabled={!ready || !!busy}
                 onClick={() => submit("google", {})}
               >
                 <span className="google-mark" aria-hidden="true">
@@ -267,14 +279,16 @@ export function Access({
                 warn("Passwords don’t match. Check both fields.");
                 return;
               }
+              const address = String(form.get("email") ?? "");
+              setEmail(address);
               void submit(step, {
-                email,
+                email: address,
                 password,
                 token: String(form.get("token") ?? ""),
               });
             }}
           >
-            <fieldset disabled={!enabled || !!busy} key={step}>
+            <fieldset disabled={!ready || !enabled || !!busy} key={step}>
               <Field
                 required
                 label="Email address"
@@ -283,8 +297,7 @@ export function Access({
                 autoComplete="email"
                 maxLength={254}
                 placeholder="you@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                defaultValue={email}
               />
               {code && (
                 <Field
@@ -328,9 +341,13 @@ export function Access({
               {code && (
                 <Button
                   variant="quiet"
-                  onClick={() =>
-                    submit(step === "reset" ? "forgot" : "resend", { email })
-                  }
+                  onClick={(event) => {
+                    const form = event.currentTarget.form;
+                    if (form)
+                      void submit(step === "reset" ? "forgot" : "resend", {
+                        email: String(new FormData(form).get("email") ?? ""),
+                      });
+                  }}
                 >
                   Send another code
                 </Button>
@@ -353,10 +370,9 @@ export function Access({
       )}
       <Link className={enabled ? "local-entry" : "primary"} href="/">
         <Monitor />
-        Open local workspace
+        Continue to workspace
         <ArrowRight />
       </Link>
-      <small>Local drafts stay on this device.</small>
     </>
   );
 }
