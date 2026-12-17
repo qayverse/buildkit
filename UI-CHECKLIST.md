@@ -1,0 +1,336 @@
+# BuildKit Studio UI delivery checklist
+
+This standalone root tracker covers the 15 UI phases. Marketing is outside scope. A checked item means the phase-specific behavior has implementation and verification evidence. Open boxes include work in progress, blocked work and previews. A working local component only earns component credit in UI-01. Each consuming feature needs separate integration evidence.
+
+Owner priorities remain P0 for FR-14, FR-15, FR-16, FR-18 and FR-22 and P1 for FR-17, FR-19, FR-20 and FR-21. Phase order groups related work. Additional ideas such as favorites, bulk actions and command search are tracked separately from MVP commitments. Retain the approved stack and avoid duplicating shared controls.
+
+For every phase check desktop and mobile, keyboard and focus, RTL readiness, validation, loading, empty, success, error, retry and applicable permission, expiry, conflict and cancellation states. Run format, lint, types, build, relevant unit, integration, browser and regression tests. Verify security, performance, resource cleanup, data contracts and rollback where applicable. Record actual results and blockers before closing a phase. Cross-phase dependencies stay open until integrated.
+
+## UI-01 · Shared design system
+
+Reuse controls in Studio. Verify keyboard, narrow screens, errors, focus restoration and every existing consumer.
+
+- [x] Brand identity
+- [x] Typography scale
+- [x] Semantic color and spacing tokens
+- [x] Button variants
+- [x] Reusable input fields
+- [x] Shared dropdown
+- [x] Searchable combobox
+- [x] Date range picker
+- [x] Modal and drawer
+- [x] Confirmation dialog
+- [x] Toast feedback
+- [x] Skeleton loader
+- [x] Empty states
+- [x] Error and retry states
+- [x] Data table
+- [x] Pagination
+- [x] Tooltips
+- [x] File uploader control
+- [x] Command palette
+- [x] Responsive navigation
+- [ ] Accessibility verification
+- [ ] Phase verification and handoff
+
+### UI-01 evidence and remaining review
+
+- Interactive library at /ui-kit. Dashboard uses the table, search palette, drawer, delete confirmation, toast and feedback states. Date range and document selection are isolated component examples. Upload transport and processing belong to UI-08.
+- Passed Prettier, Studio lint, typecheck and production build. Run `pnpm build:studio` then `pnpm --filter studio exec playwright test` with Playwright Chromium available. Local verification used installed Chrome with STUDIO_BROWSER set to chrome.
+- Eight tests per browser passed in Chrome, Firefox and WebKit in [the Studio suite](apps/studio/tests/ui-01.spec.ts). Four initial page states passed axe and overflow checks at 1440, 390 and 320 px. Separately verified tooltip dismissal and three command palette focus returns. A local Chrome dashboard session recorded 189,361 encoded bytes for resource URLs containing .js, including possible prefetch. After RTL fixes three fresh Chrome loads measured 189,411 bytes each (+50 bytes). RTL checks cover rail layout, dropdown direction, Escape focus and four routes at 360 px.
+- Manual Narrator listening is deferred by the owner. Check Quantity, both date fields, errors and Display on /ui-kit before closing accessibility and handoff. No remote calls, identity permissions or migrations were introduced by these controls. Review those gates with the owning integrations. No release approval is implied.
+
+## UI-02 · Authentication and recovery
+
+Verify Supabase identity through the API, including disabled accounts, expiry, invalid links and revoked access.
+
+- [ ] Sign in
+- [ ] Sign up
+- [ ] Google authentication
+- [ ] Forgot password
+- [ ] Reset password
+- [ ] Email verification
+- [ ] Session management and refresh
+- [ ] Logout
+- [ ] Account recovery
+- [ ] Phase verification and handoff
+
+### UI-02 implementation and evidence
+
+The boxes above require live provider verification. The following local checks cover the Studio implementation.
+
+- [x] Email sign-in, sign-up, verification code entry, recovery and password update wired to the Supabase SDK. Invalid credentials and codes stay on the form.
+- [x] Google PKCE start, code exchange and cancellation with fixed return paths.
+- [x] HttpOnly cookie handling, near-expiry refresh, session reload, sign-out, revoked access, anonymous rejection, malformed inputs and cross-origin rejection.
+- [x] All 12 [authentication tests](apps/studio/tests/auth.integration.ts) passed in each of Chrome, WebKit and Firefox (36 runs) with loopback provider and API fixtures. Covered PKCE challenge verification, resend limits, expired and reused codes, duplicate submissions, API outage and retry, mismatched identity, concurrent session requests, keyboard, RTL and axe across five forms at 320 px. Separately, all 16 API tests passed covering JWT, tenant isolation and validation. Prisma client generation and schema validation passed. These runs do not exercise hosted identity or a live database.
+- [x] Verified preview without credentials in all three browsers across six routes at 320 px, disabled inputs, 503 response and dashboard navigation. Studio and API builds, lint, types and changed-file formatting passed.
+- [ ] Configure a test project per [Studio setup](apps/studio/README.md#ui-02-account-access). Verify delivery, resend, code expiry and reuse, real Google consent, concurrent refresh, provider limits, disabled profiles, tenant isolation and revocation against NestJS and PostgreSQL. Hosted testing deferred by the owner.
+- [x] Production and full pnpm audits reported no known vulnerabilities. API uses Zod 4.6.7. Prisma 6.19.3 config overrides select deepmerge-ts 8.0.0 and Effect 3.22.1. Remove scoped overrides when upstream includes fixes. Updated Vitest to 4.1.12 and aligned lint tooling with Zod 4.6.7. No advisory was suppressed.
+- [ ] Review release controls and complete accessibility handoff. Local example drafts are independent of accounts and authenticated persistence belongs to subsequent phases.
+
+## UI-03 · Business onboarding
+
+Complete multiple industries, backtrack, refresh, resume across devices and resolve stale writes. Reuse UI-08 ingestion.
+
+- [ ] Welcome experience
+- [ ] Business information
+- [ ] Industry selection
+- [ ] Business objectives
+- [ ] Industry-specific adaptive questionnaires (FR-18)
+- [ ] Smart template recommendations (FR-14)
+- [ ] Business branding
+- [ ] Currency, country and timezone
+- [ ] Rate-card upload entry and review
+- [ ] Save and resume setup (FR-15)
+- [ ] Completion and dashboard handoff
+- [ ] Phase verification and handoff
+
+## UI-04 · Dashboard and navigation
+
+Check counts against authorized data, switch tenants, drill into metrics and complete first-use tasks.
+
+- [ ] Dashboard layout
+- [ ] Sidebar navigation
+- [ ] Workspace switching
+- [ ] Performance cards
+- [ ] Interactive analytics charts
+- [ ] Date range dropdown
+- [ ] Custom date range
+- [ ] Recent tools
+- [ ] Quick actions
+- [ ] Recent activity feed
+- [ ] Notification center
+- [ ] Global search
+- [ ] Getting started checklist
+- [ ] Usage and subscription summary
+- [ ] Personalized recommendations
+- [ ] Dashboard empty states
+- [ ] Phase verification and handoff
+
+## UI-05 · My Tools and template library
+
+Verify persistence, permissions, filters and selection across pages, cancellation and recovery from partial failures.
+
+- [ ] Tools listing
+- [ ] Grid and list views
+- [ ] Tool search and status filters
+- [ ] Sorting and pagination
+- [ ] Tool detail page
+- [ ] Edit existing tool
+- [ ] Duplicate tool
+- [ ] Rename tool
+- [ ] Archive and restore
+- [ ] Delete confirmation
+- [ ] Bulk actions
+- [ ] Version history
+- [ ] Individual tool analytics
+- [ ] Publishing management
+- [ ] Template listing
+- [ ] Industry categories
+- [ ] Template search and advanced filters
+- [ ] Template details
+- [ ] Interactive template previews
+- [ ] Recommended templates
+- [ ] Saved and favorite templates
+- [ ] Template customization
+- [ ] Start from scratch
+- [ ] Phase verification and handoff
+
+## UI-06 · Visual widget builder
+
+Verify the same versioned draft survives edits, conflicts and reload. Simulation produces no production side effects.
+
+- [ ] Visual workspace
+- [ ] Component library
+- [ ] Drag-and-drop with keyboard alternative
+- [ ] Field configuration
+- [ ] Multi-step forms
+- [ ] Results configuration
+- [ ] Theme and branding editor
+- [ ] Desktop, tablet and mobile previews
+- [ ] Live sample customer mode (FR-16)
+- [ ] Undo and redo
+- [ ] Autosave and recovery
+- [ ] Advanced settings
+- [ ] Phase verification and handoff
+
+## UI-07 · Rules and pricing
+
+Run independent golden and boundary fixtures, reject cycles, invalid types and unsafe expressions.
+
+- [ ] Conditional visibility
+- [ ] Formula builder
+- [ ] Pricing rules editor
+- [ ] Decision logic builder
+- [ ] Lookup tables and matrices
+- [ ] Validation rules
+- [ ] Deterministic decimal evaluation and server agreement
+- [ ] Phase verification and handoff
+
+## UI-08 · AI, documents and rates
+
+Test hostile files, uncertain values, stale changes, cancellation, quotas and provider failures. Preserve published prices.
+
+- [ ] AI creation assistant
+- [ ] Natural-language editing
+- [ ] AI clarification questions
+- [ ] Formula suggestions
+- [ ] Generated configuration review
+- [ ] Accept and reject proposed changes
+- [ ] AI generation progress
+- [ ] Error and retry experience
+- [ ] AI usage and credit limits
+- [ ] PDF, Excel and CSV upload including menus, catalogues and rate cards
+- [ ] File drag and drop
+- [ ] Processing progress
+- [ ] Extracted data review
+- [ ] Source comparison
+- [ ] Data correction
+- [ ] Rate-card library
+- [ ] Rate-card version history
+- [ ] Rate change detection (FR-20)
+- [ ] Approval and affected widgets review
+- [ ] Phase verification and handoff
+
+## UI-09 · Review and publishing
+
+Test revocation, exact checksum, separate approval authority, publish races, private data projection and rollback.
+
+- [ ] Full-screen customer preview
+- [ ] Secure preview links
+- [ ] Shareable client approval (FR-17)
+- [ ] Business approval
+- [ ] Pre-publish validation
+- [ ] Publish confirmation
+- [ ] Public URL
+- [ ] Website embed code
+- [ ] QR generation
+- [ ] Publishing settings
+- [ ] Unpublish and rollback
+- [ ] Version comparison
+- [ ] Phase verification and handoff
+
+## UI-10 · Customer widgets
+
+Verify en, ur, es, nl and ar parity, small embeds, server recalculation, stale prices and duplicate submissions.
+
+- [ ] Calculator
+- [ ] Quotation and estimator
+- [ ] Recommendation quiz
+- [ ] Product configurator
+- [ ] Eligibility assessment
+- [ ] Multi-step questionnaire
+- [ ] Interactive results and comparisons
+- [ ] Smart add-on recommendations (FR-19)
+- [ ] Lead submission
+- [ ] Customer confirmation
+- [ ] Multilingual rendering and RTL (FR-21)
+- [ ] Phase verification and handoff
+
+## UI-11 · Leads and analytics
+
+Reconcile events with aggregates, consent and retention. Test restricted PII fields, safe exports and delivery retries.
+
+- [ ] Lead summary
+- [ ] Leads inbox
+- [ ] Lead detail
+- [ ] Qualification
+- [ ] Customer information
+- [ ] Status management
+- [ ] Lead search and filters
+- [ ] Notes and follow-ups
+- [ ] WhatsApp inquiries
+- [ ] Email notifications
+- [ ] CSV export
+- [ ] Consent and privacy
+- [ ] Analytics dashboard
+- [ ] Interactive time series
+- [ ] Conversion funnel
+- [ ] Abandonment analysis
+- [ ] Individual widget performance
+- [ ] Traffic sources
+- [ ] Device breakdown
+- [ ] Geographic breakdown
+- [ ] Period comparison
+- [ ] Reports and exports
+- [ ] Phase verification and handoff
+
+## UI-12 · Business, teams and settings
+
+Test role changes, last owner, tenant isolation, overrides, secret handling and deletion. Profile changes require review before repricing.
+
+- [ ] Business name
+- [ ] Central business profile (FR-22)
+- [ ] Logo and branding
+- [ ] Business contacts
+- [ ] Business addresses
+- [ ] Currency and tax preferences
+- [ ] Reusable business facts
+- [ ] Multiple workspaces
+- [ ] Team invitations
+- [ ] Roles and permissions
+- [ ] Member management
+- [ ] Workspace activity logs
+- [ ] Personal profile
+- [ ] Password and security
+- [ ] Notification preferences
+- [ ] Language preferences
+- [ ] Appearance preferences
+- [ ] WhatsApp integration
+- [ ] Email configuration
+- [ ] Webhooks
+- [ ] Data export
+- [ ] Account deletion
+- [ ] Phase verification and handoff
+
+## UI-13 · Subscriptions, billing and paywalls
+
+Verify signed webhooks, reordered events, paid entitlements, cancellation and preserved drafts in sandbox.
+
+- [ ] Plan information
+- [ ] Pricing comparison
+- [ ] Monthly and yearly switch
+- [ ] Upgrade modal
+- [ ] Feature paywalls
+- [ ] Usage warnings
+- [ ] Checkout
+- [ ] Payment methods
+- [ ] Billing history
+- [ ] Invoice downloads
+- [ ] Cancellation
+- [ ] Downgrade
+- [ ] Failed payment recovery
+- [ ] Phase verification and handoff
+
+## UI-14 · Platform administration
+
+Verify MFA, support scope, tenant boundaries, audit trail and recovery.
+
+- [ ] Admin dashboard
+- [ ] User and workspace management
+- [ ] Subscription management
+- [ ] Template management
+- [ ] AI usage monitoring
+- [ ] Platform usage and costs
+- [ ] Audit logs
+- [ ] Suspension
+- [ ] System health
+- [ ] Phase verification and handoff
+
+## UI-15 · Integration and release verification
+
+Record commands, environment, fixtures, actual results and unresolved blockers. Deployment requires separate authority.
+
+- [ ] Complete authenticated owner and customer journeys
+- [ ] Real PostgreSQL and two-tenant denial tests
+- [ ] Contract and migration checks
+- [ ] Numerical and property tests
+- [ ] Failure and concurrency tests
+- [ ] Accessibility and assistive technology review
+- [ ] Responsive and cross-browser regression
+- [ ] Localization and RTL
+- [ ] Performance and resource measurements
+- [ ] Security and dependency scans
+- [ ] Backups, rollback and restore
+- [ ] CI and release evidence
+- [ ] Phase verification and handoff

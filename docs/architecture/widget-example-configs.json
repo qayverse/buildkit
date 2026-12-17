@@ -1,0 +1,1974 @@
+[
+  {
+    "exampleId": "wedding",
+    "stage": "MVP",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "1.0.0",
+      "metadata": {
+        "title": "Wedding quotation",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "quote"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {
+          "rate": {
+            "type": "money",
+            "value": "75",
+            "currency": "USD"
+          },
+          "setup": {
+            "type": "money",
+            "value": "500",
+            "currency": "USD"
+          }
+        },
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "guests",
+          "valueType": "decimal",
+          "labelKey": "guests",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000",
+            "integer": true
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "money(USD)",
+          "expression": {
+            "kind": "call",
+            "op": "add",
+            "args": [
+              {
+                "kind": "call",
+                "op": "mul",
+                "args": [
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "guests"
+                  },
+                  {
+                    "kind": "ref",
+                    "scope": "business",
+                    "id": "rate"
+                  }
+                ]
+              },
+              {
+                "kind": "ref",
+                "scope": "business",
+                "id": "setup"
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "guests"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "currency",
+            "scale": 2
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "guests_field",
+            "kind": "input",
+            "refId": "guests"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [
+        {
+          "id": "submit",
+          "kind": "quote",
+          "labelKey": "submit"
+        }
+      ],
+      "leadCapture": {
+        "enabled": true,
+        "fields": [
+          "email"
+        ],
+        "consentTextKey": "consent",
+        "purposeKey": "purpose"
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Wedding quotation",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "guests": "guests"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "1.0.0",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "guests": "100"
+      },
+      "expectedPrimary": "8000"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "printing",
+    "stage": "MVP",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "1.0.0",
+      "metadata": {
+        "title": "Printing cost",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "quote"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {
+          "rate": {
+            "type": "money",
+            "value": "0.20",
+            "currency": "USD"
+          },
+          "setup": {
+            "type": "money",
+            "value": "10",
+            "currency": "USD"
+          }
+        },
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "copies",
+          "valueType": "decimal",
+          "labelKey": "copies",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000",
+            "integer": true
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "money(USD)",
+          "expression": {
+            "kind": "call",
+            "op": "add",
+            "args": [
+              {
+                "kind": "call",
+                "op": "mul",
+                "args": [
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "copies"
+                  },
+                  {
+                    "kind": "ref",
+                    "scope": "business",
+                    "id": "rate"
+                  }
+                ]
+              },
+              {
+                "kind": "ref",
+                "scope": "business",
+                "id": "setup"
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "copies"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "currency",
+            "scale": 2
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "copies_field",
+            "kind": "input",
+            "refId": "copies"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [
+        {
+          "id": "submit",
+          "kind": "quote",
+          "labelKey": "submit"
+        }
+      ],
+      "leadCapture": {
+        "enabled": true,
+        "fields": [
+          "email"
+        ],
+        "consentTextKey": "consent",
+        "purposeKey": "purpose"
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Printing cost",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "copies": "copies"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "1.0.0",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "copies": "100"
+      },
+      "expectedPrimary": "30"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "mortgage",
+    "stage": "Later",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "2.0.0-proposed",
+      "metadata": {
+        "title": "Mortgage amortization",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "calculate"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {},
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "principal",
+          "valueType": "decimal",
+          "labelKey": "principal",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        },
+        {
+          "id": "annual_rate",
+          "valueType": "decimal",
+          "labelKey": "annual_rate",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        },
+        {
+          "id": "periods",
+          "valueType": "decimal",
+          "labelKey": "periods",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "600",
+            "integer": true
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "table(schedule)",
+          "expression": {
+            "kind": "call",
+            "op": "amortize",
+            "args": [
+              {
+                "kind": "ref",
+                "scope": "input",
+                "id": "principal"
+              },
+              {
+                "kind": "ref",
+                "scope": "input",
+                "id": "annual_rate"
+              },
+              {
+                "kind": "ref",
+                "scope": "input",
+                "id": "periods"
+              },
+              {
+                "kind": "literal",
+                "value": {
+                  "type": "date",
+                  "value": "2027-01-01"
+                }
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "principal",
+              "annual_rate",
+              "periods"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "table",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "plain",
+            "scale": 2
+          },
+          "disclose": true,
+          "columns": [
+            "period",
+            "payment",
+            "interest",
+            "principal",
+            "balance"
+          ]
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "principal_field",
+            "kind": "input",
+            "refId": "principal"
+          },
+          {
+            "id": "annual_rate_field",
+            "kind": "input",
+            "refId": "annual_rate"
+          },
+          {
+            "id": "periods_field",
+            "kind": "input",
+            "refId": "periods"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [],
+      "leadCapture": {
+        "enabled": false,
+        "fields": []
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Mortgage amortization",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "principal": "principal",
+            "annual_rate": "annual_rate",
+            "periods": "periods"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "2.0.0-proposed",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "principal": "1200",
+        "annual_rate": "0",
+        "periods": "12"
+      },
+      "expectedPrimary": {
+        "payment": "100",
+        "finalBalance": "0"
+      }
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "solar",
+    "stage": "Later",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "2.0.0-proposed",
+      "metadata": {
+        "title": "Solar system recommendation",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "recommend"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {},
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "daily_kwh",
+          "valueType": "decimal",
+          "labelKey": "daily_kwh",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        },
+        {
+          "id": "sun_hours",
+          "valueType": "decimal",
+          "labelKey": "sun_hours",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        },
+        {
+          "id": "efficiency",
+          "valueType": "decimal",
+          "labelKey": "efficiency",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "decimal",
+          "expression": {
+            "kind": "call",
+            "op": "div",
+            "args": [
+              {
+                "kind": "ref",
+                "scope": "input",
+                "id": "daily_kwh"
+              },
+              {
+                "kind": "call",
+                "op": "mul",
+                "args": [
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "sun_hours"
+                  },
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "efficiency"
+                  }
+                ]
+              }
+            ]
+          },
+          "classification": "confidential"
+        },
+        {
+          "id": "recommendation",
+          "valueType": "enum",
+          "classification": "confidential",
+          "expression": {
+            "kind": "if",
+            "condition": {
+              "op": "lte",
+              "kind": "call",
+              "args": [
+                {
+                  "scope": "computed",
+                  "kind": "ref",
+                  "id": "result"
+                },
+                {
+                  "kind": "literal",
+                  "value": {
+                    "type": "decimal",
+                    "value": "5"
+                  }
+                }
+              ]
+            },
+            "then": {
+              "kind": "literal",
+              "value": {
+                "type": "enum",
+                "value": "five_kw_package"
+              }
+            },
+            "else": {
+              "kind": "literal",
+              "value": {
+                "type": "enum",
+                "value": "specialist_review"
+              }
+            }
+          }
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "daily_kwh",
+              "sun_hours",
+              "efficiency"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "plain",
+            "scale": 2
+          },
+          "disclose": true
+        },
+        {
+          "kind": "recommendation",
+          "id": "recommendation_display",
+          "labelKey": "result",
+          "sourceId": "recommendation",
+          "format": {
+            "style": "plain",
+            "scale": 0
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "daily_kwh_field",
+            "kind": "input",
+            "refId": "daily_kwh"
+          },
+          {
+            "id": "sun_hours_field",
+            "kind": "input",
+            "refId": "sun_hours"
+          },
+          {
+            "id": "efficiency_field",
+            "kind": "input",
+            "refId": "efficiency"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [],
+      "leadCapture": {
+        "enabled": false,
+        "fields": []
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Solar system recommendation",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "daily_kwh": "daily_kwh",
+            "sun_hours": "sun_hours",
+            "efficiency": "efficiency"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "2.0.0-proposed",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "daily_kwh": "20",
+        "sun_hours": "5",
+        "efficiency": "0.8"
+      },
+      "expectedPrimary": "5"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "shipping",
+    "stage": "MVP",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "1.0.0",
+      "metadata": {
+        "title": "Shipping rate",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "quote"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {
+          "rate": {
+            "type": "money",
+            "value": "5",
+            "currency": "USD"
+          },
+          "setup": {
+            "type": "money",
+            "value": "3",
+            "currency": "USD"
+          }
+        },
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "weight",
+          "valueType": "decimal",
+          "labelKey": "weight",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "money(USD)",
+          "expression": {
+            "kind": "call",
+            "op": "add",
+            "args": [
+              {
+                "kind": "call",
+                "op": "mul",
+                "args": [
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "weight"
+                  },
+                  {
+                    "kind": "ref",
+                    "scope": "business",
+                    "id": "rate"
+                  }
+                ]
+              },
+              {
+                "kind": "ref",
+                "scope": "business",
+                "id": "setup"
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "weight"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "currency",
+            "scale": 2
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "weight_field",
+            "kind": "input",
+            "refId": "weight"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [
+        {
+          "id": "submit",
+          "kind": "quote",
+          "labelKey": "submit"
+        }
+      ],
+      "leadCapture": {
+        "enabled": true,
+        "fields": [
+          "email"
+        ],
+        "consentTextKey": "consent",
+        "purposeKey": "purpose"
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Shipping rate",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "weight": "weight"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "1.0.0",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "weight": "2"
+      },
+      "expectedPrimary": "13"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "configurator",
+    "stage": "MVP",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "1.0.0",
+      "metadata": {
+        "title": "Product configurator",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "quote"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {
+          "base": {
+            "type": "money",
+            "value": "100",
+            "currency": "USD"
+          }
+        },
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "option",
+          "valueType": "enum",
+          "labelKey": "option",
+          "required": true,
+          "validation": {
+            "enumIds": [
+              "basic",
+              "premium"
+            ]
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [
+        {
+          "id": "options",
+          "columns": [
+            {
+              "id": "option",
+              "type": "enum"
+            },
+            {
+              "id": "price",
+              "type": "money",
+              "currency": "USD"
+            }
+          ],
+          "keyColumns": [
+            "option"
+          ],
+          "rows": [
+            [
+              {
+                "type": "enum",
+                "value": "basic"
+              },
+              {
+                "type": "money",
+                "value": "0",
+                "currency": "USD"
+              }
+            ],
+            [
+              {
+                "type": "enum",
+                "value": "premium"
+              },
+              {
+                "type": "money",
+                "value": "20",
+                "currency": "USD"
+              }
+            ]
+          ],
+          "classification": "confidential"
+        }
+      ],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "money(USD)",
+          "expression": {
+            "kind": "call",
+            "op": "add",
+            "args": [
+              {
+                "kind": "ref",
+                "scope": "business",
+                "id": "base"
+              },
+              {
+                "kind": "lookup",
+                "table": "options",
+                "keys": [
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "option"
+                  }
+                ],
+                "column": "price"
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "option"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "currency",
+            "scale": 2
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "option_field",
+            "kind": "input",
+            "refId": "option"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [
+        {
+          "id": "submit",
+          "kind": "quote",
+          "labelKey": "submit"
+        }
+      ],
+      "leadCapture": {
+        "enabled": true,
+        "fields": [
+          "email"
+        ],
+        "consentTextKey": "consent",
+        "purposeKey": "purpose"
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Product configurator",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "option": "option"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "1.0.0",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "option": "premium"
+      },
+      "expectedPrimary": "120"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "quiz",
+    "stage": "MVP",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "1.0.0",
+      "metadata": {
+        "title": "Weighted recommendation quiz",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "quiz",
+        "recommend"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {},
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "answer_score",
+          "valueType": "decimal",
+          "labelKey": "answer_score",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "5"
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "decimal",
+          "expression": {
+            "kind": "call",
+            "op": "add",
+            "args": [
+              {
+                "kind": "call",
+                "op": "mul",
+                "args": [
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "answer_score"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": {
+                      "type": "decimal",
+                      "value": "2"
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "literal",
+                "value": {
+                  "type": "decimal",
+                  "value": "1"
+                }
+              }
+            ]
+          },
+          "classification": "confidential"
+        },
+        {
+          "id": "recommendation",
+          "valueType": "enum",
+          "classification": "confidential",
+          "expression": {
+            "kind": "if",
+            "condition": {
+              "op": "gte",
+              "kind": "call",
+              "args": [
+                {
+                  "scope": "computed",
+                  "kind": "ref",
+                  "id": "result"
+                },
+                {
+                  "kind": "literal",
+                  "value": {
+                    "type": "decimal",
+                    "value": "7"
+                  }
+                }
+              ]
+            },
+            "then": {
+              "kind": "literal",
+              "value": {
+                "type": "enum",
+                "value": "premium"
+              }
+            },
+            "else": {
+              "kind": "literal",
+              "value": {
+                "type": "enum",
+                "value": "basic"
+              }
+            }
+          }
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "answer_score"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "plain",
+            "scale": 2
+          },
+          "disclose": true
+        },
+        {
+          "kind": "recommendation",
+          "id": "recommendation_display",
+          "labelKey": "result",
+          "sourceId": "recommendation",
+          "format": {
+            "style": "plain",
+            "scale": 0
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "answer_score_field",
+            "kind": "input",
+            "refId": "answer_score"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [],
+      "leadCapture": {
+        "enabled": false,
+        "fields": []
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Weighted recommendation quiz",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "answer_score": "answer_score"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "1.0.0",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "answer_score": "3"
+      },
+      "expectedPrimary": "7"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "eligibility",
+    "stage": "Later",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "2.0.0-proposed",
+      "metadata": {
+        "title": "Eligibility assessment",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "assess"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {},
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "age",
+          "valueType": "decimal",
+          "labelKey": "age",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "120"
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "boolean",
+          "expression": {
+            "kind": "call",
+            "op": "gte",
+            "args": [
+              {
+                "kind": "ref",
+                "scope": "input",
+                "id": "age"
+              },
+              {
+                "kind": "literal",
+                "value": {
+                  "type": "decimal",
+                  "value": "18"
+                }
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "age"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "plain",
+            "scale": 2
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "age_field",
+            "kind": "input",
+            "refId": "age"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [],
+      "leadCapture": {
+        "enabled": false,
+        "fields": []
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Eligibility assessment",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "age": "age"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "2.0.0-proposed",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "age": "18"
+      },
+      "expectedPrimary": true
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "roi",
+    "stage": "MVP",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "1.0.0",
+      "metadata": {
+        "title": "ROI comparison",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "compare"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {},
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "monthly_saving",
+          "valueType": "decimal",
+          "labelKey": "monthly_saving",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        },
+        {
+          "id": "investment",
+          "valueType": "decimal",
+          "labelKey": "investment",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000"
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "decimal",
+          "expression": {
+            "kind": "call",
+            "op": "div",
+            "args": [
+              {
+                "kind": "call",
+                "op": "sub",
+                "args": [
+                  {
+                    "kind": "call",
+                    "op": "mul",
+                    "args": [
+                      {
+                        "kind": "ref",
+                        "scope": "input",
+                        "id": "monthly_saving"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": {
+                          "type": "decimal",
+                          "value": "12"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "investment"
+                  }
+                ]
+              },
+              {
+                "kind": "ref",
+                "scope": "input",
+                "id": "investment"
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "monthly_saving",
+              "investment"
+            ],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "plain",
+            "scale": 2
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "monthly_saving_field",
+            "kind": "input",
+            "refId": "monthly_saving"
+          },
+          {
+            "id": "investment_field",
+            "kind": "input",
+            "refId": "investment"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [],
+      "leadCapture": {
+        "enabled": false,
+        "fields": []
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "ROI comparison",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "monthly_saving": "monthly_saving",
+            "investment": "investment"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "1.0.0",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "monthly_saving": "100",
+        "investment": "600"
+      },
+      "expectedPrimary": "1"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  },
+  {
+    "exampleId": "business_quote",
+    "stage": "MVP",
+    "config": {
+      "schemaVersion": "1.0.0",
+      "engineVersion": "1.0.0",
+      "metadata": {
+        "title": "Multi-step business quote",
+        "description": "Synthetic architecture example; requires business review."
+      },
+      "capabilities": [
+        "quote"
+      ],
+      "business": {
+        "currency": "USD",
+        "rounding": {
+          "scale": 2,
+          "mode": "HALF_UP",
+          "stage": "line"
+        },
+        "values": {
+          "rate": {
+            "type": "money",
+            "value": "50",
+            "currency": "USD"
+          },
+          "setup": {
+            "type": "money",
+            "value": "100",
+            "currency": "USD"
+          }
+        },
+        "terms": "Illustrative estimate; availability and domain approval excluded.",
+        "quoteTtlSeconds": 86400
+      },
+      "inputs": [
+        {
+          "id": "hours",
+          "valueType": "decimal",
+          "labelKey": "hours",
+          "required": true,
+          "validation": {
+            "min": "0",
+            "max": "100000",
+            "integer": true
+          },
+          "classification": "public"
+        }
+      ],
+      "tables": [],
+      "dataSources": [],
+      "computed": [
+        {
+          "id": "result",
+          "valueType": "money(USD)",
+          "expression": {
+            "kind": "call",
+            "op": "add",
+            "args": [
+              {
+                "kind": "call",
+                "op": "mul",
+                "args": [
+                  {
+                    "kind": "ref",
+                    "scope": "input",
+                    "id": "hours"
+                  },
+                  {
+                    "kind": "ref",
+                    "scope": "business",
+                    "id": "rate"
+                  }
+                ]
+              },
+              {
+                "kind": "ref",
+                "scope": "business",
+                "id": "setup"
+              }
+            ]
+          },
+          "classification": "confidential"
+        }
+      ],
+      "flow": {
+        "start": "main",
+        "steps": [
+          {
+            "id": "main",
+            "titleKey": "main",
+            "inputIds": [
+              "hours"
+            ],
+            "next": [
+              {
+                "stepId": "review"
+              }
+            ]
+          },
+          {
+            "id": "review",
+            "titleKey": "result",
+            "inputIds": [],
+            "next": []
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "id": "result_display",
+          "kind": "value",
+          "sourceId": "result",
+          "labelKey": "result",
+          "format": {
+            "style": "currency",
+            "scale": 2
+          },
+          "disclose": true
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "items": [
+          {
+            "id": "hours_field",
+            "kind": "input",
+            "refId": "hours"
+          },
+          {
+            "id": "result_view",
+            "kind": "output",
+            "refId": "result_display"
+          }
+        ]
+      },
+      "theme": {
+        "tokenOverrides": {}
+      },
+      "actions": [
+        {
+          "id": "submit",
+          "kind": "quote",
+          "labelKey": "submit"
+        }
+      ],
+      "leadCapture": {
+        "enabled": true,
+        "fields": [
+          "email"
+        ],
+        "consentTextKey": "consent",
+        "purposeKey": "purpose"
+      },
+      "localization": {
+        "defaultLocale": "en-US",
+        "supportedLocales": [
+          "en-US"
+        ],
+        "messages": {
+          "en-US": {
+            "title": "Multi-step business quote",
+            "main": "Your requirements",
+            "result": "Result",
+            "consent": "I agree to be contacted about this quotation.",
+            "purpose": "Respond to this quotation request.",
+            "submit": "Request quote",
+            "hours": "hours"
+          }
+        },
+        "timezone": "UTC"
+      },
+      "accessibility": {
+        "titleKey": "title",
+        "resultAnnouncement": "polite"
+      },
+      "provenance": [],
+      "compatibility": {
+        "minRendererVersion": "1.0.0",
+        "operatorSetVersion": "1.0.0",
+        "requiredExtensions": []
+      },
+      "extensions": {}
+    },
+    "fixture": {
+      "inputs": {
+        "hours": "10"
+      },
+      "expectedPrimary": "600"
+    },
+    "limitations": "Synthetic specification; numerical fixtures and full schema validation must be independently verified before publication."
+  }
+]

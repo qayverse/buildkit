@@ -1,0 +1,15 @@
+{
+  "name": "buildkit",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.17.0",
+  "scripts": {
+    "dev:studio": "pnpm --filter studio dev",
+    "build:studio": "pnpm --filter studio build",
+    "lint:studio": "pnpm --filter studio lint",
+    "typecheck:studio": "pnpm --filter studio exec tsc --noEmit"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

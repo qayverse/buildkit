@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceStatus {
+  active
+  suspended
+  deleting
+}
+
+enum MembershipRole {
+  owner
+  admin
+  editor
+  analyst
+}
+
+enum MembershipStatus {
+  active
+  disabled
+}
+
+model User {
+  id          String       @id @db.Uuid
+  displayName String?      @map("display_name")
+  disabledAt  DateTime?    @map("disabled_at") @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships Membership[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id                  String           @id @db.Uuid
+  name                String
+  slug                String           @unique
+  status              WorkspaceStatus  @default(active)
+  deletionRequestedAt DateTime?        @map("deletion_requested_at") @db.Timestamptz(6)
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships         Membership[]
+  businessProfile     BusinessProfile?
+
+  @@map("workspaces")
+}
+
+model Membership {
+  id          String           @id @db.Uuid
+  workspaceId String           @map("workspace_id") @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  role        MembershipRole
+  status      MembershipStatus @default(active)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, userId])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, id])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model BusinessProfile {
+  id          String   @id @db.Uuid
+  workspaceId String   @unique @map("workspace_id") @db.Uuid
+  legalName   String   @map("legal_name")
+  industryId  String?  @map("industry_id")
+  countryCode String?  @map("country_code")
+  timezone    String   @default("UTC")
+  profile     Json     @default("{}")
+  revision    Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, id])
+  @@map("business_profiles")
+}

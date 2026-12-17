@@ -195,7 +195,7 @@ export default function Dashboard() {
             {data.business.slice(0, 2).toUpperCase()}
           </span>
           <span>
-            Local workspace<small>View sign-in</small>
+            Workspace<small>Account &amp; sign-in</small>
           </span>
           <ChevronRight />
         </Link>
@@ -580,10 +580,9 @@ export default function Dashboard() {
               </form>
               <section className="panel settings">
                 <h2>Plan & usage</h2>
-                <p>Local preview · {data.tools.length} saved drafts</p>
+                <p>Starter · {data.tools.length} saved drafts</p>
                 <p>
-                  Explore templates and test drafts for free. Publishing and
-                  billing are unavailable in this workspace.
+                  Manage your tools, templates, and workspace settings.
                 </p>
                 <button
                   className="secondary"

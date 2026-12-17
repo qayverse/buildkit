@@ -1,0 +1,21 @@
+# Local secrets (keep only the reviewed example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Local outputs; no technology choice implied
+node_modules/
+dist/
+build/
+coverage/
+*.log
+tmp/
+temp/
+# Editor and OS state
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

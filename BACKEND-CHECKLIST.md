@@ -1,0 +1,232 @@
+# BuildKit API & Backend delivery checklist
+
+This standalone root tracker covers the 15 Backend (`apps/api`) phases, aligned 1:1 with [UI-CHECKLIST.md](UI-CHECKLIST.md) (`BE-01`–`BE-15` ↔ `UI-01`–`UI-15`). A checked box (`[x]`) means the behavior has implementation **and** verification evidence. Open boxes (`[ ]`) include unbuilt work, pending live database/provider verification, and cross-phase integrations.
+
+Owner priorities remain P0 for FR-14, FR-15, FR-16, FR-18 and FR-22 and P1 for FR-17, FR-19, FR-20 and FR-21. Retain the approved stack ([ADR-008](docs/architecture/decisions/ADR-008-approved-core-stack.md)): NestJS, Prisma, PostgreSQL (Supabase), Redis/BullMQ, and Zod. Keep one source of truth for schemas and deterministic rules; AI assists authoring only and never performs authoritative live pricing.
+
+For every phase verify: Zod request/response contracts, tenant isolation and role authorization, PostgreSQL RLS and migrations with rollback notes, optimistic concurrency (`ETag` / `If-Match`) or idempotency keys where applicable, rate limiting, error handling, structured logs without PII/secrets, and automated unit + integration tests against real PostgreSQL before closing.
+
+---
+
+## BE-01 · API foundation, contracts and database core (Aligns with UI-01)
+
+Establish NestJS core plumbing, shared contracts, Prisma schema, migrations, RLS, queues and rate limiting.
+
+- [x] NestJS application bootstrap, global validation/exception filter and request context (`apps/api/src/main.ts`, `common/http-exception.filter.ts`, `common/request-context.ts`)
+- [x] Zod schema validation helper and shared DTO contracts (`common/zod-validation.ts`, `common/contracts.ts`)
+- [x] Health check endpoint (`health/health.controller.ts`)
+- [x] Initial Prisma schema for `users`, `workspaces`, `memberships`, `business_profiles` (`apps/api/prisma/schema.prisma`)
+- [ ] Initial PostgreSQL migrations and rollback scripts verified against live PostgreSQL
+- [ ] PostgreSQL Row-Level Security (RLS) policies and tenant session context (`SET LOCAL`) enforced in DB
+- [ ] Redis connection and BullMQ queue/worker foundation for async jobs
+- [ ] Distributed rate limiting and safe `429` (`Retry-After`) handling (fail-closed on sensitive endpoints)
+- [ ] CORS, security headers, body size limits and OpenAPI spec generation
+- [ ] Phase verification and handoff
+
+### BE-01 evidence and remaining review
+
+- Local `pnpm --filter @buildkit/api lint`, `typecheck`, `build`, `prisma:validate`, `prisma:generate` and 16 unit/in-memory tests (`auth-jwt.spec.ts`, `two-tenant-isolation.spec.ts`, `validation.spec.ts`) exist.
+- Live PostgreSQL, RLS policies, Redis/BullMQ, rate limiting and OpenAPI generation remain pending.
+
+---
+
+## BE-02 · Authentication, sessions and tenant isolation (Aligns with UI-02)
+
+Verify Supabase JWTs, user/membership state, workspace guards and role-based access control end to end.
+
+- [x] Supabase JWT verification using `jose` (`auth/supabase-jwt.verifier.ts`) and `AuthGuard` (`auth/auth.guard.ts`)
+- [x] Session endpoint `GET /auth/session` returning user and active workspace memberships (`auth/auth.controller.ts`)
+- [x] Tenant context guard and `@RequireRoles(...)` decorator (`tenancy/tenant-context.ts`)
+- [x] Workspace list/create/get and initial profile get/patch with `ETag` / `If-Match` (`workspaces/workspaces.controller.ts`, `workspaces/workspaces.service.ts`)
+- [x] Studio `/auth`, `/auth/callback` and `/api/workspaces` wired to `apps/api` with verified token forwarding (live Supabase env pending)
+- [ ] Disabled user (`users.disabled_at`) and disabled/revoked membership rejection verified against live DB
+- [x] User provisioning / first-login sync (`users` row upsert on valid Supabase token in `GET /auth/session`)
+- [ ] Live Supabase project + PostgreSQL integration tests (expired tokens, wrong audience/issuer, revoked sessions, cross-tenant denial)
+- [ ] Phase verification and handoff
+
+---
+
+## BE-03 · Onboarding discovery, templates and save/resume (Aligns with UI-03)
+
+Power guided setup, adaptive questioning, template recommendations and persistent resumable sessions.
+
+- [ ] Discovery session table/model (`discovery_sessions`) with revision and `ETag` conflict handling (FR-15)
+- [ ] `POST /workspaces/:workspaceId/discovery-sessions` and `PATCH` / `GET` resume endpoints
+- [ ] Industry-specific adaptive question graph engine (versioned rules, skip irrelevant questions, reuse confirmed profile facts) (FR-18)
+- [ ] Smart template recommendation scoring and explanation endpoint (FR-14 — deterministic ranking, no AI required per click)
+- [ ] System template catalogue and `template_versions` seed/contract
+- [ ] Onboarding completion transaction (persist workspace profile + initial widget draft)
+- [ ] Rate-card upload handoff trigger from onboarding (reusing BE-08)
+- [ ] Phase verification and handoff
+
+---
+
+## BE-04 · Dashboard summaries and workspace overview (Aligns with UI-04)
+
+Serve authorized workspace metrics, recent tools, activity feed and usage quotas.
+
+- [ ] `GET /workspaces/:workspaceId/overview` (counts, views, leads, conversion, period comparison)
+- [ ] Recent tools query scoped by tenant and current membership
+- [ ] Workspace activity feed / audit events endpoint
+- [ ] Usage & subscription quota summary endpoint (widgets count, AI credits, submissions)
+- [ ] Global workspace search endpoint (tools, templates, leads)
+- [ ] Getting-started checklist progress derivation from real workspace state
+- [ ] Phase verification and handoff
+
+---
+
+## BE-05 · My Tools and template library APIs (Aligns with UI-05)
+
+Manage widget lifecycle, drafts, versions, search/filtering and template library operations.
+
+- [ ] `widgets` and `widget_versions` Prisma models, migrations and RLS policies
+- [ ] `GET /workspaces/:workspaceId/widgets` (search, status filter, sort, cursor/page pagination)
+- [ ] `POST /workspaces/:workspaceId/widgets` (from template, prompt draft, or blank)
+- [ ] `GET /workspaces/:workspaceId/widgets/:widgetId` detail + version history
+- [ ] Duplicate, rename, archive, restore and soft-delete endpoints with role checks (`owner`/`admin`/`editor`)
+- [ ] Template library endpoints (`GET /templates`, `GET /templates/:id`, category/industry filters, favorites)
+- [ ] Phase verification and handoff
+
+---
+
+## BE-06 · Universal widget schema and visual builder persistence (Aligns with UI-06)
+
+Provide a single canonical schema for all authoring paths, autosave conflict protection and side-effect-free simulation.
+
+- [ ] Canonical `UniversalWidgetSchema` (Zod + JSON Schema) supporting fields, multi-step sections, results, branding/theme and lead/WhatsApp config
+- [ ] Draft autosave endpoint (`PATCH /workspaces/:workspaceId/widgets/:widgetId/draft`) with `ETag` / `If-Match` stale-write rejection (`409` / `412`)
+- [ ] Undo/checkpoint or version snapshot creation
+- [ ] Live Sample Customer Mode evaluation endpoint (`POST /workspaces/:workspaceId/widgets/:widgetId/simulate`) (FR-16)
+- [ ] Strict guarantee & test that sample simulation writes zero production leads, analytics events, notifications or billing usage
+- [ ] Phase verification and handoff
+
+---
+
+## BE-07 · Deterministic rules and pricing engine (Aligns with UI-07)
+
+Execute all widget calculations, visibility and eligibility deterministically with browser/server parity.
+
+- [ ] Shared `@buildkit/rules` (or shared module) restricted expression & AST evaluator (no `eval` / `Function` / arbitrary JS)
+- [ ] Conditional field/step visibility and validation rule evaluation
+- [ ] Formula evaluation with explicit decimal/currency/rounding policy (integer minor units / fixed-point)
+- [ ] Lookup tables, tier/slab pricing matrices and recommendation/eligibility rules
+- [ ] Cycle detection, max recursion/expression depth, invalid type rejection and division-by-zero protection
+- [ ] Golden fixture suite and property tests proving 100% browser/server parity
+- [ ] Phase verification and handoff
+
+---
+
+## BE-08 · AI authoring, document ingestion and rate cards (Aligns with UI-08)
+
+Enable natural-language tool generation, PDF/Excel/CSV rate-card extraction and rate-change detection safely.
+
+- [ ] AI provider adapter with strict JSON schema output, timeouts, bounded retries and cancellation (`AbortSignal`)
+- [ ] `POST /workspaces/:workspaceId/ai/generate-draft` (prompt → clarification questions → structured widget draft)
+- [ ] `POST /workspaces/:workspaceId/ai/propose-edit` (natural-language edit → diff proposal; never auto-publishes)
+- [ ] AI usage metering, per-workspace credit/rate limits and prompt-injection / untrusted-output sanitization
+- [ ] Signed upload URLs for PDF, Excel and CSV rate cards/menus/catalogues (MIME, magic-byte & size limits)
+- [ ] BullMQ document-extraction worker (parse tables/rates, attach source provenance & confidence flags)
+- [ ] Extracted data review & human correction/confirmation endpoints
+- [ ] `rate_cards` and `rate_card_versions` models + library endpoints
+- [ ] Rate-card change detection & diff engine (FR-20 — creates reviewed draft, never silently alters live prices)
+- [ ] Phase verification and handoff
+
+---
+
+## BE-09 · Review, approval, publishing and distribution (Aligns with UI-09)
+
+Freeze immutable versions, enforce business approval and expose allowlisted public projections.
+
+- [ ] Pre-publish schema, rule and fixture validation
+- [ ] Business approval endpoint (`POST .../versions/:versionId/approve`) recording approver identity, timestamp and checksum
+- [ ] Publish, unpublish and rollback endpoints with concurrency/race protection (only one active published version per slug)
+- [ ] Allowlisted public projection endpoint (`GET /public/widgets/:slug`) stripping all private workspace/draft metadata
+- [ ] Expiring & revocable secure preview link tokens (`preview_tokens`)
+- [ ] Shareable client approval workflow (FR-17 — expiring invite, exact checksum, identity/consent evidence; client cannot publish)
+- [ ] Embed host/CSP headers (`frame-ancestors`), `<script>` loader config and QR short-link/destination lifecycle
+- [ ] Phase verification and handoff
+
+---
+
+## BE-10 · Customer runtime, server recalculation and submissions (Aligns with UI-10)
+
+Serve public widgets, recalculate prices on the server and capture consented submissions reliably.
+
+- [ ] Public evaluation endpoint (`POST /public/widgets/:slug/evaluate`) executing server-side deterministic rules
+- [ ] Stale-version / stale-price detection (`versionChecksum` mismatch handling)
+- [ ] Smart add-on recommendations evaluation with explanation and decline tracking (FR-19)
+- [ ] Public quotation/lead submission endpoint (`POST /public/widgets/:slug/submissions`) with `Idempotency-Key`, consent version/timestamp and bot/rate-limit protection
+- [ ] Multilingual message contract & locale-independent canonical arithmetic (`en`, `ur`, `es`, `nl`, `ar`) (FR-21)
+- [ ] Customer confirmation receipt generation
+- [ ] Phase verification and handoff
+
+---
+
+## BE-11 · Leads CRM, WhatsApp, notifications and analytics (Aligns with UI-11)
+
+Store and manage qualified leads, dispatch WhatsApp/email inquiries and aggregate analytics accurately.
+
+- [ ] `leads` Prisma model, migrations, RLS and qualification/status workflow (`new`, `qualified`, `contacted`, `won`, `archived`)
+- [ ] Leads inbox, detail, search/filter, notes and follow-up endpoints with PII role restrictions
+- [ ] Safe CSV export (formula/CSV-injection neutralization) and PII deletion/anonymization endpoint
+- [ ] WhatsApp inquiry integration (validated pre-filled click-to-chat summary + optional provider API webhook & retry)
+- [ ] Email notification worker (BullMQ) with delivery retries, idempotency and unsubscribe/consent checks
+- [ ] Analytics event ingestion (`view`, `start`, `calculate`, `submit`) with deduplication and privacy/retention rules
+- [ ] Time-series, conversion funnel, abandonment, source, device and geo aggregation endpoints
+- [ ] Phase verification and handoff
+
+---
+
+## BE-12 · Business profile, teams, invitations and webhooks (Aligns with UI-12)
+
+Manage reusable business facts, multi-workspace teams, outbound webhooks and data governance.
+
+- [ ] Central Business Profile (FR-22) versioned facts, provenance (`source`, `version`) and override precedence (`widget override > confirmed fact > template default`)
+- [ ] Profile-change impact detector proposing draft diffs without live repricing
+- [ ] Team invitation model & endpoints (hashed invite tokens, expiry, revoke, accept)
+- [ ] Member role update & removal with last-owner protection
+- [ ] Workspace audit log recording sensitive actions (publish, approve, role change, profile update, export, delete)
+- [ ] Outbound webhooks (HMAC-SHA256 signed payloads, exponential backoff retries, delivery logs)
+- [ ] Full workspace data export and account/workspace deletion workflow
+- [ ] Phase verification and handoff
+
+---
+
+## BE-13 · Subscriptions, billing and entitlements (Aligns with UI-13)
+
+Enforce plan limits, integrate payment provider webhooks and handle upgrades/downgrades safely.
+
+- [ ] Plan & entitlement configuration (Free, Creator, Business, Agency, White-label — widget limits, branding removal, AI credits, team seats)
+- [ ] Entitlement guard / quota enforcement middleware across widget creation, publishing, AI and leads
+- [ ] Checkout session & billing portal session endpoints
+- [ ] Signed billing webhook handler (signature verification, idempotent event log, out-of-order event safety)
+- [ ] Upgrade, downgrade (preserving existing drafts without data loss), cancellation and dunning state transitions
+- [ ] Phase verification and handoff
+
+---
+
+## BE-14 · Platform administration and operations (Aligns with UI-14)
+
+Provide minimum internal admin controls, observability and abuse/suspension tooling.
+
+- [ ] Separate platform-admin RBAC + MFA requirement and strict audit logging
+- [ ] Admin workspace & user inspection, suspension and reactivation endpoints
+- [ ] Global template catalogue management (publish/deprecate system templates)
+- [ ] AI usage, token cost and provider health monitoring endpoints
+- [ ] Queue depth, dead-letter job inspection and system health endpoints
+- [ ] Phase verification and handoff
+
+---
+
+## BE-15 · Integration, security and release verification (Aligns with UI-15)
+
+Verify the complete backend against live dependencies, security invariants and performance budgets.
+
+- [ ] End-to-end authenticated owner + public customer journeys verified between `apps/studio` and `apps/api`
+- [ ] Real PostgreSQL + RLS + two-tenant isolation denial tests passing
+- [ ] Numerical boundary, decimal rounding and browser/server parity tests passing
+- [ ] Concurrency, `ETag` conflict, publish race, duplicate submission and queue retry/cancel tests passing
+- [ ] Rate-limit overload (`429`) and Redis-outage fail-closed tests passing
+- [ ] Security audit, dependency scan, secret hygiene and backup/restore rehearsal completed
+- [ ] Measured performance budgets (API p95 latency, public evaluate latency, DB query bounds) recorded
+- [ ] CI pipeline green and release evidence signed off
