@@ -1,0 +1,62 @@
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+
+function origin(value?: string) {
+  if (!value || !URL.canParse(value)) return;
+  const url = new URL(value);
+  if (value !== url.origin) return;
+  if (
+    url.protocol === "https:" ||
+    (url.protocol === "http:" &&
+      ["localhost", "127.0.0.1"].includes(url.hostname))
+  )
+    return value;
+}
+export function settings() {
+  const studio = origin(process.env.STUDIO_ORIGIN),
+    api = origin(process.env.BUILDKIT_API_URL),
+    url = origin(process.env.SUPABASE_URL),
+    key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (studio && api && url && key?.startsWith("sb_publishable_"))
+    return { studio, api, url, key };
+}
+export const uncached: typeof fetch = (input, init) =>
+  fetch(input, {
+    ...init,
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
+export async function provider(
+  config: NonNullable<ReturnType<typeof settings>>,
+) {
+  const jar = await cookies();
+  const options = {
+    httpOnly: true,
+    secure: config.studio.startsWith("https:"),
+    sameSite: "lax" as const,
+    path: "/",
+  };
+  const name = "bk-auth";
+  const { auth } = createServerClient(config.url, config.key, {
+    global: { fetch: uncached },
+    cookieOptions: { name, ...options },
+    cookies: {
+      getAll: () => jar.getAll(),
+      setAll(entries) {
+        for (const entry of entries)
+          jar.set(entry.name, entry.value, { ...entry.options, ...options });
+      },
+    },
+  });
+  function clear() {
+    for (const c of jar.getAll())
+      if (
+        c.name === name ||
+        c.name.startsWith(name + ".") ||
+        c.name.startsWith(name + "-")
+      )
+        jar.set(c.name, "", { ...options, maxAge: 0 });
+  }
+  return { auth, clear };
+}
