@@ -1,14 +1,42 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import axe from "axe-core";
 const email = "member@example.test",
   password = "Local-test-only-123";
 const user = { id: "member", email };
 let denied = false;
+let mismatch = false,
+  unavailable = false,
+  revokedCode = false;
+test.beforeEach(() => {
+  calls.length = 0;
+  denied = false;
+  mismatch = false;
+  unavailable = false;
+  revokedCode = false;
+});
+let challenge = "";
 const calls: string[] = [];
 const fixture = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1:3092");
   const path = url.pathname;
+  if (path === "/auth/v1/authorize") {
+    const callback = "http://127.0.0.1:3091/auth/callback";
+    challenge = url.searchParams.get("code_challenge") ?? "";
+    if (
+      url.searchParams.get("provider") !== "google" ||
+      url.searchParams.get("redirect_to") !== callback ||
+      !challenge
+    ) {
+      res.writeHead(400);
+      res.end();
+      return;
+    }
+    res.writeHead(302, { Location: callback + "?code=valid" });
+    res.end();
+    return;
+  }
   let raw = "";
   for await (const part of req) raw += part;
   const body = JSON.parse(raw || "{}");
@@ -20,6 +48,14 @@ const fixture = createServer(async (req, res) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(data));
   }
+  if (path === "/api/v1/auth/session" && unavailable) return reply({}, 503);
+  if (path === "/auth/v1/resend" && body.email === "limit@example.test")
+    return reply(
+      { code: "over_email_send_rate_limit", message: "limited" },
+      429,
+    );
+  if (path === "/auth/v1/verify" && revokedCode)
+    return reply({ code: "otp_expired", message: "expired" }, 403);
   const session = {
     user,
     access_token: "fixture-access",
@@ -34,7 +70,7 @@ const fixture = createServer(async (req, res) => {
     return denied
       ? reply({}, 401)
       : reply({
-          user,
+          user: mismatch ? { id: "someone-else", email } : user,
           memberships: [
             {
               status: "active",
@@ -57,7 +93,10 @@ const fixture = createServer(async (req, res) => {
     path === "/auth/v1/token" &&
     (body.refresh_token === "fixture-refresh" ||
       body.password === password ||
-      (body.auth_code === "valid" && body.code_verifier))
+      (body.auth_code === "valid" &&
+        body.code_verifier &&
+        createHash("sha256").update(body.code_verifier).digest("base64url") ===
+          challenge))
   )
     return reply(session);
   if (path === "/auth/v1/signup") return reply(user);
@@ -65,8 +104,10 @@ const fixture = createServer(async (req, res) => {
     path === "/auth/v1/verify" &&
     body.token === "123456" &&
     ["signup", "recovery"].includes(body.type)
-  )
+  ) {
+    revokedCode = true;
     return reply(session);
+  }
   if (["/auth/v1/logout", "/auth/v1/resend", "/auth/v1/recover"].includes(path))
     return reply({});
   reply(
@@ -93,7 +134,10 @@ test("signup, confirmation, session and logout", async ({ page }) => {
   await page.addScriptTag({ content: axe.source });
   expect(
     await page.evaluate(async () =>
-      (await window.axe.run()).violations.map((v) => v.id),
+      (await window.axe.run()).violations.map((v) => [
+        v.id,
+        v.nodes.map((n) => [n.target, n.failureSummary]),
+      ]),
     ),
   ).toEqual([]);
   await fill(page);
@@ -173,12 +217,6 @@ test("recovery requires valid code and never signs browser in", async ({
 test("Google PKCE round trip and cancelled callback", async ({ page }) => {
   await page.goto("/auth/callback?error=denied");
   await expect(page.getByText(/cancelled/)).toBeVisible();
-  await page.route("http://127.0.0.1:3092/auth/v1/authorize**", (route) =>
-    route.fulfill({
-      status: 302,
-      headers: { location: "http://127.0.0.1:3091/auth/callback?code=valid" },
-    }),
-  );
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect(page.getByText("Print club")).toBeVisible();
 });
@@ -212,4 +250,129 @@ test("reject invalid input and anonymous sessions before upstream access", async
   expect(anon.status()).toBe(401);
   expect(anon.headers()["cache-control"]).toContain("no-store");
   expect(calls.length).toBe(before);
+});
+
+test("resend handles throttling, expired and reused codes", async ({
+  page,
+}) => {
+  await page.goto("/sign-in?step=verify");
+  const send = page.getByRole("button", { name: "Send another code" });
+  await page.getByLabel("Email address").fill("limit@example.test");
+  await send.click();
+  await expect(page.getByText(/Too many attempts/)).toBeVisible();
+  await page.getByLabel("Email address").fill(email);
+  await send.click();
+  await expect(page.getByText(/new code will arrive/)).toBeVisible();
+  revokedCode = true;
+  const submit = page.getByRole("button", { name: "Verify email" });
+  await page.getByLabel("Email code").fill("123456");
+  await submit.click();
+  await expect(page.getByText(/could not verify/)).toBeVisible();
+  revokedCode = false;
+  await submit.click();
+  await expect(page.getByText("Print club")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText(/signed out on this device/)).toBeVisible();
+  await page.goto("/sign-in?step=verify");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Email code").fill("123456");
+  await submit.click();
+  await expect(page.getByText(/could not verify/)).toBeVisible();
+});
+test("password mismatch and duplicate form submission", async ({ page }) => {
+  await page.goto("/sign-in?step=signup");
+  await fill(page);
+  await page.getByLabel("Confirm password").fill(password + "!");
+  const submit = page.getByRole("button", { name: "Create account" });
+  await submit.click();
+  await expect(page.getByText(/don.t match/)).toBeVisible();
+  expect(calls).toHaveLength(0);
+  await page.getByLabel("Confirm password").fill(password);
+  await submit.dblclick();
+  await expect(page.getByLabel("Email code")).toBeVisible();
+  expect(calls.filter((p) => p === "/auth/v1/signup")).toHaveLength(1);
+});
+test("API outage and mismatched identity fail closed, retry recovers", async ({
+  page,
+}) => {
+  unavailable = true;
+  await page.goto("/sign-in");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const failure = page.getByText(/service unavailable/);
+  await expect(failure).toBeVisible();
+  unavailable = false;
+  mismatch = true;
+  const retry = page.getByRole("button", { name: "Try again" });
+  const response = page.waitForResponse(
+    (r) => r.url().endsWith("/auth") && r.status() === 503,
+  );
+  await retry.click();
+  await response;
+  await expect(failure).toBeVisible();
+  await expect(page.getByText("Print club")).toHaveCount(0);
+  mismatch = false;
+  await retry.click();
+  await expect(page.getByText("Print club")).toBeVisible();
+});
+test("invalid OAuth code cannot redirect off site", async ({ page }) => {
+  await page.goto("/auth/callback?code=invalid&next=https://example.test");
+  await expect(page).toHaveURL("http://127.0.0.1:3091/sign-in?step=failed");
+  await expect(page.getByText(/cancelled/)).toBeVisible();
+});
+test("auth forms support keyboard, RTL, narrow layouts and axe", async ({
+  page,
+}) => {
+  for (const step of ["login", "signup", "verify", "forgot", "reset"]) {
+    await page.goto("/sign-in?step=" + step);
+    await page.addScriptTag({ content: axe.source });
+    await expect(page.getByLabel("Email address")).toBeEnabled();
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.evaluate(() => {
+      document.documentElement.dir = "rtl";
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+    expect(
+      await page.evaluate(async () =>
+        (await window.axe.run()).violations.map((v) => [
+          v.id,
+          v.nodes.map((n) => [n.target, n.failureSummary]),
+        ]),
+      ),
+    ).toEqual([]);
+    await page.getByLabel("Email address").focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("form :focus")).toHaveCount(1);
+  }
+});
+test("concurrent session checks and bounded inputs", async ({ request }) => {
+  const headers = { Origin: "http://127.0.0.1:3091" };
+  const post = (data: object) => request.post("/auth", { headers, data });
+  expect(
+    (
+      await post({ action: "login", password, email: "short@example.test" })
+    ).status(),
+  ).toBe(200);
+  const results = await Promise.all([
+    post({ action: "session" }),
+    post({ action: "session" }),
+  ]);
+  for (const result of results) {
+    expect(result.status()).toBe(200);
+    expect(await result.json()).toEqual({
+      account: { email, workspaces: ["Print club"] },
+    });
+  }
+  expect(calls).toContain("refreshed");
+  expect(
+    (
+      await post({ action: "login", password: "x".repeat(4200), email })
+    ).status(),
+  ).toBe(413);
+  expect(
+    (await request.post("/auth", { headers, data: "plain" })).status(),
+  ).toBe(415);
 });

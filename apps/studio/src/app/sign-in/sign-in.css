@@ -199,3 +199,8 @@
   font-weight: 750;
   color: #315bb4;
 }
+
+/* Change foreground and background together when the form becomes interactive. */
+.auth-card .bk-button {
+  transition: none;
+}
