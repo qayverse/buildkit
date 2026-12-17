@@ -1,0 +1,15 @@
+# Public UI and UX reference research
+
+Reviewed 2026-12-18 for BuildKit's first guided creation journey. Mobbin required a paid plan, so this round uses accessible vendor documentation and usability guidance. These sources describe product behavior and show selected interface examples. A hands-on comparison, full screen inventory, user interviews, and usability tests have not been completed. Do not copy another product's visual design.
+
+| Journey | Observed reference | BuildKit design implication |
+| --- | --- | --- |
+| Discovery and questionnaire | [Typeform branching guide](https://help.typeform.com/hc/en-us/articles/360029116392-What-is-branching-logic) describes answer-driven paths, grouped questions and a default path. | Ask the business goal first. Group related pricing questions, skip irrelevant ones, and show a review summary before generating a draft. |
+| Progress in a branching flow | [Typeform progress guidance](https://help.typeform.com/hc/en-us/articles/360051557892-Activate-the-Progress-bar) notes that branching can make percentage progress misleading. | Use named steps and save status. Show a percentage only when the remaining path is known. |
+| Builder and preview | [Airtable form builder guidance](https://support.airtable.com/articles/9431794285-building-and-sharing-forms-in-airtable) describes selecting a field to adjust its properties and toggling preview. | Keep the field list, selected field settings and customer preview connected. Keep advanced rules behind a clearly named control. Preview uses real draft semantics. |
+| Progressive disclosure | [Nielsen Norman Group guidance](https://www.nngroup.com/articles/progressive-disclosure/) recommends showing primary tasks before advanced choices. | Start with a template and business questions. Expose manual expressions only when the user needs them. |
+| Publication review | [Webflow publishing workflow](https://help.webflow.com/hc/en-us/articles/46651740529811-Publishing-workflow) describes summaries and change comparison before production publishing. | Show the exact version, rate changes and customer-facing result examples before business approval. Keep the final publish action distinct. This is a design pattern, not a claim that BuildKit needs Webflow's enterprise workflow. |
+
+First UI research target is the business owner journey from goal selection to a printing quote draft and sample-customer preview. The planned screens are a compact dashboard, goal and template selection, guided setup, rate review, sample preview and approval summary. Validate them with realistic synthetic rate cards and short observed task sessions before treating the layouts as settled.
+
+For each later journey, collect two or more accessible references when possible, record the date and exact page, separate observed behavior from our proposed choice, and check keyboard, mobile and RTL behavior. Public galleries may help locate examples, but access and screenshot details must be checked before recording claims.
