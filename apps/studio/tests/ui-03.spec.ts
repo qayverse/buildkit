@@ -84,7 +84,9 @@ test("printing, autosave, CSV review and dashboard handoff", async ({
   await next(page);
   await expect(page.locator("output")).toHaveText("PKR 230.00");
   await click(page, "Save draft");
-  await page.getByRole("button", { name: "Booklet pricing" }).click();
+  await page
+    .getByRole("button", { name: "Booklet pricing", exact: true })
+    .click();
   await expect(page.locator("output")).toHaveText("PKR 230.00");
   expect(
     await page.evaluate(() => localStorage.getItem("buildkit.onboarding.v1")),

@@ -47,3 +47,13 @@ The rate card accepts plain UTF-8 CSV, at most 64 KiB and 100 named rates. The h
 Design references were the public [Crew flow on SaaSFrame](https://www.saasframe.io/flows/crew-onboarding-flow) for separating business details from questions and the [Fackt onboarding breakdown](https://fackt.io/free/onboarding) for delaying data entry until it matters. Studio keeps its own controls and visual language.
 
 After a production build run `pnpm --filter studio exec playwright test ui-03` for device-local journeys. Verify a signed-in setup separately with BE-03 before release. Rolling back the UI requires no database changes. Preserve the versioned answers for restoration.
+
+## Dashboard (UI-04)
+
+Use the workspace directory after sign-in to open a tenant dashboard. BE-03 must supply the profile and discovery sessions. The server enforces membership. Studio also rejects mismatched workspace IDs before rendering. Switch through the workspace link in the sidebar. Search with Ctrl or Command + K. Open a draft for an isolated simulation or resume an unfinished setup.
+
+Cards and chart buckets use inclusive UTC days and each record’s most recent update. Changing a record moves it between buckets. This is a snapshot of up to 20 recent sessions, not an event log or a visitor conversion funnel. The device dashboard excludes undated legacy drafts and examples from the chart. Read status is scoped to the workspace and browser tab. No billing plan is assumed. Subscription, visitor analytics and cross-device notification delivery need separate services.
+
+[Typeform performance](https://help.typeform.com/hc/en-us/articles/360029614691-Understanding-your-Form-performance) informed period filtering. [Typeform Insights](https://help.typeform.com/hc/en-us/articles/52675884198164-How-to-analyze-your-Research-Flow-results-Insights) informed metric drill-down. BuildKit shows the records behind a selected interval.
+
+Run the Studio production build then the Playwright UI-04 suite to cover a dated workspace, keyboard search, date boundaries, empty RTL layout, accessibility and mismatched tenant data. Verify the authenticated handoff against a local BE-03 API separately. The optional savedAt timestamp is backward compatible. Rollback needs no database change.

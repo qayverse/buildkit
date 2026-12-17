@@ -99,25 +99,27 @@ Complete multiple industries, backtrack, refresh, resume across devices and reso
 
 Check counts against authorized data, switch tenants, drill into metrics and complete first-use tasks.
 
-Local NestJS verification covered switching from an empty workspace to a workspace with a saved draft. An unrelated identity received 404 and saw no draft. The local dashboard sample trends cannot verify performance or usage. Those require authorized analytics and billing data.
+Local NestJS verification covered switching from an empty workspace to a workspace with a saved draft. An unrelated identity received 404 and saw no draft. Reports count the latest update per setup, up to 20 records returned by BE-03. Date filters use UTC. Local examples never enter reporting. Visitor conversion and account billing remain unverified.
 
-- [ ] Dashboard layout
-- [ ] Sidebar navigation
+- [x] Dashboard layout
+- [x] Sidebar navigation
 - [x] Workspace switching via the authenticated directory
-- [ ] Performance cards
-- [ ] Interactive analytics charts
-- [ ] Date range dropdown
-- [ ] Custom date range
-- [ ] Recent tools
-- [ ] Quick actions
-- [ ] Recent activity feed
-- [ ] Notification center
-- [ ] Global search
-- [ ] Getting started checklist
-- [ ] Usage and subscription summary
-- [ ] Personalized recommendations
-- [ ] Dashboard empty states
-- [ ] Phase verification and handoff
+- [x] Performance cards
+- [x] Interactive analytics charts
+- [x] Date range dropdown
+- [x] Custom date range
+- [x] Recent tools
+- [x] Quick actions
+- [x] Recent activity feed
+- [x] Notification center
+- [x] Global search
+- [x] Getting started checklist
+- [x] Recent setup usage summary
+- [ ] Subscription plan and entitlement limits require the billing service.
+- [x] Personalized recommendations
+- [x] Dashboard empty states
+- [x] Local dashboard verification with Chrome and the BE-03 test API
+- [ ] Release verification with hosted sessions, visitor analytics and billing data
 
 ## UI-05 · My Tools and template library
 

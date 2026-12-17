@@ -69,6 +69,7 @@ export const initial = {
 };
 export type Draft = typeof initial & { currency?: string };
 export type Tool = Draft & {
+  savedAt?: string;
   setup?: import("./onboarding/discovery").Setup;
   id: string;
   live: boolean;
@@ -170,6 +171,9 @@ export function readWorkspace() {
         check(t) &&
         valid(t) &&
         typeof t.id === "string" &&
+        (t.savedAt === undefined ||
+          (typeof t.savedAt === "string" &&
+            Number.isFinite(Date.parse(t.savedAt)))) &&
         t.live === false &&
         t.views === 0 &&
         t.leads === 0,

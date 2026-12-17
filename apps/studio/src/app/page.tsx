@@ -20,9 +20,6 @@ import {
   Settings2,
   Plus,
   ArrowRight,
-  ArrowUpRight,
-  Eye,
-  MousePointerClick,
   Search,
   Menu,
   ChevronsUpDown,
@@ -31,12 +28,12 @@ import {
   ChevronRight,
   BookOpen,
   Sparkles,
-  CalendarDays,
   Building2,
   Layers,
 } from "lucide-react";
 import { Brand, Test, useWorkspace } from "./shared";
-import { setupKey } from "./model";
+import { local } from "./onboarding/store";
+import { rank } from "./onboarding/discovery";
 import { examples, templates, type Tool } from "./model";
 const sections = [
   "Overview",
@@ -54,46 +51,17 @@ const icons = [
   Layers,
   Settings2,
 ];
-const trends = [
-  [12, 18, 15, 26, 17, 22, 36, 28, 34, 30, 46, 42, 53],
-  [9, 13, 26, 17, 21, 32, 24, 33, 27, 41, 37, 53, 48],
-  [8, 19, 14, 21, 29, 22, 36, 31, 46, 38, 48, 43, 55],
-];
-function Spark({ index, blank }: { index: number; blank: boolean }) {
-  const line = trends[index]
-    .map((v, i) => i * 10 + "," + (blank ? 48 : 60 - v))
-    .join(" ");
-  return (
-    <svg viewBox="0 0 120 62" aria-hidden="true" className="spark">
-      <defs>
-        <linearGradient id={"shade" + index} x2="0" y2="1">
-          <stop stopColor="currentColor" stopOpacity=".22" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon
-        points={"0,62 " + line + " 120,62"}
-        fill={"url(#shade" + index + ")"}
-      />
-      <polyline
-        points={line}
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </svg>
-  );
-}
+import { Insights, Feed, Notifications } from "./workspaces/insights";
 export default function Dashboard() {
   const { data, error, save, fallback } = useWorkspace();
-  const [settingUp, resumeSetup] = useState(false);
+  const [progress, resumeSetup] = useState<ReturnType<typeof local>>();
+  const settingUp = !!progress;
   useEffect(() => {
     function read() {
       try {
-        resumeSetup(!!localStorage.getItem(setupKey));
+        resumeSetup(local());
       } catch {
-        resumeSetup(false);
+        resumeSetup(undefined);
       }
     }
     read();
@@ -107,7 +75,6 @@ export default function Dashboard() {
   const [section, show] = useState(0),
     [query, search] = useState(""),
     [filter, choose] = useState("All"),
-    [days, range] = useState(30),
     [tool, open] = useState<Tool>(),
     [message, notify] = useState(() =>
       typeof window !== "undefined" && location.search === "?created=1"
@@ -139,28 +106,30 @@ export default function Dashboard() {
     }
   }, []);
   if (!data || error) return fallback;
+  const setup = progress?.setup ?? data.tools.find((t) => t.setup)?.setup;
+  const suggestion = setup
+    ? templates[rank(setup).find((r) => r.industryFit)?.index ?? setup.template]
+    : null;
+  const completed = data.tools.length
+    ? 3
+    : progress
+      ? Number(progress.setup.step >= 2) + Number(progress.setup.step >= 4)
+      : data.started
+        ? Math.min(data.draft.step, 2)
+        : 0;
   const items = [...data.tools, ...(data.samples ? examples : [])];
   const visible = items.filter(
     (t) =>
       t.name.toLowerCase().includes(query.trim().toLowerCase()) &&
       (filter === "All" || (t.live ? "Live" : "Draft") === filter),
   );
-  const total = (key: "views" | "leads") =>
-    items.reduce(
-      (sum, t) => sum + Math.round(t[key] * (days === 7 ? 0.24 : 1)),
-      0,
-    );
-  const views = total("views"),
-    leads = total("leads");
-  const metrics = [
-    ["Total views", views.toLocaleString("en-US"), "18.6%"],
-    ["Leads captured", leads.toLocaleString("en-US"), "12.4%"],
-    [
-      "Conversion rate",
-      views ? ((100 * leads) / views).toFixed(2) + "%" : "—",
-      "4.2%",
-    ],
-  ];
+  const activity = data.tools.map((t) => ({
+    id: t.id,
+    name: t.name,
+    done: true,
+    updated: t.savedAt ?? "",
+    open: () => inspect(t),
+  }));
   function navigate(i: number) {
     show(i);
     menu.current?.close();
@@ -176,13 +145,17 @@ export default function Dashboard() {
   const nav = (
     <>
       <Brand />
-      <button className="workspace" onClick={() => navigate(5)}>
+      <a
+        className="workspace"
+        href="/workspaces"
+        aria-label={data.business + " · Switch workspace"}
+      >
         <span className="tile">
           <Building2 />
         </span>
         <b>{data.business}</b>
         <ChevronsUpDown />
-      </button>
+      </a>
       <nav aria-label="Workspace">
         {sections.map((name, i) => {
           const Icon = icons[i];
@@ -219,16 +192,6 @@ export default function Dashboard() {
         </Link>
       </div>
     </>
-  );
-  const period = (
-    <Dropdown
-      compact
-      label="Reporting period"
-      icon={CalendarDays}
-      value={days === 30 ? "Last 30 days" : "Last 7 days"}
-      options={["Last 30 days", "Last 7 days"]}
-      onChange={(value) => range(value === "Last 30 days" ? 30 : 7)}
-    />
   );
   const action = (
     <Link
@@ -285,6 +248,7 @@ export default function Dashboard() {
             >
               <Search />
             </Tooltip>
+            <Notifications scope="device" rows={activity} />
             <button className="mode" onClick={() => navigate(5)}>
               {data.samples ? "Sample data" : "Local only"}
             </button>
@@ -303,11 +267,11 @@ export default function Dashboard() {
           <Toast message={message} dismiss={() => notify("")} />
           {section === 0 ? (
             <div className="hero">
-              <h1>Welcome back{data.samples ? ", Alex" : ""}!</h1>
+              <h1>Welcome back!</h1>
               <p>
                 {data.started
                   ? "Your setup is saved. Pick up where you left off."
-                  : "Here’s how your tools are performing."}
+                  : "Track your drafts and pick up your next task."}
               </p>
               {action}
             </div>
@@ -317,54 +281,7 @@ export default function Dashboard() {
               {section === 1 && action}
             </div>
           )}
-          {[0, 2, 3].includes(section) && (
-            <>
-              <div className="heading">
-                <h2>{section === 3 ? "Lead sources" : "Performance"}</h2>
-                {period}
-              </div>
-              <div className="metrics">
-                {metrics.map(([title, value, change], i) => {
-                  const Icon = [Eye, Users, MousePointerClick][i];
-                  return (
-                    <button
-                      key={title}
-                      className={"panel metric color" + i}
-                      onClick={() => navigate(i === 1 ? 3 : 2)}
-                    >
-                      <span>
-                        <i>
-                          <Icon />
-                        </i>
-                        {title}
-                      </span>
-                      <strong>{value}</strong>
-                      <Spark
-                        key={days}
-                        index={days === 7 ? (i + 1) % 3 : i}
-                        blank={!views}
-                      />
-                      <small>
-                        {views ? (
-                          <>
-                            <b>
-                              <ArrowUpRight />
-                              {days === 7
-                                ? ["9.3%", "6.2%", "2.1%"][i]
-                                : change}
-                            </b>{" "}
-                            vs prior period
-                          </>
-                        ) : (
-                          "No activity yet"
-                        )}
-                      </small>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
+          {(section === 0 || section === 2) && <Insights rows={activity} />}
           {section < 4 && (
             <div className={section === 0 ? "columns" : ""}>
               <section className="panel tools">
@@ -436,15 +353,11 @@ export default function Dashboard() {
                     },
                     {
                       label: "Views",
-                      cell: (t) =>
-                        Math.round(
-                          t.views * (days === 7 ? 0.24 : 1),
-                        ).toLocaleString("en-US"),
+                      cell: (t) => t.views.toLocaleString("en-US"),
                     },
                     {
                       label: "Leads",
-                      cell: (t) =>
-                        Math.round(t.leads * (days === 7 ? 0.24 : 1)),
+                      cell: (t) => t.leads,
                     },
                   ]}
                 />
@@ -479,23 +392,13 @@ export default function Dashboard() {
                   <div className="heading">
                     <h2>Getting started</h2>
                     <small>
-                      {data.tools.length
-                        ? 3
-                        : data.started
-                          ? Math.min(data.draft.step, 2)
-                          : 0}
+                      {completed}
                       /3
                     </small>
                   </div>
                   <progress
                     aria-label="Setup progress"
-                    value={
-                      data.tools.length
-                        ? 3
-                        : data.started
-                          ? Math.min(data.draft.step, 2)
-                          : 0
-                    }
+                    value={completed}
                     max={3}
                   />
                   {[
@@ -503,8 +406,7 @@ export default function Dashboard() {
                     "Choose a template",
                     "Test & save a draft",
                   ].map((label, i) => {
-                    const checked =
-                      data.tools.length || (data.draft.step > i && i < 2);
+                    const checked = i < completed;
                     return (
                       <Link
                         key={label}
@@ -555,6 +457,25 @@ export default function Dashboard() {
                 </section>
               )}
             </div>
+          )}
+          {section === 0 && (
+            <section className="panel db-box">
+              <h2>Recent activity</h2>
+              <Feed
+                rows={activity.slice(0, 5)}
+                empty="Save a draft to see your recent activity."
+              />
+            </section>
+          )}
+          {section === 0 && suggestion && (
+            <section className="panel db-box db-suggestion">
+              <Sparkles />
+              <h2>Recommended for you · {suggestion.title}</h2>
+              <p>{suggestion.why}</p>
+              <button onClick={() => navigate(4)}>
+                Browse templates <ArrowRight />
+              </button>
+            </section>
           )}
           {section === 4 && (
             <div className="choices">
@@ -622,8 +543,11 @@ export default function Dashboard() {
               </form>
               <section className="panel settings">
                 <h2>Plan & usage</h2>
-                <p>Starter · {data.tools.length} saved drafts</p>
-                <p>Manage your tools, templates, and workspace settings.</p>
+                <p>Local workspace · {data.tools.length} saved drafts</p>
+                <p>
+                  Subscription details are available only through a connected
+                  billing account.
+                </p>
                 <button
                   className="secondary"
                   onClick={() => {

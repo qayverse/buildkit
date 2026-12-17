@@ -1,0 +1,249 @@
+.db-shell,
+.db-box,
+.db-feed,
+.db-chart,
+.db-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.db-report {
+  margin-block: 24px;
+}
+.db-cards,
+.db-grid,
+.db-dates {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.db-dates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+.db-dates input {
+  width: 100%;
+  min-width: 0;
+}
+.db-cards button {
+  padding: 20px;
+  gap: 14px;
+  position: relative;
+  transition: background 0.16s;
+}
+.db-cards button:is(:hover, [aria-pressed="true"]) {
+  border-color: #9079ed;
+  background: linear-gradient(125deg, #f3f0ff, white);
+}
+.db-cards i,
+.db-feed i {
+  background: var(--soft);
+  color: var(--purple);
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  flex-shrink: 0;
+}
+.db-cards button:nth-child(2) i,
+.db-feed li:nth-child(even) i {
+  background: #e0f7f3;
+  color: #086652;
+}
+.db-cards button:last-child i {
+  background: #fff0dc;
+  color: #975100;
+}
+.db-cards button > svg,
+.db-feed button > svg {
+  margin-inline-start: auto;
+  color: var(--muted);
+  width: 16px;
+}
+.db-cards span,
+.db-feed small,
+.db-axis,
+.db-chart small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.db-cards strong {
+  font-size: 30px;
+  display: block;
+  color: var(--ink);
+  line-height: 1.2;
+  letter-spacing: -1px;
+}
+.db-chart,
+.db-box {
+  margin-top: 16px;
+  padding: 22px;
+}
+.db-chart .heading,
+.db-box .heading,
+.db-report > .heading {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.db-bars {
+  height: 146px;
+  display: flex;
+  gap: 3px;
+  background: repeating-linear-gradient(
+    to top,
+    var(--border) 0 1px,
+    transparent 1px 33.33%
+  );
+}
+.db-bars button {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.db-bars button div {
+  background: linear-gradient(#785cf0, #cfc5fe);
+  width: 100%;
+  max-width: 54px;
+  border-radius: 6px 6px 0 0;
+}
+.db-bars button:is(:hover, [aria-pressed="true"]) div {
+  background: var(--purple);
+}
+.db-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-block: 8px;
+}
+.db-chart p,
+.db-box p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.db-empty {
+  padding-block: 20px;
+  text-align: center;
+  background: var(--bg);
+  border-radius: 10px;
+  margin-block: 10px;
+}
+.db-grid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
+}
+.db-grid > div > .panel:first-child {
+  margin: 0;
+}
+.db-feed li + li {
+  border-top: 1px solid var(--border);
+}
+.db-feed button,
+.db-shell .guide button {
+  width: 100%;
+  padding-block: 12px;
+}
+.db-feed button:hover,
+.db-box .heading button,
+.db-box a,
+.db-shell .guide a {
+  color: var(--purple);
+}
+.db-feed small {
+  display: block;
+  font-weight: 400;
+}
+.db-suggestion {
+  background: linear-gradient(135deg, #efedff, white);
+}
+.db-suggestion > svg {
+  color: var(--purple);
+  margin-bottom: 14px;
+}
+.db-box p {
+  margin-block: 10px;
+}
+.db-bell {
+  position: relative;
+  padding: 6px;
+}
+.db-bell span {
+  position: absolute;
+  inset-inline-end: -3px;
+  top: -3px;
+  border-radius: 20px;
+  color: white;
+  background: var(--purple);
+  font-size: 11px;
+  min-width: 16px;
+  text-align: center;
+}
+.db-shell .hero p {
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .db-cards button > svg {
+    display: none;
+  }
+  .db-cards button {
+    padding: 14px;
+    gap: 8px;
+  }
+}
+@media (max-width: 760px) {
+  .db-grid {
+    grid-template-columns: 1fr;
+  }
+  .db-cards {
+    gap: 6px;
+  }
+  .db-cards button {
+    flex-direction: column;
+    align-items: start;
+    padding: 10px;
+    justify-content: space-between;
+  }
+  .db-cards span {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .db-cards strong {
+    font-size: 24px;
+  }
+  .db-box,
+  .db-chart {
+    padding: 14px;
+  }
+  .db-cards i {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .db-cards i svg {
+    width: 16px;
+  }
+  .db-dates {
+    grid-template-columns: 1fr;
+  }
+  .db-bars {
+    gap: 1px;
+  }
+  .db-bars button span {
+    display: none;
+  }
+  .db-shell header {
+    font-size: 14px;
+  }
+  .db-shell .actions {
+    gap: 8px;
+  }
+  .db-shell .hero p {
+    max-width: 100%;
+  }
+  .db-chart .heading {
+    display: grid;
+  }
+}

@@ -27,4 +27,4 @@ Mandatory amendment policies: [performance](docs/engineering/performance-standar
 
 ## Owner workflow preference
 
-Group related work into one meaningful commit after a major change passes local checks. Avoid small incremental commits. Keep the subject brief, specific and to the point. Commit Studio delivery on the frontend branch. Push only when explicitly requested. Use publicly accessible design references when Mobbin is unavailable.
+Group related work into one meaningful commit after a major change passes local checks. Avoid small incremental commits. Keep the subject brief, specific and to the point. Commit Studio delivery on the frontend branch. Push only when explicitly requested. Use publicly accessible design references when Mobbin is unavailable. After a verified Studio commit, merge frontend into local main. Keep communication concise and implementation focused. Inspect only relevant code, run targeted checks and repeat a check only after a change or to investigate a specific failure.

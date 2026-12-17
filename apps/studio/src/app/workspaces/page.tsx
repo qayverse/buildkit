@@ -7,6 +7,8 @@ import { Brand } from "../shared";
 import { Field, Button, Skeleton } from "../controls";
 import { api, isId, reason, type Session } from "../onboarding/store";
 import "../onboarding/setup.css";
+import { Dashboard } from "./dashboard";
+import { readSetup } from "../onboarding/discovery";
 
 type Workspace = { id: string; name: string; status: string };
 export default function Workspaces() {
@@ -15,6 +17,7 @@ export default function Workspaces() {
     [sessions, list] = useState<Session[]>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
+  const [name, setName] = useState("");
   const [workspace, select] = useState("");
   useEffect(() => {
     let active = true;
@@ -22,18 +25,31 @@ export default function Workspaces() {
       const id = new URLSearchParams(location.search).get("workspace");
       if (id) {
         if (!isId(id)) throw Error();
-        const result = await api<{ items: Session[] }>(
-          "/" + id + "/discovery-sessions",
-        );
+        const [result, profile] = await Promise.all([
+          api<{ items: Session[] }>("/" + id + "/discovery-sessions"),
+          api<{ legalName: string }>("/" + id + "/profile"),
+        ]);
+        const rows = result.items
+          .filter(
+            (s) =>
+              s.status === "completed" ||
+              (s.status === "in_progress" &&
+                Date.parse(s.expiresAt) > Date.now()),
+          )
+          .map((s) => {
+            if (
+              s.workspaceId !== id ||
+              !isId(s.id) ||
+              !Number.isFinite(Date.parse(s.updatedAt))
+            )
+              throw Error();
+            if (s.answers.studio) readSetup(s.answers.studio);
+            return s;
+          });
         if (active) {
           select(id);
-          list(
-            result.items.filter(
-              (s) =>
-                s.status !== "in_progress" ||
-                Date.parse(s.expiresAt) > Date.now(),
-            ),
-          );
+          setName(profile.legalName);
+          list(rows);
         }
       } else {
         const result = await api<{ items: Workspace[] }>("?limit=100");
@@ -48,9 +64,15 @@ export default function Workspaces() {
       active = false;
     };
   }, []);
-  const current = sessions?.filter(
-    (s) => s.status === "in_progress" && s.answers.studio,
-  );
+  if (sessions)
+    return (
+      <Dashboard
+        key={workspace}
+        name={name}
+        workspace={workspace}
+        sessions={sessions}
+      />
+    );
   return (
     <main className="ob">
       <div className="ob-top">
@@ -116,42 +138,6 @@ export default function Workspaces() {
                 {busy ? "Creating…" : "Create workspace"}
               </Button>
             </form>
-          </>
-        )}
-        {sessions && (
-          <>
-            <p>Business setup and drafts in this workspace</p>
-            {current?.map((s) => (
-              <a
-                key={s.id}
-                className="ob-row"
-                href={"/onboarding?workspace=" + workspace + "&session=" + s.id}
-              >
-                Resume {s.answers.studio?.business || "setup"}
-                <ArrowRight />
-              </a>
-            ))}
-            {sessions
-              .filter((s) => s.status === "completed")
-              .map((s) => (
-                <div key={s.id} className="ob-row">
-                  <Building2 />
-                  {s.answers.studio?.name || "Untitled tool"}
-                  <small>Draft</small>
-                </div>
-              ))}
-            {sessions.length === 0 && (
-              <p>No drafts yet. Start by setting up your business.</p>
-            )}
-            <div className="ob-nav">
-              <a href="/workspaces">All workspaces</a>
-              <Link
-                className="primary"
-                href={"/onboarding?workspace=" + workspace}
-              >
-                Start setup <ArrowRight />
-              </Link>
-            </div>
           </>
         )}
       </div>

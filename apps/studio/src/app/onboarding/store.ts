@@ -19,6 +19,7 @@ export { setupKey };
 export const isId = (s: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
 export type Session = {
+  updatedAt: string;
   workspaceId: string;
   id: string;
   answers: { studio?: Setup };
@@ -181,6 +182,7 @@ export async function persist(
         const tool = {
           ...draft(s),
           id: prev.id,
+          savedAt: new Date().toISOString(),
           views: 0,
           leads: 0,
           live: false,

@@ -75,6 +75,7 @@ export default function Setup() {
                   {
                     ...d,
                     id: crypto.randomUUID(),
+                    savedAt: new Date().toISOString(),
                     views: 0,
                     leads: 0,
                     live: false,
