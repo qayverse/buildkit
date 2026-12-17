@@ -1,6 +1,8 @@
 import type {
+  DiscoverySessionStatus,
   MembershipRole,
   MembershipStatus,
+  WidgetStatus,
   WorkspaceStatus,
 } from '../../src/common/contracts';
 
@@ -8,6 +10,38 @@ export interface UserRow {
   id: string;
   displayName: string | null;
   disabledAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface DiscoverySessionRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  status: DiscoverySessionStatus;
+  industryId: string | null;
+  graphVersion: string;
+  answers: Record<string, unknown>;
+  recommendedTemplateId: string | null;
+  rateCardUploadRequested: boolean;
+  completedWidgetId: string | null;
+  revision: number;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface WidgetRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  name: string;
+  slug: string;
+  templateId: string;
+  templateVersion: string;
+  status: WidgetStatus;
+  config: Record<string, unknown>;
+  revision: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,12 +56,76 @@ export interface WorkspaceRow {
   updatedAt: Date;
 }
 
+export interface DiscoverySessionRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  status: DiscoverySessionStatus;
+  industryId: string | null;
+  graphVersion: string;
+  answers: Record<string, unknown>;
+  recommendedTemplateId: string | null;
+  rateCardUploadRequested: boolean;
+  completedWidgetId: string | null;
+  revision: number;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface WidgetRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  name: string;
+  slug: string;
+  templateId: string;
+  templateVersion: string;
+  status: WidgetStatus;
+  config: Record<string, unknown>;
+  revision: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface MembershipRow {
   id: string;
   workspaceId: string;
   userId: string;
   role: MembershipRole;
   status: MembershipStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface DiscoverySessionRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  status: DiscoverySessionStatus;
+  industryId: string | null;
+  graphVersion: string;
+  answers: Record<string, unknown>;
+  recommendedTemplateId: string | null;
+  rateCardUploadRequested: boolean;
+  completedWidgetId: string | null;
+  revision: number;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface WidgetRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  name: string;
+  slug: string;
+  templateId: string;
+  templateVersion: string;
+  status: WidgetStatus;
+  config: Record<string, unknown>;
+  revision: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,6 +143,38 @@ export interface BusinessProfileRow {
   updatedAt: Date;
 }
 
+export interface DiscoverySessionRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  status: DiscoverySessionStatus;
+  industryId: string | null;
+  graphVersion: string;
+  answers: Record<string, unknown>;
+  recommendedTemplateId: string | null;
+  rateCardUploadRequested: boolean;
+  completedWidgetId: string | null;
+  revision: number;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface WidgetRow {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  name: string;
+  slug: string;
+  templateId: string;
+  templateVersion: string;
+  status: WidgetStatus;
+  config: Record<string, unknown>;
+  revision: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 /**
  * In-memory relational store matching the PrismaService subset used by apps/api.
  * Enforces unique constraints and revision CAS so tests exercise real service,
@@ -55,6 +185,8 @@ export class InMemoryPrismaService {
   readonly workspaces = new Map<string, WorkspaceRow>();
   readonly memberships = new Map<string, MembershipRow>();
   readonly businessProfiles = new Map<string, BusinessProfileRow>();
+  readonly discoverySessions = new Map<string, DiscoverySessionRow>();
+  readonly widgets = new Map<string, WidgetRow>();
 
   private clockTick = 0;
 
@@ -363,6 +495,120 @@ export class InMemoryPrismaService {
         }
       }
       return { count: 0 };
+    },
+  };
+
+  readonly discoverySession = {
+    findMany: async (args: {
+      where: { workspaceId: string; status?: DiscoverySessionStatus };
+      orderBy?: unknown;
+      take?: number;
+    }): Promise<DiscoverySessionRow[]> => {
+      const rows: DiscoverySessionRow[] = [];
+      for (const s of this.discoverySessions.values()) {
+        if (s.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.status && s.status !== args.where.status) continue;
+        rows.push(s);
+      }
+      rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      return args.take ? rows.slice(0, args.take) : rows;
+    },
+    findFirst: async (args: {
+      where: { id: string; workspaceId: string };
+    }): Promise<DiscoverySessionRow | null> => {
+      const row = this.discoverySessions.get(args.where.id);
+      if (!row || row.workspaceId !== args.where.workspaceId) return null;
+      return row;
+    },
+    create: async (args: {
+      data: Omit<DiscoverySessionRow, 'createdAt' | 'updatedAt'>;
+    }): Promise<DiscoverySessionRow> => {
+      const now = this.nextTimestamp();
+      const created: DiscoverySessionRow = {
+        ...args.data,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.discoverySessions.set(created.id, created);
+      return created;
+    },
+    updateMany: async (args: {
+      where: { id: string; workspaceId: string; revision: number };
+      data: {
+        status?: DiscoverySessionStatus;
+        industryId?: string | null;
+        answers?: Record<string, unknown>;
+        recommendedTemplateId?: string | null;
+        rateCardUploadRequested?: boolean;
+        completedWidgetId?: string | null;
+        revision: { increment: number };
+      };
+    }): Promise<{ count: number }> => {
+      const row = this.discoverySessions.get(args.where.id);
+      if (
+        !row ||
+        row.workspaceId !== args.where.workspaceId ||
+        row.revision !== args.where.revision
+      ) {
+        return { count: 0 };
+      }
+      const updated: DiscoverySessionRow = {
+        ...row,
+        status: args.data.status ?? row.status,
+        industryId:
+          args.data.industryId !== undefined
+            ? args.data.industryId
+            : row.industryId,
+        answers: args.data.answers ?? row.answers,
+        recommendedTemplateId:
+          args.data.recommendedTemplateId !== undefined
+            ? args.data.recommendedTemplateId
+            : row.recommendedTemplateId,
+        rateCardUploadRequested:
+          args.data.rateCardUploadRequested ?? row.rateCardUploadRequested,
+        completedWidgetId:
+          args.data.completedWidgetId !== undefined
+            ? args.data.completedWidgetId
+            : row.completedWidgetId,
+        revision: row.revision + args.data.revision.increment,
+        updatedAt: this.nextTimestamp(),
+      };
+      this.discoverySessions.set(row.id, updated);
+      return { count: 1 };
+    },
+  };
+
+  readonly widget = {
+    findFirst: async (args: {
+      where: { workspaceId: string; slug?: string; id?: string };
+    }): Promise<WidgetRow | null> => {
+      for (const w of this.widgets.values()) {
+        if (w.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.slug && w.slug !== args.where.slug) continue;
+        if (args.where.id && w.id !== args.where.id) continue;
+        return w;
+      }
+      return null;
+    },
+    create: async (args: {
+      data: Omit<WidgetRow, 'createdAt' | 'updatedAt'>;
+    }): Promise<WidgetRow> => {
+      for (const w of this.widgets.values()) {
+        if (
+          w.workspaceId === args.data.workspaceId &&
+          w.slug === args.data.slug
+        ) {
+          throw new Error('Unique constraint failed on (workspaceId, slug)');
+        }
+      }
+      const now = this.nextTimestamp();
+      const created: WidgetRow = {
+        ...args.data,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.widgets.set(created.id, created);
+      return created;
     },
   };
 }

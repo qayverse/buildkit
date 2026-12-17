@@ -25,6 +25,18 @@ enum MembershipStatus {
   disabled
 }
 
+enum DiscoverySessionStatus {
+  in_progress
+  completed
+  abandoned
+}
+
+enum WidgetStatus {
+  draft
+  published
+  archived
+}
+
 model User {
   id          String       @id @db.Uuid
   displayName String?      @map("display_name")
@@ -46,6 +58,8 @@ model Workspace {
   updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   memberships         Membership[]
   businessProfile     BusinessProfile?
+  discoverySessions   DiscoverySession[]
+  widgets             Widget[]
 
   @@map("workspaces")
 }
@@ -86,4 +100,49 @@ model BusinessProfile {
   @@unique([workspaceId, id])
   @@index([workspaceId, id])
   @@map("business_profiles")
+}
+
+model DiscoverySession {
+  id                      String                 @id @db.Uuid
+  workspaceId             String                 @map("workspace_id") @db.Uuid
+  createdByUserId         String                 @map("created_by_user_id") @db.Uuid
+  status                  DiscoverySessionStatus @default(in_progress)
+  industryId              String?                @map("industry_id")
+  graphVersion            String                 @default("2026-12-v1") @map("graph_version")
+  answers                 Json                   @default("{}")
+  recommendedTemplateId   String?                @map("recommended_template_id")
+  rateCardUploadRequested Boolean                @default(false) @map("rate_card_upload_requested")
+  completedWidgetId       String?                @map("completed_widget_id") @db.Uuid
+  revision                Int                    @default(1)
+  expiresAt               DateTime               @map("expires_at") @db.Timestamptz(6)
+  createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, status])
+  @@map("discovery_sessions")
+}
+
+model Widget {
+  id              String       @id @db.Uuid
+  workspaceId     String       @map("workspace_id") @db.Uuid
+  createdByUserId String       @map("created_by_user_id") @db.Uuid
+  name            String
+  slug            String
+  templateId      String       @map("template_id")
+  templateVersion String       @map("template_version")
+  status          WidgetStatus @default(draft)
+  config          Json         @default("{}")
+  revision        Int          @default(1)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, status])
+  @@map("widgets")
 }

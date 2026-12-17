@@ -50,14 +50,14 @@ Verify Supabase JWTs, user/membership state, workspace guards and role-based acc
 
 Power guided setup, adaptive questioning, template recommendations and persistent resumable sessions.
 
-- [ ] Discovery session table/model (`discovery_sessions`) with revision and `ETag` conflict handling (FR-15)
-- [ ] `POST /workspaces/:workspaceId/discovery-sessions` and `PATCH` / `GET` resume endpoints
-- [ ] Industry-specific adaptive question graph engine (versioned rules, skip irrelevant questions, reuse confirmed profile facts) (FR-18)
-- [ ] Smart template recommendation scoring and explanation endpoint (FR-14 — deterministic ranking, no AI required per click)
-- [ ] System template catalogue and `template_versions` seed/contract
-- [ ] Onboarding completion transaction (persist workspace profile + initial widget draft)
-- [ ] Rate-card upload handoff trigger from onboarding (reusing BE-08)
-- [ ] Phase verification and handoff
+- [x] Discovery session table/model (`discovery_sessions`) with revision and `ETag` conflict handling (FR-15)
+- [x] `POST /workspaces/:workspaceId/discovery-sessions` and `PATCH` / `GET` resume endpoints
+- [x] Industry-specific adaptive question graph engine (versioned rules, skip irrelevant questions, reuse confirmed profile facts) (FR-18)
+- [x] Smart template recommendation scoring and explanation endpoint (FR-14 — deterministic ranking, no AI required per click)
+- [x] System template catalogue and `template_versions` seed/contract
+- [x] Onboarding completion transaction (persist workspace profile + initial widget draft)
+- [x] Rate-card upload handoff flag/trigger from onboarding (`rateCardUploadRequested`; full ingestion in BE-08)
+- [ ] Phase verification and handoff (live PostgreSQL migration & Studio UI-03 integration pending)
 
 ---
 
