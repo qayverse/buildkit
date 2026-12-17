@@ -72,26 +72,38 @@ The boxes above require live provider verification. The following local checks c
 
 Complete multiple industries, backtrack, refresh, resume across devices and resolve stale writes. Reuse UI-08 ingestion.
 
-- [ ] Welcome experience
-- [ ] Business information
-- [ ] Industry selection
-- [ ] Business objectives
-- [ ] Industry-specific adaptive questionnaires (FR-18)
-- [ ] Smart template recommendations (FR-14)
-- [ ] Business branding
-- [ ] Currency, country and timezone
-- [ ] Rate-card upload entry and review
-- [ ] Save and resume setup (FR-15)
-- [ ] Completion and dashboard handoff
-- [ ] Phase verification and handoff
+- [x] Welcome experience
+- [x] Business information
+- [x] Industry selection
+- [x] Business objectives
+- [x] Industry-specific adaptive questionnaires (FR-18)
+- [x] Smart template recommendations (FR-14)
+- [x] Business branding
+- [x] Currency, country and timezone
+- [x] Rate-card upload entry and review
+- [x] Save and resume setup (FR-15)
+- [x] Completion and dashboard handoff
+- [x] Local phase verification and draft handoff
+
+### UI-03 delivery evidence
+
+- [x] Five onboarding tests each in Chrome, Firefox and WebKit including all 28 industry and goal pairs in rule tests, CSV rejection, recovery, concurrent tabs and a 320px RTL keyboard journey with axe checks. Chrome also passed eight UI regressions and thirteen authentication and proxy checks.
+- [x] Studio production build, types, lint and production dependency audit. The separate local API checkout passed 20 tests. One local sign-in to setup run transferred 221,456 encoded script bytes. This is a sample, not a performance budget verdict.
+- [ ] Integrate BE-03 before shared deployment. Map the saved onboarding answers to runtime pricing before publishing.
+
+- [x] Local NestJS exercise with signed test identities and in-memory Prisma. Created a workspace, resumed the solar setup in another browser context, checked cross-tenant rejection (404), stale writes (409), reloaded the latest answers and completed a workspace draft.
+- [ ] Hosted Supabase and PostgreSQL checks deferred by the owner. Confirm real session expiry, migrations, isolation and device-to-device persistence before release.
+- UI-08 owns private document storage and PDF/XLSX extraction. UI-03 handles manual rates and bounded CSV review.
 
 ## UI-04 · Dashboard and navigation
 
 Check counts against authorized data, switch tenants, drill into metrics and complete first-use tasks.
 
+Local NestJS verification covered switching from an empty workspace to a workspace with a saved draft. An unrelated identity received 404 and saw no draft. The local dashboard sample trends cannot verify performance or usage. Those require authorized analytics and billing data.
+
 - [ ] Dashboard layout
 - [ ] Sidebar navigation
-- [ ] Workspace switching
+- [x] Workspace switching via the authenticated directory
 - [ ] Performance cards
 - [ ] Interactive analytics charts
 - [ ] Date range dropdown

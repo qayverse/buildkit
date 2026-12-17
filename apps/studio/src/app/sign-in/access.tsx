@@ -139,6 +139,11 @@ function Account() {
       ) : (
         <p role="status">Checking access…</p>
       )}
+      {account && !error && (
+        <Link className="primary" href="/workspaces">
+          Open workspaces <ArrowRight />
+        </Link>
+      )}{" "}
       <Button
         disabled={busy}
         onClick={async () => {

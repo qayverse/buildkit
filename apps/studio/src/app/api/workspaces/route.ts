@@ -1,31 +1,5 @@
-import { settings, provider, uncached } from "../../auth/server";
-
-function reply(body: unknown, status = 200) {
-  return Response.json(body, {
-    status,
-    headers: { "Cache-Control": "private, no-store" },
-  });
-}
-
-async function resolveAccessToken() {
-  const config = settings();
-  if (!config) return { error: reply({ message: "Workspace service unavailable." }, 503) };
-  try {
-    const { auth, clear } = await provider(config);
-    const { data, error } = await auth.getSession();
-    if (error && (!error.status || error.status >= 500 || error.status === 429)) {
-      return { error: reply({ message: "Account service unavailable." }, 503) };
-    }
-    if (!data.session) {
-      clear();
-      return { error: reply({ message: "Session expired. Please sign in again." }, 401) };
-    }
-    return { config, token: data.session.access_token, clear };
-  } catch {
-    return { error: reply({ message: "Account service unavailable." }, 503) };
-  }
-}
-
+import { uncached } from "../../auth/server";
+import { reply, resolveAccessToken } from "./session";
 export async function GET(request: Request) {
   const session = await resolveAccessToken();
   if ("error" in session) return session.error;
@@ -39,14 +13,22 @@ export async function GET(request: Request) {
 
   const suffix = query.toString() ? `?${query.toString()}` : "";
   try {
-    const res = await uncached(`${session.config.api}/api/v1/workspaces${suffix}`, {
-      headers: { Authorization: `Bearer ${session.token}` },
-    });
+    const res = await uncached(
+      `${session.config.api}/api/v1/workspaces${suffix}`,
+      {
+        headers: { Authorization: `Bearer ${session.token}` },
+      },
+    );
     if (res.status === 401 || res.status === 403) {
       session.clear();
-      return reply({ message: "Session expired. Please sign in again." }, res.status);
+      return reply(
+        { message: "Session expired. Please sign in again." },
+        res.status,
+      );
     }
-    const body = await res.json().catch(() => ({ message: "Unexpected API response." }));
+    const body = await res
+      .json()
+      .catch(() => ({ message: "Unexpected API response." }));
     return reply(body, res.status);
   } catch {
     return reply({ message: "Workspace service unavailable." }, 503);
@@ -79,9 +61,14 @@ export async function POST(request: Request) {
     });
     if (res.status === 401 || res.status === 403) {
       session.clear();
-      return reply({ message: "Session expired. Please sign in again." }, res.status);
+      return reply(
+        { message: "Session expired. Please sign in again." },
+        res.status,
+      );
     }
-    const body = await res.json().catch(() => ({ message: "Unexpected API response." }));
+    const body = await res
+      .json()
+      .catch(() => ({ message: "Unexpected API response." }));
     return reply(body, res.status);
   } catch {
     return reply({ message: "Workspace service unavailable." }, 503);

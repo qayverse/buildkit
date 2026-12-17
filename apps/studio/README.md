@@ -4,7 +4,7 @@ Next.js UI foundation for BuildKit. Current routes:
 
 - `/` — workspace dashboard with clearly marked sample data
 - `/sign-in` — Supabase account access, disabled when configuration is incomplete
-- `/create` — resumable local setup, also available at `/onboarding`. Drafts and business details stay in browser storage. Use example data.
+- `/create` — resumable local tool creator. Drafts and business details stay in browser storage. Use example data.
 
 Run from the repository root with `pnpm dev:studio`. Check with `pnpm lint:studio`, `pnpm typecheck:studio`, and `pnpm build:studio`.
 
@@ -35,3 +35,15 @@ After pnpm build:studio run pnpm --filter studio exec playwright test --config p
 7. For DATABASE_URL start with Connect → [Postgres connection string](https://supabase.com/docs/guides/database/connecting-to-postgres). Use the direct or session pooler address with a restricted application role and its own password. Keep it on the API server. A fresh database also needs the [application schema](../api/prisma/schema.prisma), grants and tenant policies reviewed and provisioned separately. Auth users alone do not create these tables. No live migrations are part of this checklist.
 
 Local tests use their own loopback settings. Never paste database passwords, OAuth secrets or service-role keys in chat, source files or browser configuration.
+
+## Business setup (UI-03)
+
+Open `/onboarding` for device-local setup. The dashboard opens the saved setup when one exists. `/create` still edits the earlier quick draft independently. Setup version 1 uses `buildkit.onboarding.v1` for progress. Completion stores a draft snapshot in the existing workspace, clears progress and hides example rows. Closing another tab with stale answers cannot overwrite the newer revision. A conflict pauses editing until reload. Reopening setup reuses saved business details for review. Changes to a new draft leave previous tools untouched.
+
+For shared workspaces sign in and choose Open workspaces. The separate `/workspaces` view creates a workspace or opens an existing one. The server proxy permits only profile reads and the discovery list, create, resume, revisioned update and completion routes. This needs the parallel BE-03 NestJS implementation. Its completion endpoint stores the setup under `widget.config.onboardingAnswers.studio`. Template runtime pricing remains separate and must be reconciled before publication. No account answers are copied into the browser workspace. The server provides the ranking for connected setups. Locally the goal takes precedence, followed by industry and pricing fit. Selections remain editable.
+
+The rate card accepts plain UTF-8 CSV, at most 64 KiB and 100 named rates. The header is `name,rate,fee`. Duplicate labels, formulas, quoted fields, nonpositive rates and negative fees are rejected. One selected row supplies editable inputs. Rows and file name persist with the setup, never the original file. UI-08 owns document ingestion. The draft calculator uses fixed hundredths with a single per-unit rate and fee, or a threshold. Currency identifies the unit and does not convert amounts. No publishing or customer messaging takes place.
+
+Design references were the public [Crew flow on SaaSFrame](https://www.saasframe.io/flows/crew-onboarding-flow) for separating business details from questions and the [Fackt onboarding breakdown](https://fackt.io/free/onboarding) for delaying data entry until it matters. Studio keeps its own controls and visual language.
+
+After a production build run `pnpm --filter studio exec playwright test ui-03` for device-local journeys. Verify a signed-in setup separately with BE-03 before release. Rolling back the UI requires no database changes. Preserve the versioned answers for restoration.

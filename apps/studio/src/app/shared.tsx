@@ -78,7 +78,7 @@ export function Test({ draft }: { draft: Draft }) {
       <Field
         label={
           draft.template === 3
-            ? "Budget (USD)"
+            ? "Budget (" + (draft.currency ?? "USD") + ")"
             : "Quantity (" + templates[draft.template].unit + ")"
         }
         value={qty}

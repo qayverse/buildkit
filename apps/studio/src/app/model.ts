@@ -1,4 +1,5 @@
 import {
+  Sun,
   Calculator,
   Package,
   Printer,
@@ -49,6 +50,13 @@ export const templates = [
     unit: "items",
     icon: Package,
   },
+  {
+    title: "Solar system estimator",
+    goal: "Give a quote",
+    why: "Estimate installation costs by system size.",
+    unit: "kW",
+    icon: Sun,
+  },
 ];
 export const initial = {
   business: "Forma Studio",
@@ -59,8 +67,9 @@ export const initial = {
   fee: "10",
   step: 0,
 };
-export type Draft = typeof initial;
+export type Draft = typeof initial & { currency?: string };
 export type Tool = Draft & {
+  setup?: import("./onboarding/discovery").Setup;
   id: string;
   live: boolean;
   views: number;
@@ -119,12 +128,13 @@ export function result(d: Draft, value: string) {
   };
   const amount = cents(d.rate) * Number(value) + cents(d.fee);
   return (
-    "$" +
+    (d.currency && d.currency !== "USD" ? d.currency + " " : "$") +
     Math.floor(amount / 100).toLocaleString("en-US") +
     "." +
     String(amount % 100).padStart(2, "0")
   );
 }
+export const setupKey = "buildkit.onboarding.v1";
 export const storageKey = "buildkit.studio.local.1";
 export const defaults = {
   draft: initial,

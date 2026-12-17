@@ -36,6 +36,7 @@ import {
   Layers,
 } from "lucide-react";
 import { Brand, Test, useWorkspace } from "./shared";
+import { setupKey } from "./model";
 import { examples, templates, type Tool } from "./model";
 const sections = [
   "Overview",
@@ -86,6 +87,23 @@ function Spark({ index, blank }: { index: number; blank: boolean }) {
 }
 export default function Dashboard() {
   const { data, error, save, fallback } = useWorkspace();
+  const [settingUp, resumeSetup] = useState(false);
+  useEffect(() => {
+    function read() {
+      try {
+        resumeSetup(!!localStorage.getItem(setupKey));
+      } catch {
+        resumeSetup(false);
+      }
+    }
+    read();
+    window.addEventListener("storage", read);
+    window.addEventListener("pageshow", read);
+    return () => {
+      window.removeEventListener("storage", read);
+      window.removeEventListener("pageshow", read);
+    };
+  }, []);
   const [section, show] = useState(0),
     [query, search] = useState(""),
     [filter, choose] = useState("All"),
@@ -213,9 +231,16 @@ export default function Dashboard() {
     />
   );
   const action = (
-    <Link className="primary" href="/create">
+    <Link
+      className="primary"
+      href={
+        settingUp || (!data.started && !data.tools.length)
+          ? "/onboarding"
+          : "/create"
+      }
+    >
       <Plus />
-      {data.started ? "Resume setup" : "Create tool"}
+      {settingUp || data.started ? "Resume setup" : "Create tool"}
     </Link>
   );
   return (
@@ -483,13 +508,23 @@ export default function Dashboard() {
                     return (
                       <Link
                         key={label}
-                        href={data.tools.length ? "#main" : "/onboarding"}
+                        href={
+                          data.tools.length
+                            ? "#main"
+                            : data.started && !settingUp
+                              ? "/create"
+                              : "/onboarding"
+                        }
                         onClick={(e) => {
                           if (data.tools.length) {
                             e.preventDefault();
                             if (i === 2) inspect(data.tools[0]);
                             else navigate(i === 0 ? 5 : 4);
-                          } else if (i <= data.draft.step)
+                          } else if (
+                            data.started &&
+                            !settingUp &&
+                            i <= data.draft.step
+                          )
                             save({
                               ...data,
                               draft: { ...data.draft, step: i },
@@ -502,8 +537,15 @@ export default function Dashboard() {
                       </Link>
                     );
                   })}
-                  <Link href="/onboarding" className="secondary">
-                    {data.started
+                  <Link
+                    href={
+                      settingUp || (!data.started && !data.tools.length)
+                        ? "/onboarding"
+                        : "/create"
+                    }
+                    className="secondary"
+                  >
+                    {data.started || settingUp
                       ? "Continue setup"
                       : data.tools.length
                         ? "Start another tool"
@@ -581,9 +623,7 @@ export default function Dashboard() {
               <section className="panel settings">
                 <h2>Plan & usage</h2>
                 <p>Starter · {data.tools.length} saved drafts</p>
-                <p>
-                  Manage your tools, templates, and workspace settings.
-                </p>
+                <p>Manage your tools, templates, and workspace settings.</p>
                 <button
                   className="secondary"
                   onClick={() => {

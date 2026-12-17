@@ -1,0 +1,641 @@
+"use client";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowLeft,
+  Check,
+  CloudCheck,
+  Sparkles,
+  Building2,
+  Target,
+  Palette,
+  ReceiptText,
+  Layers,
+  ClipboardCheck,
+  Globe,
+  Mail,
+} from "lucide-react";
+import { Brand, Test } from "../shared";
+import { Field, Button, Skeleton } from "../controls";
+import { Dropdown } from "../dropdown";
+import { templates } from "../model";
+import {
+  channels,
+  models,
+  steps,
+  objectives,
+  industries,
+  colors,
+  countries,
+  countryName,
+  zones,
+  currencies,
+  rank,
+  choose,
+  draft,
+  question,
+  priced,
+  charging,
+  issue,
+  type Setup,
+} from "./discovery";
+import { load, persist, reason, setupKey, type RecordState } from "./store";
+import { RateCard } from "./rate-card";
+
+const icons = [
+  Sparkles,
+  Building2,
+  Target,
+  Layers,
+  Palette,
+  ReceiptText,
+  ClipboardCheck,
+];
+const headings = [
+  "Let’s build your first tool",
+  "Tell us about your business",
+  "What do your customers need?",
+  "Choose a starting point",
+  "Make it yours",
+  "Set the rules",
+  "Test your tool",
+];
+const notes = [
+  "Turn a customer question into a tool they can use. We’ll suggest a template and help you test it before you save.",
+  "We’ll use these details to suggest a template and format prices.",
+  "Pick the main question you want your tool to answer.",
+  "Choose a suggestion or explore every template. You can go back to change your answers.",
+  "Give the tool a name and see how it looks with your branding.",
+  "Enter the values for your first draft. You can test them on the next step.",
+  "Check the details and try different inputs. Saving a draft won’t publish it.",
+];
+export function Journey({
+  workspace,
+  session,
+}: {
+  workspace: string | null;
+  session: string | null;
+}) {
+  const [s, set] = useState<Setup>(),
+    [order, sort] = useState<string[]>(),
+    [error, warn] = useState(""),
+    [failure, stop] = useState(""),
+    [all, expand] = useState(false),
+    [busy, wait] = useState(false),
+    [reading, read] = useState(false),
+    [dirty, mark] = useState(false);
+  const saved = useRef<RecordState | null>(null),
+    title = useRef<HTMLHeadingElement>(null),
+    chain = useRef(Promise.resolve()),
+    blocked = useRef(false);
+  const destination = workspace
+    ? "/workspaces?workspace=" + encodeURIComponent(workspace)
+    : "/";
+  useEffect(() => {
+    let active = true;
+    load(workspace, session)
+      .then((record) => {
+        if (active) {
+          saved.current = record;
+          set(record.setup);
+          sort(record.order);
+        }
+      })
+      .catch((e) => {
+        if (active) stop(reason(e));
+      });
+    function changed(e: StorageEvent) {
+      if (!workspace && (e.key === setupKey || !e.key)) {
+        blocked.current = true;
+        stop("Setup changed in another tab. Reload to use the latest answers.");
+      }
+    }
+    window.addEventListener("storage", changed);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", changed);
+    };
+  }, [workspace, session]);
+  const step = s?.step;
+  useLayoutEffect(() => {
+    if (step !== undefined) {
+      title.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [step]);
+  const store = useCallback(
+    (next: Setup, finish = false) => {
+      chain.current = chain.current
+        .then(async () => {
+          if (!saved.current || blocked.current) return;
+          if (saved.current.setup !== next || finish) {
+            const record = await persist(
+              workspace,
+              saved.current,
+              next,
+              finish,
+            );
+            saved.current = { ...record, setup: next };
+            sort(record.order);
+          }
+        })
+        .catch((e) => {
+          blocked.current = true;
+          stop(reason(e));
+        });
+      return chain.current;
+    },
+    [workspace],
+  );
+  useEffect(() => {
+    if (!s || !dirty || busy || failure) return;
+    let active = true;
+    const timer = setTimeout(
+      () => {
+        store(s).then(() => {
+          if (active && !blocked.current) mark(false);
+        });
+      },
+      workspace ? 600 : 0,
+    );
+    function protect(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", protect);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      window.removeEventListener("beforeunload", protect);
+    };
+  }, [s, dirty, busy, failure, workspace, store]);
+  function edit(change: Partial<Setup>) {
+    if (s) {
+      warn("");
+      set({ ...s, ...change });
+      mark(true);
+    }
+  }
+  async function go(target: number, exit = false) {
+    if (!s || busy || reading) return;
+    if (target > s.step && !exit) {
+      for (let i = 1; i <= s.step; i++) {
+        const message = issue(s, i);
+        if (message) {
+          warn(message);
+          return;
+        }
+      }
+    }
+    wait(true);
+    warn("");
+    const finish = target === steps.length;
+    const next = finish || exit ? s : { ...s, step: target };
+    if (next.step || dirty || saved.current?.revision)
+      await store(next, finish);
+    if (!blocked.current) {
+      mark(false);
+      if (finish || exit) {
+        location.assign(finish && !workspace ? "/?created=1" : destination);
+        return;
+      }
+      set(next);
+      expand(false);
+    }
+    wait(false);
+  }
+  if (failure)
+    return (
+      <main className="ob">
+        <div className="ob-directory">
+          <Brand />
+          <h1>Setup paused</h1>
+          <p role="alert">{failure}</p>
+          <div className="ob-nav">
+            <Link href={workspace ? "/workspaces" : "/"}>Leave setup</Link>
+            <Button onClick={() => location.reload()}>
+              Reload saved version
+            </Button>
+          </div>
+          {workspace && <Link href="/sign-in">Sign in</Link>}
+        </div>
+      </main>
+    );
+  if (!s)
+    return (
+      <main className="ob">
+        <div className="ob-directory">
+          <Skeleton />
+        </div>
+      </main>
+    );
+  const n = s.step,
+    t = templates[s.template],
+    q = question(s);
+  const ranked = rank(s, workspace ? order : undefined);
+  const money = charging(s);
+  return (
+    <main className="ob">
+      <div className="ob-top">
+        <Brand />
+        <Button
+          disabled={busy || reading}
+          variant="outline"
+          onClick={() => go(n, true)}
+        >
+          {n ? "Save & exit" : "Exit setup"}
+        </Button>
+      </div>
+      <div className="ob-frame">
+        <aside className="ob-rail">
+          <div className="ob-kicker">Workspace setup</div>
+          <ol>
+            {steps.map((label, i) => {
+              const Icon = icons[i];
+              return (
+                <li key={label} aria-current={i === n ? "step" : undefined}>
+                  <button
+                    type="button"
+                    disabled={i >= n || busy || reading}
+                    onClick={() => go(i)}
+                  >
+                    <span>{i < n ? <Check /> : <Icon />}</span>
+                    {label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="ob-progress">
+            <progress
+              value={n + 1}
+              max={steps.length}
+              aria-label="Setup progress"
+            />
+          </div>
+        </aside>
+        <form
+          className="ob-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void go(n + 1);
+          }}
+        >
+          <div className="ob-meta">
+            <span>
+              Step {n + 1} of {steps.length}
+            </span>
+            <span role="status">
+              <CloudCheck />
+              {busy || dirty
+                ? "Saving…"
+                : workspace
+                  ? "Workspace sync"
+                  : n
+                    ? "Saved on device"
+                    : "On this device"}
+            </span>
+          </div>
+          <h1 tabIndex={-1} ref={title}>
+            {headings[n]}
+          </h1>
+          <p>{notes[n]}</p>
+          <fieldset disabled={busy}>
+            {n === 0 && (
+              <>
+                <div className="ob-scene">
+                  <div>
+                    <Layers />
+                    <strong>{s.business || "Your business"}</strong>
+                    <span>Interactive tools</span>
+                  </div>
+                </div>
+                <div className="ob-benefits">
+                  {[
+                    "Personalized recommendations",
+                    "Your branding and rates",
+                    "A working draft to test",
+                  ].map((x) => (
+                    <span key={x}>
+                      <Check />
+                      {x}
+                    </span>
+                  ))}
+                </div>
+                {!workspace && (
+                  <Link className="ob-inline" href="/sign-in">
+                    Sign in to set up across devices <ArrowRight />
+                  </Link>
+                )}
+              </>
+            )}
+            {n === 1 && (
+              <>
+                <Field
+                  autoComplete="organization"
+                  label="Business name"
+                  maxLength={60}
+                  placeholder="Your business name"
+                  value={s.business}
+                  onChange={(e) => edit({ business: e.target.value })}
+                />
+                <Dropdown
+                  label="Industry"
+                  value={q?.[1] ?? "Select an industry"}
+                  options={industries.map((x) => x[1])}
+                  onChange={(label) =>
+                    edit({
+                      industry:
+                        industries.find((x) => x[1] === label)?.[0] ?? "",
+                      answer: "",
+                      ...choose(-1),
+                    })
+                  }
+                />
+                <div className="ob-grid">
+                  <Dropdown
+                    label="Country"
+                    icon={Globe}
+                    value={countryName(s.country)}
+                    options={countries.map(countryName).sort()}
+                    onChange={(name) =>
+                      edit({
+                        country:
+                          countries.find((id) => countryName(id) === name) ??
+                          s.country,
+                      })
+                    }
+                  />
+                  <Dropdown
+                    label="Currency"
+                    value={s.currency}
+                    options={currencies}
+                    onChange={(currency) => edit({ currency, ...choose(-1) })}
+                  />
+                </div>
+                <Dropdown
+                  label="Time zone"
+                  value={s.timezone}
+                  options={zones}
+                  onChange={(timezone) => edit({ timezone })}
+                />
+              </>
+            )}
+            {n === 2 && (
+              <>
+                <div className="ob-grid">
+                  {objectives.map(([id, title, detail]) => (
+                    <button
+                      key={id}
+                      className="ob-option"
+                      type="button"
+                      aria-pressed={id === s.goal}
+                      onClick={() => {
+                        if (id !== s.goal) edit({ goal: id, ...choose(-1) });
+                      }}
+                    >
+                      <strong>{title}</strong>
+                      <span>{detail}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="ob-question">
+                  {q?.[2]}
+                  <div>
+                    {["Yes", "No"].map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={s.answer === value}
+                        onClick={() => edit({ answer: value })}
+                      >
+                        {value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {priced(s) && (
+                  <Dropdown
+                    label="Pricing model"
+                    options={models}
+                    value={s.model}
+                    onChange={(model) => edit({ model, ...choose(-1) })}
+                  />
+                )}
+                <Dropdown
+                  label="Preferred inquiry channel"
+                  icon={Mail}
+                  options={channels}
+                  value={s.channel}
+                  onChange={(channel) =>
+                    edit({
+                      channel,
+                      phone: channel === channels[0] ? "" : s.phone,
+                    })
+                  }
+                />
+                {s.channel !== channels[0] && (
+                  <Field
+                    label="WhatsApp number"
+                    type="tel"
+                    placeholder="+923001234567"
+                    maxLength={16}
+                    value={s.phone}
+                    onChange={(e) => edit({ phone: e.target.value })}
+                  />
+                )}
+              </>
+            )}
+            {n === 3 && (
+              <>
+                {ranked
+                  .slice(0, all ? undefined : 3)
+                  .map(({ index, score, industryFit }, i) => {
+                    const item = templates[index];
+                    return (
+                      <button
+                        key={index}
+                        className="ob-option ob-pick"
+                        type="button"
+                        aria-pressed={index === s.template}
+                        onClick={() => {
+                          if (s.template !== index) edit(choose(index));
+                        }}
+                      >
+                        <item.icon />
+                        <span>
+                          <strong>{item.title}</strong>
+                          {i === 0 && <small>Top pick</small>}
+                          <span>
+                            {item.why}{" "}
+                            {industryFit
+                              ? "Fits your industry."
+                              : score >= 50
+                                ? "Matches your objective."
+                                : ""}
+                          </span>
+                        </span>
+                        {s.template === index && <Check />}
+                      </button>
+                    );
+                  })}
+                {ranked.length === 0 && (
+                  <p role="alert">
+                    No matching templates. Go back and change your goal.
+                  </p>
+                )}
+                {ranked.length > 3 && (
+                  <button
+                    type="button"
+                    className="ob-inline"
+                    onClick={() => expand(!all)}
+                  >
+                    {all ? "Show top picks" : "See all templates"}
+                  </button>
+                )}
+              </>
+            )}
+            {n === 4 && (
+              <>
+                <Field
+                  label="Tool name"
+                  maxLength={64}
+                  value={s.name}
+                  onChange={(e) => edit({ name: e.target.value })}
+                />
+                <Field
+                  label="Brand name"
+                  maxLength={60}
+                  placeholder={s.business}
+                  value={s.brand}
+                  onChange={(e) => edit({ brand: e.target.value })}
+                />
+                <strong>Brand color</strong>
+                <div className="ob-swatches">
+                  {colors.map((c, i) => (
+                    <button
+                      key={c}
+                      aria-label={
+                        ["Violet", "Teal", "Blue", "Rose", "Slate", "Amber"][i]
+                      }
+                      type="button"
+                      aria-pressed={s.color === c}
+                      style={{ backgroundColor: c }}
+                      onClick={() => edit({ color: c })}
+                    >
+                      {s.color === c && <Check />}
+                    </button>
+                  ))}
+                </div>
+                <div className="ob-brand" style={{ backgroundColor: s.color }}>
+                  <span>{s.brand.trim() || s.business}</span>
+                  <strong>{s.name || t.title}</strong>
+                </div>
+              </>
+            )}
+            {n === 5 && (
+              <>
+                {money && <RateCard s={s} edit={edit} busy={read} />}
+                <Field
+                  label={
+                    money
+                      ? "Rate per unit (" + s.currency + ") · " + t.unit
+                      : s.template === 4
+                        ? "Minimum order (items)"
+                        : "Premium budget threshold (" + s.currency + ")"
+                  }
+                  maxLength={9}
+                  inputMode="decimal"
+                  value={s.rate}
+                  onChange={(e) => edit({ rate: e.target.value })}
+                />
+                {money && (
+                  <Field
+                    label={"Fixed charge (" + s.currency + ")"}
+                    inputMode="decimal"
+                    maxLength={9}
+                    value={s.fee}
+                    onChange={(e) => edit({ fee: e.target.value })}
+                  />
+                )}
+                <p>
+                  {money
+                    ? "The estimate uses one rate per unit plus a fixed charge. Taxes, discounts and tiers are excluded."
+                    : "Only the threshold entered here is used."}
+                </p>
+              </>
+            )}
+            {n === 6 && (
+              <>
+                <div className="ob-brand" style={{ backgroundColor: s.color }}>
+                  <span>{s.brand.trim() || s.business}</span>
+                  <strong>{s.name}</strong>
+                </div>
+                <dl>
+                  {[
+                    ["Business", s.business + " · " + q?.[1]],
+                    [
+                      "Region",
+                      [countryName(s.country), s.currency, s.timezone].join(
+                        " · ",
+                      ),
+                    ],
+                    ["Objective", objectives.find((x) => x[0] === s.goal)?.[1]],
+                    [q?.[2], s.answer],
+                    ["Inquiries", s.channel + " " + s.phone],
+                    ["Template", t.title],
+                    [
+                      "Rates",
+                      s.rate + (money ? " per unit + " + s.fee + " fixed" : ""),
+                    ],
+                    ...(s.source
+                      ? [["Rate card", s.source + " · " + s.rows[s.row]?.[0]]]
+                      : []),
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <Test draft={draft(s)} />
+              </>
+            )}
+          </fieldset>
+          {error && <p role="alert">{error}</p>}
+          <div className="ob-nav">
+            {n > 0 && (
+              <Button
+                variant="outline"
+                disabled={busy || reading}
+                onClick={() => go(n - 1)}
+              >
+                <ArrowLeft />
+                Back
+              </Button>
+            )}
+            <Button type="submit" disabled={busy || reading}>
+              {busy
+                ? "Saving…"
+                : reading
+                  ? "Reading…"
+                  : n === 0
+                    ? "Get started"
+                    : n === 6
+                      ? "Save draft"
+                      : "Continue"}
+              <ArrowRight />
+            </Button>
+          </div>
+        </form>
+      </div>
+    </main>
+  );
+}

@@ -376,3 +376,56 @@ test("concurrent session checks and bounded inputs", async ({ request }) => {
     (await request.post("/auth", { headers, data: "plain" })).status(),
   ).toBe(415);
 });
+
+test("discovery proxy protects sessions, workspace paths and revisions", async ({
+  request,
+}) => {
+  const origin = "http://127.0.0.1:3091";
+  const id = "11111111-1111-4111-8111-111111111111";
+  const base = "/api/workspaces/" + id + "/discovery-sessions";
+  expect((await request.get(base)).status()).toBe(401);
+  expect(
+    (
+      await request.get("/api/workspaces/not-valid/discovery-sessions")
+    ).status(),
+  ).toBe(404);
+  const login = await request.post("/auth", {
+    headers: { Origin: origin },
+    data: { action: "login", email, password },
+  });
+  expect(login.status()).toBe(200);
+  const previous = calls.length;
+  expect(
+    (
+      await request.patch(base + "/" + id, {
+        headers: { Origin: origin },
+        data: { answers: {} },
+      })
+    ).status(),
+  ).toBe(428);
+  expect(
+    (
+      await request.post(base, {
+        headers: { Origin: "https://example.test" },
+        data: {},
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await request.post(base, {
+        headers: { Origin: origin },
+        data: { value: "a".repeat(33000) },
+      })
+    ).status(),
+  ).toBe(413);
+  expect(
+    (
+      await request.post(base + "/" + id + "/publish", {
+        headers: { Origin: origin },
+        data: {},
+      })
+    ).status(),
+  ).toBe(404);
+  expect(calls.length).toBe(previous);
+});
