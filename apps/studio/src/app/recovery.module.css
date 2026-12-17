@@ -1,0 +1,81 @@
+.screen {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: clamp(20px, 4vw, 54px);
+  background:
+    radial-gradient(ellipse at 50% 25%, var(--soft), transparent 64%), var(--bg);
+}
+.screen > a {
+  justify-self: start;
+  padding: 0;
+}
+.message {
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+  padding-block: 44px clamp(64px, 13vh, 150px);
+  max-width: 100%;
+}
+.code {
+  width: fit-content;
+  margin: 0 auto 24px;
+  padding-inline-end: 0.06em;
+  font-size: clamp(112px, 28vw, 202px);
+  font-weight: 900;
+  letter-spacing: -0.065em;
+  line-height: 0.88;
+  color: var(--purple);
+}
+@supports (background-clip: text) {
+  .code {
+    background: var(--purple) url(/horizon.svg) center / 100% 100% no-repeat;
+    background-clip: text;
+    color: transparent;
+  }
+}
+.cloud {
+  display: block;
+  width: clamp(144px, 40vw, 200px);
+  height: auto;
+  margin: 0 auto 24px;
+}
+.message h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.message p {
+  margin: 14px auto 28px;
+  max-width: 43ch;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.actions > * {
+  min-height: 46px;
+  padding-inline: 21px;
+}
+.actions:dir(rtl) a svg {
+  transform: scaleX(-1);
+}
+@media (max-width: 440px) {
+  .actions {
+    flex-direction: column;
+    max-width: 300px;
+    margin: auto;
+  }
+}
+@media (forced-colors: active) {
+  .code {
+    color: CanvasText;
+  }
+}
