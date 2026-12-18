@@ -40,6 +40,7 @@ const collections: Record<string, Collection> = {
 };
 
 export default function Administration() {
+  const [mfaCode, setMfaCode] = useState("");
   const [data, setData] = useState<AdminData>();
   const [loading, wait] = useState(true);
   const [error, warn] = useState("");
@@ -69,7 +70,9 @@ export default function Administration() {
             "Administrator access with MFA and an explicit support scope is required.",
           );
         if (!response.ok)
-          throw Error("Administration service is awaiting connection.");
+          throw Error(
+            "Administration is temporarily unavailable. Try again shortly.",
+          );
         const text = await response.text();
         if (text.length > 500000)
           throw Error("Administration response is too large.");
@@ -99,6 +102,20 @@ export default function Administration() {
       controller.current?.abort();
     };
   }, []);
+  useEffect(() => {
+    if (!data?.expiresAt) return;
+    const delay = Date.parse(data.expiresAt) - Date.now();
+    const timer = setTimeout(
+      () => {
+        setData(undefined);
+        details.current?.close();
+        dialog.current?.close();
+        warn("Support access expired. Ask your operator for a new grant.");
+      },
+      Math.max(0, Math.min(delay, 86400000)),
+    );
+    return () => clearTimeout(timer);
+  }, [data?.expiresAt]);
   const collection = collections[tab];
   const records = collection && data ? data[collection] : [];
   const matches = records.filter(
@@ -134,7 +151,7 @@ export default function Administration() {
       !selected ||
       !collection ||
       busy ||
-      !reason.trim() ||
+      reason.trim().length < 5 ||
       confirmId !== selected.id
     )
       return;
@@ -228,15 +245,71 @@ export default function Administration() {
           <ShieldCheck />
           <h2>Administrator verification required</h2>
           <p>
-            Connect the administration service to verify MFA, support scope and
-            permissions.
+            Sign in with your platform account, verify an enrolled
+            authenticator, and ask your operator for an active support grant.
+            Workspace ownership alone does not grant access.
           </p>
+          <label>
+            Authenticator code
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={mfaCode}
+              onChange={(event) =>
+                setMfaCode(event.target.value.replace(/\D/g, ""))
+              }
+            />
+          </label>
+          <button
+            className="primary"
+            disabled={busy || !/^\d{6}$/.test(mfaCode)}
+            onClick={async () => {
+              work(true);
+              warn("");
+              try {
+                const response = await fetch("/api/admin/mfa", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ code: mfaCode }),
+                  signal: AbortSignal.timeout(15000),
+                });
+                setMfaCode("");
+                if (!response.ok) {
+                  const failure = await response.json();
+                  throw Error(
+                    failure.message || "Could not verify authenticator.",
+                  );
+                }
+                location.reload();
+              } catch (failure) {
+                warn(
+                  failure instanceof Error
+                    ? failure.message
+                    : "Verification unavailable.",
+                );
+              } finally {
+                work(false);
+              }
+            }}
+          >
+            Verify authenticator
+          </button>
         </section>
       ) : (
         <>
           <div className="admin-scope">
             <ShieldCheck />
-            Verified support scope · {data.scope}
+            <div className="admin-scope-copy">
+              <strong>Verified support scope</strong>
+              <span>{data.scope}</span>
+              {data.expiresAt && (
+                <span>
+                  Expires {new Date(data.expiresAt).toLocaleString()} �{" "}
+                  {data.scopeReason}
+                </span>
+              )}
+            </div>
           </div>
           <div className="admin-layout">
             <aside className="panel admin-nav">
@@ -287,7 +360,8 @@ export default function Administration() {
                   <section className="panel lib-card">
                     <h2>Recent administration activity</h2>
                     <p>
-                      Counts cover the records returned in this support scope.
+                      Counts cover this support scope: up to 50 workspaces, 200
+                      users and 100 recent audit entries.
                     </p>
                     {data.audit.slice(0, 5).map((entry) => (
                       <p key={entry.id}>
@@ -403,7 +477,9 @@ export default function Administration() {
                 <section className="panel lib-card">
                   <h2>AI and platform usage</h2>
                   <p>
-                    Measured usage and costs supplied by the platform service.
+                    Usage covers the last 30 days in this scope. Token totals
+                    cover recorded requests; costs use configured USD rates and
+                    are estimates. Missing historical usage remains unmetered.
                   </p>
                   <div className="admin-metrics">
                     {data.metrics.map((metric) => (
@@ -479,11 +555,12 @@ export default function Administration() {
                 </button>
               )}
               {collection === "subscriptions" && (
-                <button onClick={() => prepare("reconcile-subscription")}>
-                  Reconcile subscription
-                </button>
+                <p>
+                  Subscription inspection is read-only. Payment changes remain
+                  in the owner�s billing portal.
+                </p>
               )}
-              {collection === "templates" && (
+              {collection === "templates" && data?.role !== "support" && (
                 <button
                   onClick={() =>
                     prepare(
@@ -498,7 +575,7 @@ export default function Administration() {
                     : "Activate template"}
                 </button>
               )}
-              {collection === "services" && (
+              {collection === "services" && data?.role !== "support" && (
                 <button onClick={() => prepare("refresh-health")}>
                   Request health check
                 </button>
@@ -538,7 +615,10 @@ export default function Administration() {
           <button
             className="primary"
             disabled={
-              busy || !reason.trim() || confirmId !== selected?.id || !data
+              busy ||
+              reason.trim().length < 5 ||
+              confirmId !== selected?.id ||
+              !data
             }
             onClick={submit}
           >

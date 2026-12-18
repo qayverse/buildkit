@@ -696,11 +696,9 @@ test("BE-13 billing upgrades through signed local settlement and preserves paid 
   ).toBeVisible();
   await expect(page.locator(".billing-notice")).toContainText("Local sandbox");
   await page.getByRole("button", { name: "Plans", exact: true }).click();
-  const business = page
-    .locator(".billing-plan")
-    .filter({
-      has: page.getByRole("heading", { name: "Business", exact: true }),
-    });
+  const business = page.locator(".billing-plan").filter({
+    has: page.getByRole("heading", { name: "Business", exact: true }),
+  });
   await business
     .getByRole("button", { name: "Choose plan", exact: true })
     .click();
@@ -821,4 +819,78 @@ test("BE-13 billing upgrades through signed local settlement and preserves paid 
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true);
+});
+
+test("BE-14 signed admin completes scoped controls and audit", async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("BE14 Scoped business");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await page.goto("/admin");
+  await expect(
+    page.getByRole("heading", { name: "Administrator verification required" }),
+  ).toBeVisible();
+  expect((await page.request.get("/api/admin")).status()).toBe(403);
+  await page.request.post("/auth", {
+    headers: { Origin: "http://127.0.0.1:3097" },
+    data: { action: "logout" },
+  });
+  await login(page, "admin@example.test");
+  await page.goto("/admin");
+  await expect(page.getByText(/Verified support scope/)).toBeVisible();
+  await page.getByRole("button", { name: "Workspaces", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Inspect BE14 Scoped business" })
+    .click();
+  const id = await page.locator("dialog[open] dd").first().innerText();
+  async function confirm(kind: string, recordId: string) {
+    await page.getByRole("button", { name: kind, exact: true }).click();
+    await page
+      .getByLabel("Support reason")
+      .fill("Confirmed local administration verification");
+    await page.getByLabel("Type record ID to confirm").fill(recordId);
+    await page
+      .getByRole("button", { name: "Confirm action", exact: true })
+      .click();
+    await expect(
+      page.getByText("Administration service confirmed the change."),
+    ).toBeVisible();
+  }
+  await confirm("Suspend access", id);
+  await expect(page.locator("td .admin-state")).toHaveText("suspended");
+  await page
+    .getByRole("button", { name: "Inspect BE14 Scoped business" })
+    .click();
+  await confirm("Restore access", id);
+  await expect(page.locator("td .admin-state")).toHaveText("active");
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect Printing quote" }).click();
+  await confirm("Retire template", "printing-quote");
+  await page.getByRole("button", { name: "Inspect Printing quote" }).click();
+  await confirm("Activate template", "printing-quote");
+  await page.getByRole("button", { name: "Audit logs", exact: true }).click();
+  await expect(
+    page.locator(".admin-audit").filter({ hasText: "retire-template" }).first(),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "System health", exact: true })
+    .click();
+  await expect(
+    page.getByRole("cell", { name: "PostgreSQL", exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  expect(
+    (
+      await page.request.post("/api/admin", {
+        headers: { Origin: "https://foreign.invalid" },
+        data: {},
+      })
+    ).status(),
+  ).toBe(403);
 });
