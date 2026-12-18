@@ -1,0 +1,111 @@
+.settings-page {
+  max-width: 1320px;
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 20px;
+}
+.settings-nav {
+  padding: 14px;
+  height: fit-content;
+  position: sticky;
+  top: 20px;
+}
+.settings-nav button {
+  padding: 13px;
+  width: 100%;
+  border-radius: 9px;
+}
+.settings-nav button[aria-current="page"] {
+  color: var(--purple);
+  background: var(--soft);
+}
+.settings-nav svg {
+  width: 18px;
+}
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+}
+.settings-page label {
+  display: grid;
+  gap: 5px;
+  margin-block: 14px;
+}
+.settings-page textarea {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  min-height: 130px;
+  width: 100%;
+}
+.settings-page h3 {
+  margin-top: 24px;
+}
+.settings-member {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-block: 14px;
+}
+.settings-member > div:first-child {
+  flex: 1;
+  min-width: 150px;
+}
+.settings-member small {
+  display: block;
+}
+.settings-page .settings-check {
+  display: flex;
+  align-items: center;
+}
+.settings-check input {
+  width: 18px;
+}
+.settings-page .lib-card > button,
+.settings-page .lib-card > a {
+  margin-block: 14px;
+}
+.settings-page form button {
+  margin-top: 14px;
+}
+.settings-page li {
+  padding-block: 7px;
+}
+.settings-dark {
+  --ink: #eeeafc;
+  --muted: #b9b2cf;
+  --bg: #1c1928;
+  --border: #514b63;
+  background: #1c1928;
+  color: var(--ink);
+}
+.settings-dark .panel,
+.settings-dark input,
+.settings-dark textarea {
+  background: #292435;
+  color: var(--ink);
+}
+.settings-dark .lib-head {
+  background: linear-gradient(130deg, #3a2f57, #292435);
+}
+@media (max-width: 740px) {
+  .settings-layout,
+  .settings-fields {
+    grid-template-columns: 1fr;
+  }
+  .settings-nav {
+    position: static;
+    display: flex;
+    overflow: auto;
+  }
+  .settings-nav button {
+    width: auto;
+    white-space: nowrap;
+    flex: none;
+  }
+}
