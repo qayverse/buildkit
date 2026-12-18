@@ -188,7 +188,7 @@ Manage reusable business facts, multi-workspace teams, outbound webhooks and dat
 - [x] Outbound webhooks (HMAC-SHA256 signed payloads, exponential backoff retries, delivery logs)
 - [x] Owner-approved weekly activity digest scheduling, local delivery capture and channel-specific opt-out
 - [x] Full workspace data export and account/workspace deletion workflow
-- [ ] Phase verification and handoff
+- [x] Phase verification and handoff — local scope verified; hosted credentials/testing remain deferred
 
 ---
 
@@ -268,3 +268,14 @@ Backend CRM and notification delivery plus connected Studio screens are locally 
 The owner explicitly postponed analytics retention and trusted-country ingress. Both remain open as P1 items in [FUTURE-WORK.md](FUTURE-WORK.md), outside the accepted BE-11 local closure. Their implementation still requires a later instruction; no automatic deletion policy has been approved. No FORCE RLS control was removed; a rejected earlier design was replaced by scoped recipient-context helpers, and the real database test verifies FORCE remains enabled.
 
 The owner subsequently authorized BE-12 and weekly digest delivery, including connected frontend implementation and local tests. Stop after BE-12; do not start BE-13 or combine the remaining phases. Keep implementation simple, reuse existing code and run focused checks without repeating successful suites unless a subsequent change requires it.
+
+
+### BE-12 / INT-08 local closure
+
+- Business profile/fact versions, override precedence, profile history and explicitly reviewed draft impacts are connected to Studio. Published versions are preserved.
+- Teams use hashed expiring/revocable invitations, actual local email capture, signed-in recipient acceptance, optimistic revisions and serialized last-owner protection. Concurrent ownership and disabled-account boundaries are verified.
+- The existing restricted worker delivers weekly digests, invitations and HMAC-signed webhooks with bounded durable retry. Digests deduplicate by weekly period and support independent opt-out. No new service was introduced.
+- Owner exports include records and actual uploaded source bytes. Confirmed disposable-workspace tests physically remove populated records/files; account tests verify application erasure and rejection of old authenticated access. FORCE RLS remains enabled.
+- Evidence: 75 tests across the complete 21-file local regression suite passed. Following final ownership/delivery guards, all 11 focused BE-12 tests passed (four domain/security and seven real PostgreSQL/Redis journeys). API/Studio lint, types and builds passed; the 15-migration transactional rollback rehearsal passed.
+- Both implementation branches are merged into development. The merged API/Studio builds and production browser Settings journey passed, including a second signed-in recipient, fact binding and impact application, persisted preferences, webhook setup, complete archive download, destructive confirmation and a 390px layout. Backend commit `ddc2776`; frontend commit `b858edd`.
+- Local API health returned 200 and the restricted delivery worker was restored. Hosted Supabase Auth/Storage/Resend verification and existing manual screen-reader listening remain deferred; no production-readiness or measured performance claim is made. Retention and trusted-country attribution remain P1 deferrals. BE-13 is not started. No push was made.

@@ -334,3 +334,14 @@ Record commands, environment, fixtures, actual results and unresolved blockers. 
 - [ ] Backups, rollback and restore
 - [ ] CI and release evidence
 - [ ] Phase verification and handoff
+
+
+## UI-12 connected BE-12 follow-up
+
+- [x] Connected Settings uses real local APIs for business facts/history/tool bindings/impact review, team invitations/roles, personal profile and preferences, weekly digest opt-in, webhooks and data governance.
+- [x] A second signed-in recipient accepts an invitation. Server authorization and last-owner rules remain authoritative.
+- [x] Production browser acceptance passed on merged development: save/reload, fact binding and reviewed draft update, personal preferences/digest, invitation acceptance, webhook setup, full workspace download, confirmation gating and 390px layout.
+- [x] API/Studio builds and source lint/types passed. Existing controls, tokens, dropdowns and Settings styling were reused.
+- [ ] Hosted Supabase/Storage/Resend and previously postponed manual screen-reader listening remain pending by owner instruction. These are not reported as passed.
+
+BE-12 local scope is closed. BE-13 has not started; the owner handles pushes.
