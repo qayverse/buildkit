@@ -1,0 +1,86 @@
+# Backend audit and phased API integration
+
+## Verified baseline
+
+Audited backend commit `fc8d74d`. The backend worktree was clean at inspection. Existing backend tests passed with 39 tests across 11 files. Backend TypeScript and ESLint passed. These are local unit and in-memory integration results. Real PostgreSQL, hosted Supabase, Redis and external provider verification remain open.
+
+Frontend delivery is on `frontend` through `4223861`, with its changes included in local `main`. The backend branch contains BE-03 through BE-10 commits beyond its shared baseline. Keep changes on the owning branch and integrate both into `development` after the backend and wiring gates below pass. Push remains an owner action.
+
+## Current backend status
+
+| Phase | Implemented code                                                                                         | Remaining work                                                                                                              |
+| ----- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| BE-01 | NestJS bootstrap, contracts, health, Prisma core                                                         | Real migrations and rollback, database RLS/context, Redis/BullMQ, distributed limiter, remaining HTTP hardening and OpenAPI |
+| BE-02 | JWT verification, provisioning, sessions, membership guards, workspaces/profile                          | Hosted Supabase sessions, revoked/disabled state and real two-tenant database tests                                         |
+| BE-03 | Adaptive discovery, recommendations, save/resume, completion transaction                                 | Database migration verification and Studio contract integration                                                             |
+| BE-04 | Overview, activity, usage, search and setup progress                                                     | Wire actual dashboard data and verify tenant metrics                                                                        |
+| BE-05 | Widgets CRUD, versions, favorites and template endpoints                                                 | Database verification and Studio lifecycle integration                                                                      |
+| BE-06 | Universal widget schema, draft conflicts, checkpoints and simulation                                     | Align frontend builder representation and verify persistent autosave                                                        |
+| BE-07 | Restricted AST rules, decimal policies, matrices, cycles and fixtures                                    | Replace duplicated frontend pricing with a compatible shared contract and verify browser/server parity                      |
+| BE-08 | Provider adapter, AI proposals, upload metadata, CSV/structured row processing, rate review/version/diff | Real storage upload, binary PDF/XLSX extraction or OCR, queue worker, distributed limits and live provider verification     |
+| BE-09 | Approval, publishing, rollback, public projection, preview/client tokens, distribution configuration     | Wire frontend response shapes and verify independent actors, database races, revocation and actual embed/QR behavior        |
+| BE-10 | Public evaluate, stale checksums, add-ons, consented/idempotent submission, locales and receipts         | Distributed rate limiting and real public-widget integration                                                                |
+| BE-11 | Some public submission data originates in BE-10                                                          | CRM APIs, qualification, safe exports/deletion, notification workers, analytics ingestion/aggregation and retention         |
+| BE-12 | Basic profile/workspace operations originate in BE-02                                                    | Profile provenance/impact proposals, invitations, member lifecycle, outbound webhooks, export/deletion                      |
+| BE-13 | Dashboard usage summary exists                                                                           | Plan/provider decisions, authoritative entitlements, checkout/portal, signed webhooks and subscription transitions          |
+| BE-14 | Health endpoint exists                                                                                   | Admin MFA/RBAC/support scope, inspection and suspension, template management, usage/queue observability                     |
+| BE-15 | Local tests exist                                                                                        | Real infrastructure, end-to-end wiring, security/performance, backup/restore and CI evidence                                |
+
+Checked implementation boxes in BACKEND-CHECKLIST.md must be read with their open handoff gates. No backend phase is fully release-verified yet.
+
+## Start here
+
+Begin with BE-01 and BE-02 closure. Establish disposable real PostgreSQL and Redis test environments, reviewed migrations, tenant database context, role/RLS checks and bounded distributed rate limits. Retain hosted credentials in untracked environment configuration. Infrastructure verification must precede accepting live multi-tenant customer data.
+
+In parallel with the contract design, capture the canonical API schemas and the frontend mismatch inventory. Implement and wire one complete journey per stage below. Do not wait until BE-14 to discover frontend contract differences.
+
+## Wiring order and acceptance
+
+| Stage  | Backend work                                                                          | Frontend wiring                                                                       | Required evidence before closing                                                                                                                      |
+| ------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INT-00 | BE-01/02 infrastructure, HTTP/CORS/body controls, migrations, RLS, distributed limits | Environment configuration and authenticated proxy error contract                      | Real PostgreSQL migration/rollback, two tenants, denied roles, Redis outage/429, secret hygiene                                                       |
+| INT-01 | Existing session, workspace, profile and discovery routes                             | UI-02/03 login, workspace selection, onboarding save/resume                           | Owner creates a workspace and finishes setup across sessions; stale updates recover; expired and revoked sessions are rejected                        |
+| INT-02 | BE-05 templates and widget lifecycle                                                  | UI-05 list/search/pagination, details, edit/duplicate/rename/archive/delete/favorites | Every mutation survives reload and remains tenant-scoped; preserve drafts on partial failure                                                          |
+| INT-03 | BE-06/07 canonical schema and deterministic evaluator                                 | UI-06/07 builder, autosave, checkpoints, rules and simulation                         | Browser/server golden parity, decimal boundaries, stale saves, undo/restore and zero production side effects from simulation                          |
+| INT-04 | Finish BE-08 storage, processors, queues and provider integration                     | UI-08 assistant, clarification/proposals, upload, progress, review and rate approval  | Real CSV/PDF/XLSX samples, hostile files, cancellation, quotas, retry/idempotency and no silent published-price changes                               |
+| INT-05 | BE-09 publishing and approvals                                                        | UI-09 approval, publish/unpublish/rollback, links, embed and QR                       | Independent reviewer roles, exact checksums, stale publication rejection, token expiry/revocation and private-field stripping                         |
+| INT-06 | BE-10 public runtime                                                                  | UI-10 load by published slug, server evaluation, add-ons, submission and receipt      | Stale pricing recovery, duplicate submission receipt, consent, all five locales, server-authoritative arithmetic                                      |
+| INT-07 | Build BE-11 CRM, analytics and notifications                                          | UI-11 inbox/detail, qualification, notes, exports, funnels and breakdowns             | Aggregates reconcile with events, PII restrictions, consent, safe export, retries and retention                                                       |
+| INT-08 | Build BE-12 teams, facts, integrations and governance                                 | UI-12 profile, invites/roles, notification preferences, export/deletion               | Last-owner protection, invite expiry/revocation, signed webhook retries, profile-change draft review and deletion/export authorization                |
+| INT-09 | Build BE-13 billing and entitlements                                                  | UI-13 plans, checkout/portal, invoices, usage and paywalls                            | Provider sandbox, signed/reordered webhooks, quota concurrency, failed payments and preservation of drafts on downgrade                               |
+| INT-10 | Build BE-14 scoped administration                                                     | UI-14 administration screens/actions                                                  | Server MFA, explicit support scope, tenant boundaries, durable audit and suspension recovery                                                          |
+| INT-11 | Complete BE-04 metrics using authoritative BE-10/11/13 data                           | Finish UI-04 real overview, trends, usage and search                                  | Counts agree with runtime events, CRM and entitlements; dates and empty states are correct                                                            |
+| INT-12 | BE-15 integrated verification                                                         | UI-15 release gates                                                                   | Full owner/customer journeys, load and bundle measurements, accessibility/manual listening, provider failure tests, backups, CI and rollback evidence |
+
+Basic BE-04 tools/activity can be wired after INT-02. Final visitor metrics and subscription usage depend on INT-07 and INT-09.
+
+## Contract reconciliation required
+
+- Frontend local tool IDs, builder documents and simplified rules differ from backend UUIDs, UniversalWidgetSchema and AST rules. Use explicit validated mapping or the shared canonical schema. Do not silently reinterpret numeric or rule data.
+- Frontend leads use `closed`; the backend checklist proposes `won` and `archived`. Resolve the workflow and update both contracts before CRM wiring.
+- Local AI, publishing, billing and admin routes currently return unavailable responses. Replace them with authenticated bounded proxies matching the real endpoint contracts. Never infer entitlement or authority from browser state.
+- Some frontend views use local sample data or browser storage. Mark the connected workspace source explicitly and offer a reviewed, idempotent import for supported local drafts. Preserve local copies until the server confirms import. Handle unsupported schemas with an actionable review state.
+- Frontend self-recorded review names do not establish approval authority. Use verified server identities and approved immutable versions.
+- Browser events currently describe local preview journeys. Keep simulation isolated from production leads, analytics, notifications and billing during runtime integration.
+- Provider redirect responses do not establish paid access. Backend entitlements change only after verified provider state.
+- QR destinations and embed settings need actual rendering and host enforcement verification. Binary PDF/XLSX processing currently requires supplied parsed rows/OCR output.
+
+## Branch and merge workflow
+
+1. Implement backend modules and tests on `backend`, preserving unrelated work.
+2. Wire their frontend consumers on `frontend` using the agreed contracts, with meaningful commits after each completed integration stage.
+3. Create `development` from local `main` when the first integration stage is ready for combined verification. Merge `backend` and `frontend` into it without rewriting either history.
+4. Resolve conflicts by preserving approved UI behavior and backend contracts. Run checks on the merged checkout, not only on each source branch.
+5. Continue merging verified stage commits into `development`. Leave unresolved hosted checks open and record their exact dependencies.
+6. The owner pushes branches. Deployment and a release merge require separate authorization and completed release evidence.
+
+## External decisions and services
+
+PostgreSQL/Supabase and Redis are required for live foundation gates. AI provider credentials, private upload storage, binary extraction/OCR, email/WhatsApp delivery and billing provider/eligible region decisions are required for their respective live stages. Provider-specific configuration can be added when its stage begins. These dependencies do not prevent implementing and testing the remaining local backend modules.
+
+## Local implementation progress
+
+- INT-00 local foundation completed in backend commit 6070f4b. Real PostgreSQL migrations/RLS and Redis/BullMQ tests pass. Hosted Supabase remains deferred by the owner.
+- INT-01 now verifies Studio sign-in with local signed JWT fixtures, workspace creation, onboarding completion, saved draft retrieval and server pricing through real NestJS/PostgreSQL. A second identity is denied tenant access. This does not claim hosted Supabase verification.
+- Onboarding now converts all seven Studio template/rate selections to canonical server configurations and creates the initial widget version. Invalid stored configurations fail explicitly instead of evaluating default zero prices.
+- INT-02 has begun with connected saved-tools listing/filtering/cursor pagination and authoritative simulation. The remaining lifecycle, editing and template-library wiring remains open.

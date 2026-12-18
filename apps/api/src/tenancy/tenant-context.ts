@@ -9,11 +9,11 @@ import {
   NotFoundException,
   SetMetadata,
   UnauthorizedException,
-} from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
-import type { AuthenticatedRequest } from '../auth/auth.guard';
-import { type MembershipRole, UuidSchema } from '../common/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { AuthenticatedRequest } from "../auth/auth.guard";
+import { type MembershipRole, UuidSchema } from "../common/contracts";
+import { PrismaService } from "../prisma/prisma.service";
 
 export interface TenantContext {
   workspaceId: string;
@@ -26,7 +26,7 @@ export interface TenantRequest extends AuthenticatedRequest {
   tenant?: TenantContext;
 }
 
-export const REQUIRED_ROLES_KEY = 'required_roles';
+export const REQUIRED_ROLES_KEY = "required_roles";
 
 export const RequireRoles = (...roles: MembershipRole[]) =>
   SetMetadata(REQUIRED_ROLES_KEY, roles);
@@ -36,8 +36,8 @@ export const CurrentTenant = createParamDecorator(
     const request = ctx.switchToHttp().getRequest<TenantRequest>();
     if (!request.tenant) {
       throw new ForbiddenException({
-        code: 'TENANT_CONTEXT_MISSING',
-        message: 'Workspace tenant context is required',
+        code: "TENANT_CONTEXT_MISSING",
+        message: "Workspace tenant context is required",
       });
     }
     return request.tenant;
@@ -59,8 +59,8 @@ export class WorkspaceAuthGuard implements CanActivate {
 
     if (!principal) {
       throw new UnauthorizedException({
-        code: 'UNAUTHORIZED',
-        message: 'Authentication required',
+        code: "UNAUTHORIZED",
+        message: "Authentication required",
       });
     }
 
@@ -68,8 +68,8 @@ export class WorkspaceAuthGuard implements CanActivate {
     const parsedWorkspaceId = UuidSchema.safeParse(rawWorkspaceId);
     if (!parsedWorkspaceId.success) {
       throw new BadRequestException({
-        code: 'INVALID_WORKSPACE_ID',
-        message: 'Workspace ID must be a valid UUID',
+        code: "INVALID_WORKSPACE_ID",
+        message: "Workspace ID must be a valid UUID",
       });
     }
 
@@ -86,27 +86,25 @@ export class WorkspaceAuthGuard implements CanActivate {
         id: true,
         role: true,
         status: true,
-        workspace: {
-          select: {
-            id: true,
-            status: true,
-          },
-        },
       },
     });
 
     // Foreign or non-existent workspaces must return 404 to prevent tenant enumeration.
-    if (!membership || membership.status !== 'active') {
+    if (!membership || membership.status !== "active") {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found',
+        code: "WORKSPACE_NOT_FOUND",
+        message: "Workspace not found",
       });
     }
 
-    if (membership.workspace.status === 'deleting') {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { id: true, status: true },
+    });
+    if (!workspace || workspace.status !== "active") {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found',
+        code: "WORKSPACE_NOT_FOUND",
+        message: "Workspace not found",
       });
     }
 
@@ -121,8 +119,8 @@ export class WorkspaceAuthGuard implements CanActivate {
       !requiredRoles.includes(membership.role as MembershipRole)
     ) {
       throw new ForbiddenException({
-        code: 'INSUFFICIENT_ROLE',
-        message: 'You do not have permission to perform this action',
+        code: "INSUFFICIENT_ROLE",
+        message: "You do not have permission to perform this action",
       });
     }
 

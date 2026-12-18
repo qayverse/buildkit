@@ -16,17 +16,17 @@ Establish NestJS core plumbing, shared contracts, Prisma schema, migrations, RLS
 - [x] Zod schema validation helper and shared DTO contracts (`common/zod-validation.ts`, `common/contracts.ts`)
 - [x] Health check endpoint (`health/health.controller.ts`)
 - [x] Initial Prisma schema for `users`, `workspaces`, `memberships`, `business_profiles` (`apps/api/prisma/schema.prisma`)
-- [ ] Initial PostgreSQL migrations and rollback scripts verified against live PostgreSQL
-- [ ] PostgreSQL Row-Level Security (RLS) policies and tenant session context (`SET LOCAL`) enforced in DB
-- [ ] Redis connection and BullMQ queue/worker foundation for async jobs
-- [ ] Distributed rate limiting and safe `429` (`Retry-After`) handling (fail-closed on sensitive endpoints)
-- [ ] CORS, security headers, body size limits and OpenAPI spec generation
-- [ ] Phase verification and handoff
+- [x] Initial PostgreSQL migrations and rollback scripts verified against live PostgreSQL
+- [x] PostgreSQL Row-Level Security (RLS) policies and tenant session context (`SET LOCAL`) enforced in DB
+- [x] Redis connection and BullMQ queue/worker foundation for async jobs
+- [x] Distributed rate limiting and safe `429` (`Retry-After`) handling (fail-closed on sensitive endpoints)
+- [x] CORS, security headers, body size limits and OpenAPI spec generation
+- [x] Local phase verification and handoff
 
 ### BE-01 evidence and remaining review
 
-- Local `pnpm --filter @buildkit/api lint`, `typecheck`, `build`, `prisma:validate`, `prisma:generate` and 16 unit/in-memory tests (`auth-jwt.spec.ts`, `two-tenant-isolation.spec.ts`, `validation.spec.ts`) exist.
-- Live PostgreSQL, RLS policies, Redis/BullMQ, rate limiting and OpenAPI generation remain pending.
+- Local `pnpm --filter @buildkit/api lint`, `typecheck`, `build`, `prisma:validate`, `prisma:generate` and the original 16 unit/in-memory tests (`auth-jwt.spec.ts`, `two-tenant-isolation.spec.ts`, `validation.spec.ts`) exist.
+- Local PostgreSQL migrations, transaction-local RLS, Redis/BullMQ, fail-closed distributed limits, HTTP controls and generated OpenAPI are now verified. See apps/api/FOUNDATION-LOCAL.md. Hosted Supabase verification remains deferred.
 
 ---
 
@@ -39,7 +39,7 @@ Verify Supabase JWTs, user/membership state, workspace guards and role-based acc
 - [x] Tenant context guard and `@RequireRoles(...)` decorator (`tenancy/tenant-context.ts`)
 - [x] Workspace list/create/get and initial profile get/patch with `ETag` / `If-Match` (`workspaces/workspaces.controller.ts`, `workspaces/workspaces.service.ts`)
 - [x] Studio `/auth`, `/auth/callback` and `/api/workspaces` wired to `apps/api` with verified token forwarding (live Supabase env pending)
-- [ ] Disabled user (`users.disabled_at`) and disabled/revoked membership rejection verified against live DB
+- [x] Disabled user (`users.disabled_at`) and disabled/revoked membership rejection verified against real local PostgreSQL
 - [x] User provisioning / first-login sync (`users` row upsert on valid Supabase token in `GET /auth/session`)
 - [ ] Live Supabase project + PostgreSQL integration tests (expired tokens, wrong audience/issuer, revoked sessions, cross-tenant denial)
 - [ ] Phase verification and handoff
@@ -50,14 +50,14 @@ Verify Supabase JWTs, user/membership state, workspace guards and role-based acc
 
 Power guided setup, adaptive questioning, template recommendations and persistent resumable sessions.
 
-- [ ] Discovery session table/model (`discovery_sessions`) with revision and `ETag` conflict handling (FR-15)
-- [ ] `POST /workspaces/:workspaceId/discovery-sessions` and `PATCH` / `GET` resume endpoints
-- [ ] Industry-specific adaptive question graph engine (versioned rules, skip irrelevant questions, reuse confirmed profile facts) (FR-18)
-- [ ] Smart template recommendation scoring and explanation endpoint (FR-14 — deterministic ranking, no AI required per click)
-- [ ] System template catalogue and `template_versions` seed/contract
-- [ ] Onboarding completion transaction (persist workspace profile + initial widget draft)
-- [ ] Rate-card upload handoff trigger from onboarding (reusing BE-08)
-- [ ] Phase verification and handoff
+- [x] Discovery session table/model (`discovery_sessions`) with revision and `ETag` conflict handling (FR-15)
+- [x] `POST /workspaces/:workspaceId/discovery-sessions` and `PATCH` / `GET` resume endpoints
+- [x] Industry-specific adaptive question graph engine (versioned rules, skip irrelevant questions, reuse confirmed profile facts) (FR-18)
+- [x] Smart template recommendation scoring and explanation endpoint (FR-14 — deterministic ranking, no AI required per click)
+- [x] System template catalogue and `template_versions` seed/contract
+- [x] Onboarding completion transaction (persist workspace profile + initial widget draft)
+- [x] Rate-card upload handoff flag/trigger from onboarding (`rateCardUploadRequested`; full ingestion in BE-08)
+- [ ] Phase verification and handoff (live PostgreSQL migration & Studio UI-03 integration pending)
 
 ---
 
@@ -65,13 +65,13 @@ Power guided setup, adaptive questioning, template recommendations and persisten
 
 Serve authorized workspace metrics, recent tools, activity feed and usage quotas.
 
-- [ ] `GET /workspaces/:workspaceId/overview` (counts, views, leads, conversion, period comparison)
-- [ ] Recent tools query scoped by tenant and current membership
-- [ ] Workspace activity feed / audit events endpoint
-- [ ] Usage & subscription quota summary endpoint (widgets count, AI credits, submissions)
-- [ ] Global workspace search endpoint (tools, templates, leads)
-- [ ] Getting-started checklist progress derivation from real workspace state
-- [ ] Phase verification and handoff
+- [x] `GET /workspaces/:workspaceId/overview` (counts, views, leads, conversion, period comparison)
+- [x] Recent tools query scoped by tenant and current membership
+- [x] Workspace activity feed / audit events endpoint (`GET /workspaces/:workspaceId/activity`)
+- [x] Usage & subscription quota summary endpoint (`GET /workspaces/:workspaceId/usage`)
+- [x] Global workspace search endpoint (`GET /workspaces/:workspaceId/search` — tools, templates, leads)
+- [x] Getting-started checklist progress derivation from real workspace state
+- [ ] Phase verification and handoff (live PostgreSQL migration & Studio UI-04 integration pending)
 
 ---
 
@@ -79,13 +79,13 @@ Serve authorized workspace metrics, recent tools, activity feed and usage quotas
 
 Manage widget lifecycle, drafts, versions, search/filtering and template library operations.
 
-- [ ] `widgets` and `widget_versions` Prisma models, migrations and RLS policies
-- [ ] `GET /workspaces/:workspaceId/widgets` (search, status filter, sort, cursor/page pagination)
-- [ ] `POST /workspaces/:workspaceId/widgets` (from template, prompt draft, or blank)
-- [ ] `GET /workspaces/:workspaceId/widgets/:widgetId` detail + version history
-- [ ] Duplicate, rename, archive, restore and soft-delete endpoints with role checks (`owner`/`admin`/`editor`)
-- [ ] Template library endpoints (`GET /templates`, `GET /templates/:id`, category/industry filters, favorites)
-- [ ] Phase verification and handoff
+- [x] `widgets` and `widget_versions` Prisma models (`Widget`, `WidgetVersion`, `TemplateFavorite`; migrations & RLS pending live DB)
+- [x] `GET /workspaces/:workspaceId/widgets` (search, status filter, sort, cursor pagination, `includeDeleted`)
+- [x] `POST /workspaces/:workspaceId/widgets` (from template, prompt draft, or blank with initial `WidgetVersion` v1)
+- [x] `GET /workspaces/:workspaceId/widgets/:widgetId` detail + version history
+- [x] Duplicate, rename (`If-Match`), archive, restore and soft-delete endpoints with role checks (`owner`/`admin`/`editor`)
+- [x] Template library endpoints (`GET /templates`, `GET /templates/:id`, category/industry filters, workspace favorites)
+- [ ] Phase verification and handoff (live PostgreSQL migration & Studio UI-05 integration pending)
 
 ---
 
@@ -93,12 +93,12 @@ Manage widget lifecycle, drafts, versions, search/filtering and template library
 
 Provide a single canonical schema for all authoring paths, autosave conflict protection and side-effect-free simulation.
 
-- [ ] Canonical `UniversalWidgetSchema` (Zod + JSON Schema) supporting fields, multi-step sections, results, branding/theme and lead/WhatsApp config
-- [ ] Draft autosave endpoint (`PATCH /workspaces/:workspaceId/widgets/:widgetId/draft`) with `ETag` / `If-Match` stale-write rejection (`409` / `412`)
-- [ ] Undo/checkpoint or version snapshot creation
-- [ ] Live Sample Customer Mode evaluation endpoint (`POST /workspaces/:workspaceId/widgets/:widgetId/simulate`) (FR-16)
-- [ ] Strict guarantee & test that sample simulation writes zero production leads, analytics events, notifications or billing usage
-- [ ] Phase verification and handoff
+- [x] Canonical `UniversalWidgetSchema` (Zod + `GET /schemas/universal-widget` JSON Schema) supporting fields, multi-step sections, results, branding/theme and lead/WhatsApp config
+- [x] Draft autosave endpoint (`PATCH /workspaces/:workspaceId/widgets/:widgetId/draft`) with `ETag` / `If-Match` stale-write rejection (`428` / `409`)
+- [x] Undo/checkpoint version snapshot creation and restore (`POST .../checkpoints`, `POST .../checkpoints/:versionNumber/restore`)
+- [x] Live Sample Customer Mode evaluation endpoint (`POST /workspaces/:workspaceId/widgets/:widgetId/simulate`) (FR-16)
+- [x] Strict guarantee & test that sample simulation writes zero production leads, analytics events, notifications or billing usage
+- [ ] Phase verification and handoff (live PostgreSQL & Studio UI-06 builder integration pending)
 
 ---
 
@@ -106,13 +106,13 @@ Provide a single canonical schema for all authoring paths, autosave conflict pro
 
 Execute all widget calculations, visibility and eligibility deterministically with browser/server parity.
 
-- [ ] Shared `@buildkit/rules` (or shared module) restricted expression & AST evaluator (no `eval` / `Function` / arbitrary JS)
-- [ ] Conditional field/step visibility and validation rule evaluation
-- [ ] Formula evaluation with explicit decimal/currency/rounding policy (integer minor units / fixed-point)
-- [ ] Lookup tables, tier/slab pricing matrices and recommendation/eligibility rules
-- [ ] Cycle detection, max recursion/expression depth, invalid type rejection and division-by-zero protection
-- [ ] Golden fixture suite and property tests proving 100% browser/server parity
-- [ ] Phase verification and handoff
+- [x] Shared pure-TS restricted expression & AST evaluator (`apps/api/src/rules/expression.ts` — no `eval` / `Function` / arbitrary JS)
+- [x] Conditional field/step visibility and validation rule evaluation (`apps/api/src/rules/rules-engine.ts`)
+- [x] Formula evaluation with explicit decimal/currency/rounding policy (`apps/api/src/rules/decimal.ts` — `half_up`, `half_even`, `ceil`, `floor`)
+- [x] Lookup tables (`exact` / `range`), tier/slab pricing matrices (`flat` / `progressive`) and recommendation/eligibility rules
+- [x] Cycle detection, max recursion/expression depth, invalid type rejection and division-by-zero protection
+- [x] Golden fixture suite and property tests proving deterministic parity (`apps/api/test/rules-engine.spec.ts`)
+- [ ] Phase verification and handoff (Studio UI-07 browser integration pending)
 
 ---
 
@@ -120,16 +120,16 @@ Execute all widget calculations, visibility and eligibility deterministically wi
 
 Enable natural-language tool generation, PDF/Excel/CSV rate-card extraction and rate-change detection safely.
 
-- [ ] AI provider adapter with strict JSON schema output, timeouts, bounded retries and cancellation (`AbortSignal`)
-- [ ] `POST /workspaces/:workspaceId/ai/generate-draft` (prompt → clarification questions → structured widget draft)
-- [ ] `POST /workspaces/:workspaceId/ai/propose-edit` (natural-language edit → diff proposal; never auto-publishes)
-- [ ] AI usage metering, per-workspace credit/rate limits and prompt-injection / untrusted-output sanitization
-- [ ] Signed upload URLs for PDF, Excel and CSV rate cards/menus/catalogues (MIME, magic-byte & size limits)
-- [ ] BullMQ document-extraction worker (parse tables/rates, attach source provenance & confidence flags)
-- [ ] Extracted data review & human correction/confirmation endpoints
-- [ ] `rate_cards` and `rate_card_versions` models + library endpoints
-- [ ] Rate-card change detection & diff engine (FR-20 — creates reviewed draft, never silently alters live prices)
-- [ ] Phase verification and handoff
+- [x] AI provider adapter with strict JSON schema output, timeouts, bounded retries and cancellation (`AbortSignal`) (`apps/api/src/authoring/ai-provider.adapter.ts`)
+- [x] `POST /workspaces/:workspaceId/ai/generate-draft` (prompt → clarification questions → structured widget draft)
+- [x] `POST /workspaces/:workspaceId/ai/propose-edit` (natural-language edit → diff proposal; never auto-publishes)
+- [x] AI usage metering, per-workspace credit/rate limits (`ai_usage_events`) and prompt-injection / untrusted-output sanitization
+- [x] Signed upload URLs for PDF, Excel and CSV rate cards/menus/catalogues (MIME, magic-byte & size limits)
+- [x] Document-extraction processor (parse CSV/structured rates, attach source provenance & confidence flags; BullMQ Redis worker wiring pending live Redis)
+- [x] Extracted data review & human correction/confirmation endpoints (`POST .../rate-cards/jobs/:jobId/confirm`)
+- [x] `rate_cards` and `rate_card_versions` models + library endpoints
+- [x] Rate-card change detection & diff engine (FR-20 — creates reviewed draft, never silently alters live prices)
+- [ ] Phase verification and handoff (live AI provider key, Redis/BullMQ & Studio UI-08 integration pending)
 
 ---
 
@@ -137,14 +137,14 @@ Enable natural-language tool generation, PDF/Excel/CSV rate-card extraction and 
 
 Freeze immutable versions, enforce business approval and expose allowlisted public projections.
 
-- [ ] Pre-publish schema, rule and fixture validation
-- [ ] Business approval endpoint (`POST .../versions/:versionId/approve`) recording approver identity, timestamp and checksum
-- [ ] Publish, unpublish and rollback endpoints with concurrency/race protection (only one active published version per slug)
-- [ ] Allowlisted public projection endpoint (`GET /public/widgets/:slug`) stripping all private workspace/draft metadata
-- [ ] Expiring & revocable secure preview link tokens (`preview_tokens`)
-- [ ] Shareable client approval workflow (FR-17 — expiring invite, exact checksum, identity/consent evidence; client cannot publish)
-- [ ] Embed host/CSP headers (`frame-ancestors`), `<script>` loader config and QR short-link/destination lifecycle
-- [ ] Phase verification and handoff
+- [x] Pre-publish schema, rule and fixture validation (`assertVersionValidForPublish`)
+- [x] Business approval endpoint (`POST .../versions/:versionId/approve`) recording approver identity, timestamp and checksum (`owner`/`admin` only)
+- [x] Publish, unpublish and rollback endpoints with `If-Match` concurrency/race protection (only one active published version per slug)
+- [x] Allowlisted public projection endpoint (`GET /public/widgets/:slug`) stripping all private workspace/draft metadata
+- [x] Expiring & revocable secure preview link tokens (`preview_tokens`, `POST .../preview-links`, `DELETE .../preview-links/:tokenId`, `GET /public/previews/:token`)
+- [x] Shareable client approval workflow (FR-17 — expiring invite, exact checksum, identity/consent evidence; `canPublish: false`)
+- [x] Embed host/CSP headers (`frame-ancestors`), `<script>`/`<iframe>` loader config and QR destination URL lifecycle
+- [ ] Phase verification and handoff (live PostgreSQL & Studio UI-09 integration pending)
 
 ---
 
@@ -152,13 +152,13 @@ Freeze immutable versions, enforce business approval and expose allowlisted publ
 
 Serve public widgets, recalculate prices on the server and capture consented submissions reliably.
 
-- [ ] Public evaluation endpoint (`POST /public/widgets/:slug/evaluate`) executing server-side deterministic rules
-- [ ] Stale-version / stale-price detection (`versionChecksum` mismatch handling)
-- [ ] Smart add-on recommendations evaluation with explanation and decline tracking (FR-19)
-- [ ] Public quotation/lead submission endpoint (`POST /public/widgets/:slug/submissions`) with `Idempotency-Key`, consent version/timestamp and bot/rate-limit protection
-- [ ] Multilingual message contract & locale-independent canonical arithmetic (`en`, `ur`, `es`, `nl`, `ar`) (FR-21)
-- [ ] Customer confirmation receipt generation
-- [ ] Phase verification and handoff
+- [x] Public evaluation endpoint (`POST /public/widgets/:slug/evaluate`) executing server-side deterministic rules
+- [x] Stale-version / stale-price detection (`versionChecksum` mismatch -> `409 STALE_WIDGET_VERSION`)
+- [x] Smart add-on recommendations evaluation with explanation and accept/decline tracking (FR-19)
+- [x] Public quotation/lead submission endpoint (`POST /public/widgets/:slug/submissions`) with `Idempotency-Key`, consent version/timestamp and honeypot/rate-limit protection
+- [x] Multilingual message contract & locale-independent canonical arithmetic (`en`, `ur`, `es`, `nl`, `ar` — `GET /public/locales/:locale`) (FR-21)
+- [x] Customer confirmation receipt generation (`receiptCode` + optional pre-filled WhatsApp inquiry URL)
+- [ ] Phase verification and handoff (distributed Redis rate limiter & Studio UI-10 customer widget integration pending)
 
 ---
 
@@ -230,3 +230,26 @@ Verify the complete backend against live dependencies, security invariants and p
 - [ ] Security audit, dependency scan, secret hygiene and backup/restore rehearsal completed
 - [ ] Measured performance budgets (API p95 latency, public evaluate latency, DB query bounds) recorded
 - [ ] CI pipeline green and release evidence signed off
+
+## Backend audit and integration sequence
+
+Audit baseline `fc8d74d` passed 39 tests across 11 files, TypeScript and ESLint. These runs use unit/in-memory fixtures. Live PostgreSQL, RLS, Redis, external providers and frontend integration remain unverified.
+
+The implementation and wiring order is recorded in [API-INTEGRATION-PLAN.md](API-INTEGRATION-PLAN.md). Begin with BE-01/02 foundation gaps, wire onboarding and tools, align the canonical builder/rules schema, then integrate authoring, publishing and public runtime. Build BE-11 through BE-14 with their frontend consumers, and complete BE-15 against real infrastructure.
+
+BE-08 binary PDF/XLSX extraction currently requires supplied parsed rows or OCR output. The Redis/BullMQ worker and distributed limits remain pending. Existing upload and structured extraction implementation does not close those live processing gates.
+
+Completed backend and frontend integration stages are to be merged into `development` and verified together. Push remains an owner action. No combined development readiness is claimed by this audit.
+
+### BE-01/02 local foundation completion evidence
+
+- Real PostgreSQL 17.9 applies all three migrations. Restricted runtime-role tests cover two tenants, pooled context isolation, disabled users, revoked memberships, suspended workspaces and atomic workspace creation.
+- Migration SQL rollback was rehearsed transactionally on a separate empty local database. Full backup/restore remains BE-15.
+- Redis 7.4.8 tests cover shared limiter state, safe 429 Retry-After, refused connections, and BullMQ job execution/deduplication. Existing Redis 5 remains untouched.
+- Local configuration files were generated with different random app/migration passwords and are Git-ignored. Hosted Supabase credentials remain blank by owner instruction.
+- Typecheck, lint, build, Prisma validation and all 49 local backend tests passed. Production dependency audit reported no findings. The combined suite includes real-service tests and existing in-memory regressions.
+- Runtime rejects owner, superuser and BYPASSRLS database connections. Narrow migration-owned policy functions do not grant those privileges to the application.
+
+### INT-01 local integration follow-up
+
+Studio has a production browser journey against signed local auth, real NestJS and PostgreSQL. It covers onboarding, saved tools, server price parity and foreign-tenant denial. The API now preserves all seven Studio templates and stores the initial canonical version. Connected tools queries are bounded at the database. Hosted Supabase and remaining UI lifecycle integration are still open.

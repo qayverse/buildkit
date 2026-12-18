@@ -6,9 +6,9 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+} from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import {
   type BusinessProfileDto,
   type CreateWorkspaceInput,
@@ -17,9 +17,9 @@ import {
   type UpdateBusinessProfileInput,
   UuidSchema,
   type WorkspaceDto,
-} from '../common/contracts';
-import { PrismaService } from '../prisma/prisma.service';
-import type { TenantContext } from '../tenancy/tenant-context';
+} from "../common/contracts";
+import { PrismaService } from "../prisma/prisma.service";
+import type { TenantContext } from "../tenancy/tenant-context";
 
 interface WorkspaceCursorPayload {
   createdAt: string;
@@ -27,30 +27,30 @@ interface WorkspaceCursorPayload {
 }
 
 function encodeCursor(payload: WorkspaceCursorPayload): string {
-  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
 }
 
 function decodeCursor(raw: string): { createdAt: Date; id: string } {
   try {
     const parsed = JSON.parse(
-      Buffer.from(raw, 'base64url').toString('utf8'),
+      Buffer.from(raw, "base64url").toString("utf8"),
     ) as Partial<WorkspaceCursorPayload>;
     if (
-      typeof parsed.createdAt !== 'string' ||
-      typeof parsed.id !== 'string' ||
+      typeof parsed.createdAt !== "string" ||
+      typeof parsed.id !== "string" ||
       !UuidSchema.safeParse(parsed.id).success
     ) {
-      throw new Error('Invalid cursor shape');
+      throw new Error("Invalid cursor shape");
     }
     const date = new Date(parsed.createdAt);
     if (Number.isNaN(date.getTime())) {
-      throw new Error('Invalid cursor date');
+      throw new Error("Invalid cursor date");
     }
     return { createdAt: date, id: parsed.id };
   } catch {
     throw new BadRequestException({
-      code: 'INVALID_CURSOR',
-      message: 'Pagination cursor is invalid',
+      code: "INVALID_CURSOR",
+      message: "Pagination cursor is invalid",
     });
   }
 }
@@ -59,18 +59,21 @@ export function parseIfMatchRevision(headerValue: string | undefined): number {
   if (!headerValue || headerValue.trim().length === 0) {
     throw new HttpException(
       {
-        code: 'PRECONDITION_REQUIRED',
-        message: 'If-Match header is required',
+        code: "PRECONDITION_REQUIRED",
+        message: "If-Match header is required",
       },
       HttpStatus.PRECONDITION_REQUIRED,
     );
   }
 
-  const normalized = headerValue.trim().replace(/^W\//, '').replace(/^"|"$/g, '');
+  const normalized = headerValue
+    .trim()
+    .replace(/^W\//, "")
+    .replace(/^"|"$/g, "");
   if (!/^[1-9]\d*$/.test(normalized)) {
     throw new BadRequestException({
-      code: 'INVALID_IF_MATCH',
-      message: 'If-Match header must be a positive integer revision',
+      code: "INVALID_IF_MATCH",
+      message: "If-Match header must be a positive integer revision",
     });
   }
 
@@ -92,11 +95,11 @@ export class WorkspacesService {
     const take = query.limit + 1;
 
     const where: Prisma.WorkspaceWhereInput = {
-      status: { not: 'deleting' },
+      status: { not: "deleting" },
       memberships: {
         some: {
           userId,
-          status: 'active',
+          status: "active",
         },
       },
       ...(cursor
@@ -116,7 +119,7 @@ export class WorkspacesService {
 
     const rows = await this.prisma.workspace.findMany({
       where,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take,
       select: {
         id: true,
@@ -159,8 +162,8 @@ export class WorkspacesService {
 
     if (existingSlug) {
       throw new ConflictException({
-        code: 'WORKSPACE_SLUG_TAKEN',
-        message: 'Workspace slug is already in use',
+        code: "WORKSPACE_SLUG_TAKEN",
+        message: "Workspace slug is already in use",
       });
     }
 
@@ -178,9 +181,10 @@ export class WorkspacesService {
       const workspace = await tx.workspace.create({
         data: {
           id: workspaceId,
+          createdByUserId: userId,
           name: input.name,
           slug: input.slug,
-          status: 'active',
+          status: "active",
         },
         select: {
           id: true,
@@ -195,8 +199,8 @@ export class WorkspacesService {
           id: membershipId,
           workspaceId,
           userId,
-          role: 'owner',
-          status: 'active',
+          role: "owner",
+          status: "active",
         },
       });
 
@@ -205,9 +209,22 @@ export class WorkspacesService {
           id: profileId,
           workspaceId,
           legalName: input.name,
-          timezone: 'UTC',
+          timezone: "UTC",
           profile: {},
           revision: 1,
+        },
+      });
+
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId,
+          actorUserId: userId,
+          action: "workspace.created",
+          entityType: "workspace",
+          entityId: workspaceId,
+          summary: `Created workspace "${input.name}"`,
+          metadata: { slug: input.slug },
         },
       });
 
@@ -233,10 +250,10 @@ export class WorkspacesService {
       },
     });
 
-    if (!workspace || workspace.status === 'deleting') {
+    if (!workspace || workspace.status === "deleting") {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found',
+        code: "WORKSPACE_NOT_FOUND",
+        message: "Workspace not found",
       });
     }
 
@@ -260,8 +277,8 @@ export class WorkspacesService {
 
     if (!profile) {
       throw new NotFoundException({
-        code: 'PROFILE_NOT_FOUND',
-        message: 'Business profile not found',
+        code: "PROFILE_NOT_FOUND",
+        message: "Business profile not found",
       });
     }
 
@@ -307,13 +324,13 @@ export class WorkspacesService {
 
       if (!current) {
         throw new NotFoundException({
-          code: 'PROFILE_NOT_FOUND',
-          message: 'Business profile not found',
+          code: "PROFILE_NOT_FOUND",
+          message: "Business profile not found",
         });
       }
 
       throw new ConflictException({
-        code: 'REVISION_CONFLICT',
+        code: "REVISION_CONFLICT",
         message: `Profile revision mismatch; current revision is ${current.revision}`,
       });
     }
