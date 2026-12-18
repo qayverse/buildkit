@@ -1,50 +1,69 @@
 import { reply } from "./session";
-
+export async function readRequestBytes(
+  request: Request,
+  maxBytes: number,
+): Promise<{ bytes: ArrayBuffer } | { error: Response }> {
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (!Number.isFinite(declared) || declared < 0 || declared > maxBytes)
+    return { error: reply({}, 413) };
+  const reader = request.body?.getReader();
+  if (!reader) return { error: reply({}, 400) };
+  const chunks: Uint8Array[] = [];
+  let length = 0,
+    expired = false;
+  const timer = setTimeout(() => {
+    expired = true;
+    void reader.cancel();
+  }, 15000);
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      length += part.value.length;
+      if (length > maxBytes) {
+        await reader.cancel();
+        return { error: reply({}, 413) };
+      }
+      chunks.push(part.value);
+    }
+    if (expired) return { error: reply({}, 408) };
+    const bytes = new ArrayBuffer(length),
+      view = new Uint8Array(bytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      view.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return { bytes };
+  } catch {
+    return { error: reply({}, 400) };
+  } finally {
+    clearTimeout(timer);
+    reader.releaseLock();
+  }
+}
 export async function readWorkspaceBody(
   request: Request,
+  maxBytes = 32768,
 ): Promise<{ value: Record<string, unknown> } | { error: Response }> {
   if (
     request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
     "application/json"
   )
     return { error: reply({}, 415) };
-  const declared = Number(request.headers.get("content-length") ?? 0);
-  if (!Number.isFinite(declared) || declared < 0 || declared > 32768)
-    return { error: reply({}, 413) };
-  const reader = request.body?.getReader();
-  if (!reader) return { error: reply({}, 400) };
-  const chunks: Uint8Array[] = [];
-  let length = 0;
+  const result = await readRequestBytes(request, maxBytes);
+  if ("error" in result) return result;
   try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      length += part.value.byteLength;
-      if (length > 32768) {
-        await reader.cancel();
-        return { error: reply({}, 413) };
-      }
-      chunks.push(part.value);
-    }
-    const bytes = new Uint8Array(length);
-    let position = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, position);
-      position += chunk.length;
-    }
     const value: unknown = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      new TextDecoder("utf-8", { fatal: true }).decode(result.bytes),
     );
     if (!value || typeof value !== "object" || Array.isArray(value))
       return { error: reply({}, 400) };
     return { value: value as Record<string, unknown> };
   } catch {
     return { error: reply({}, 400) };
-  } finally {
-    reader.releaseLock();
   }
 }
-
 export function withUpstreamHeaders(
   response: Response,
   upstream: Response,
