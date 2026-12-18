@@ -46,7 +46,7 @@ import {
   issue,
   type Setup,
 } from "./discovery";
-import { load, persist, reason, setupKey, type RecordState } from "./store";
+import { load, persist, reason, type RecordState } from "./store";
 import { RateCard } from "./rate-card";
 
 const icons = [
@@ -80,7 +80,7 @@ export function Journey({
   workspace,
   session,
 }: {
-  workspace: string | null;
+  workspace: string;
   session: string | null;
 }) {
   const [s, set] = useState<Setup>(),
@@ -111,16 +111,8 @@ export function Journey({
       .catch((e) => {
         if (active) stop(reason(e));
       });
-    function changed(e: StorageEvent) {
-      if (!workspace && (e.key === setupKey || !e.key)) {
-        blocked.current = true;
-        stop("Setup changed in another tab. Reload to use the latest answers.");
-      }
-    }
-    window.addEventListener("storage", changed);
     return () => {
       active = false;
-      window.removeEventListener("storage", changed);
     };
   }, [workspace, session]);
   const step = s?.step;
@@ -294,13 +286,7 @@ export function Journey({
             </span>
             <span role="status">
               <CloudCheck />
-              {busy || dirty
-                ? "Saving…"
-                : workspace
-                  ? "Workspace sync"
-                  : n
-                    ? "Saved on device"
-                    : "On this device"}
+              {busy || dirty ? "Saving…" : "Workspace sync"}
             </span>
           </div>
           <h1 tabIndex={-1} ref={title}>
@@ -329,11 +315,6 @@ export function Journey({
                     </span>
                   ))}
                 </div>
-                {!workspace && (
-                  <Link className="ob-inline" href="/sign-in">
-                    Sign in to set up across devices <ArrowRight />
-                  </Link>
-                )}
               </>
             )}
             {n === 1 && (

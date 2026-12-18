@@ -1,6 +1,4 @@
-import { initial, readWorkspace, storageKey } from "../model";
 import {
-  draft,
   empty,
   ids,
   models,
@@ -14,8 +12,6 @@ import {
   zones,
 } from "./discovery";
 
-import { setupKey } from "../model";
-export { setupKey };
 export const isId = (s: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
 export type Session = {
@@ -51,7 +47,7 @@ export function reason(e: unknown) {
     if (e.status === 503)
       return "The workspace service is temporarily unavailable. Your saved setup will be available when the service recovers.";
   }
-  return "Couldn’t access setup. Check your connection or browser storage and try again.";
+  return "Couldn’t access setup. Check your connection and try again.";
 }
 export async function api<T>(
   path: string,
@@ -81,17 +77,6 @@ export type RecordState = {
   id: string;
   order?: string[];
 };
-export function local() {
-  const raw = localStorage.getItem(setupKey);
-  if (!raw) return;
-  const record = JSON.parse(raw);
-  if (!isId(record.id) || !Number.isSafeInteger(record.revision)) throw Error();
-  return {
-    id: String(record.id),
-    revision: Number(record.revision),
-    setup: readSetup(record.setup),
-  };
-}
 function state(session: Session): RecordState {
   if (
     !isId(session.id) ||
@@ -113,34 +98,7 @@ export async function load(
   workspace: string | null,
   session: string | null,
 ): Promise<RecordState> {
-  if (workspace === null) {
-    const existing = local();
-    const data = readWorkspace();
-    if (existing && !data.tools.some((t) => t.id === existing.id))
-      return existing;
-    const previous = data.tools.find((t) => t.setup)?.setup;
-    const setup = {
-      ...empty,
-      timezone: zones.includes(Intl.DateTimeFormat().resolvedOptions().timeZone)
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone
-        : "UTC",
-    };
-    if (previous) {
-      const { business, industry, country, timezone, currency, brand, color } =
-        readSetup(previous);
-      Object.assign(setup, {
-        business,
-        industry,
-        country,
-        timezone,
-        currency,
-        brand,
-        color,
-      });
-    } else if (data.business !== initial.business || data.tools.length)
-      setup.business = data.business;
-    return { setup, revision: 0, id: crypto.randomUUID() };
-  }
+  if (workspace === null) throw new Failure(401);
   if (!isId(workspace) || (session !== null && !isId(session)))
     throw new Failure(404);
   if (session)
@@ -175,51 +133,7 @@ export async function persist(
   s: Setup,
   finish = false,
 ): Promise<RecordState> {
-  if (workspace === null) {
-    const write = () => {
-      const data = readWorkspace();
-      const old = local();
-      if (
-        data.tools.some((t) => t.id === prev.id) ||
-        (old && !data.tools.some((t) => t.id === old.id)
-          ? old.id !== prev.id || old.revision !== prev.revision
-          : prev.revision !== 0)
-      )
-        throw new Failure(409);
-      const next = { ...prev, setup: s, revision: prev.revision + 1 };
-      if (finish) {
-        const tool = {
-          ...draft(s),
-          id: prev.id,
-          savedAt: new Date().toISOString(),
-          views: 0,
-          leads: 0,
-          live: false,
-          setup: s,
-        };
-        localStorage.setItem(
-          storageKey,
-          JSON.stringify({
-            ...data,
-            samples: false,
-            business: tool.business,
-            industry: tool.industry,
-            tools: [tool, ...data.tools],
-            draft: data.started
-              ? data.draft
-              : {
-                  ...initial,
-                  business: tool.business,
-                  industry: tool.industry,
-                },
-          }),
-        );
-        localStorage.removeItem(setupKey);
-      } else localStorage.setItem(setupKey, JSON.stringify(next));
-      return next;
-    };
-    return navigator.locks ? navigator.locks.request(setupKey, write) : write();
-  }
+  if (!workspace || !isId(workspace)) throw new Failure(401);
   const path = "/" + workspace + "/discovery-sessions";
   const answers: Record<string, unknown> = {
     studio: s,

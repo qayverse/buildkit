@@ -1,5 +1,5 @@
 import axe from "axe-core";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, firefox, type Page } from "@playwright/test";
 
 async function login(page: Page, email = "owner@example.test") {
   await page.goto("/sign-in");
@@ -58,9 +58,7 @@ test("Studio completes onboarding through signed auth, NestJS and real PostgreSQ
       (item: { status: string }) => item.status === "completed",
     ),
   ).toBe(true);
-  await page
-    .getByRole("link", { name: "Open saved tools", exact: true })
-    .click();
+  await page.getByRole("link", { name: "My tools", exact: true }).click();
   await page
     .getByRole("button", { name: "Test Connected quote", exact: true })
     .click();
@@ -214,7 +212,7 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .getByRole("combobox", { name: "Editor section", exact: true })
     .click();
   await page
-    .getByRole("option", { name: "Sample customer", exact: true })
+    .getByRole("option", { name: "Customer test", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Calculate sample", exact: true })
@@ -1071,5 +1069,126 @@ test("BE-15 owner publishes to an anonymous customer and receives the real inqui
     expect(gone?.status()).toBe(404);
   } finally {
     await context.close();
+  }
+});
+
+test("Saved workspace and edits survive reload, sign out and independent Firefox login without browser storage", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await login(page);
+  await page
+    .getByLabel("New workspace name")
+    .fill("Server persistence acceptance");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/onboarding\?workspace=/);
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  expect(workspace).toBeTruthy();
+  const tools = "/workspaces/tools?workspace=" + workspace;
+  await page.goto(tools);
+  await page
+    .getByRole("button", { name: "Open template library", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Use Printing quote", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Test Printing quote", exact: true })
+    .click();
+  await page
+    .getByLabel("Tool name", { exact: true })
+    .fill("Persisted workspace quote");
+  await page
+    .getByRole("button", { name: "Save tool name", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Persisted workspace quote",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const response = await page.request.get(
+    "/api/workspaces/" + workspace + "/widgets",
+  );
+  expect(response.status()).toBe(200);
+  const tool = (await response.json()).items.find(
+    (item: { name: string }) => item.name === "Persisted workspace quote",
+  );
+  expect(tool).toBeTruthy();
+  const editor =
+    "/workspaces/builder?workspace=" + workspace + "&tool=" + tool.id;
+  await page.goto(editor);
+  await page
+    .getByRole("button", { name: "Quantity (copies)", exact: true })
+    .click();
+  await page
+    .getByLabel("Question label", { exact: true })
+    .fill("Persisted quantity");
+  await expect(page.getByRole("status")).toHaveText("All changes saved");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Persisted quantity", exact: true }),
+  ).toBeVisible();
+  await page.goto("/sign-in?step=account");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/step=out/);
+  await page.goto(tools);
+  await expect(page.locator("main [role=alert]")).toContainText(
+    "session expired",
+  );
+  await expect(
+    page.getByRole("heading", {
+      name: "Persisted workspace quote",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await login(page);
+  await page.goto(editor);
+  await expect(
+    page.getByRole("button", { name: "Persisted quantity", exact: true }),
+  ).toBeVisible();
+  const secondBrowser = await firefox.launch({ channel: undefined });
+  const context = await secondBrowser.newContext({
+    baseURL: "http://127.0.0.1:3097",
+  });
+  try {
+    const second = await context.newPage();
+    await login(second);
+    await second.goto(editor);
+    await expect(
+      second.getByRole("heading", {
+        name: "Persisted workspace quote",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await second
+      .getByRole("button", { name: "Persisted quantity", exact: true })
+      .click();
+    await second
+      .getByLabel("Question label", { exact: true })
+      .fill("Cross-browser quantity");
+    await expect(second.getByRole("status")).toHaveText("All changes saved");
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Cross-browser quantity", exact: true }),
+    ).toBeVisible();
+    for (const current of [page, second])
+      expect(
+        await current.evaluate(() => ({
+          local: localStorage.length,
+          session: sessionStorage.length,
+        })),
+      ).toEqual({ local: 0, session: 0 });
+    await page.goto("/workspaces?workspace=" + workspace);
+    await expect(
+      page
+        .locator(".db-live-tools")
+        .getByText("Persisted workspace quote", { exact: true }),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+    await secondBrowser.close();
   }
 });

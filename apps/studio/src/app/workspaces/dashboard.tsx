@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight,
   Building2,
   LayoutDashboard,
   Layers,
@@ -13,71 +12,85 @@ import {
   Plus,
   ChevronsUpDown,
   Sparkles,
-  Check,
-  Circle,
   UserRound,
   RefreshCw,
+  Users,
+  Settings2,
 } from "lucide-react";
-import { Brand, Test } from "../shared";
-import { templates } from "../model";
-import { Overlay, SearchPicker } from "../controls";
-import { draft, rank } from "../onboarding/discovery";
-import type { Session } from "../onboarding/store";
-import { Feed, Insights, Notifications } from "./insights";
-
-const tabs = ["Overview", "My tools", "Analytics", "Activity", "Plan & usage"];
-const icons = [LayoutDashboard, Layers, ChartNoAxesCombined, History, Sparkles];
+import { Brand } from "../shared";
+import { Button, Overlay, SearchPicker, Skeleton, State } from "../controls";
+import { Dropdown } from "../dropdown";
+import { api, Failure, reason, type Session } from "../onboarding/store";
+import type {
+  WorkspaceOverviewDto,
+  WorkspaceActivityItemDto,
+  WorkspaceUsageSummaryDto,
+  PageDto,
+} from "../../../../api/src/common/contracts";
+import "./dashboard.css";
+const tabs = ["Overview", "Analytics", "Activity", "Plan & usage"];
+const icons = [LayoutDashboard, ChartNoAxesCombined, History, Sparkles];
+function useData<T>(path: string) {
+  const [state, set] = useState<{ path: string; data?: T; error?: unknown }>();
+  const [version, refresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<T>(path, "GET", undefined, undefined, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) set({ path, data });
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) set({ path, error });
+      });
+    return () => controller.abort();
+  }, [path, version]);
+  return {
+    data: state?.path === path ? state.data : undefined,
+    error: state?.path === path ? state.error : undefined,
+    reload: () => refresh((n) => n + 1),
+  };
+}
+function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <State failed title="Workspace unavailable" detail={reason(error)}>
+      {error instanceof Failure && error.status === 401 ? (
+        <Link className="primary" href="/sign-in">
+          Sign in
+        </Link>
+      ) : (
+        <Button variant="outline" onClick={retry}>
+          <RefreshCw />
+          Try again
+        </Button>
+      )}
+    </State>
+  );
+}
 export function Dashboard({
   workspace,
   name,
   sessions,
+  initialView = "Overview",
 }: {
   workspace: string;
   name: string;
   sessions: Session[];
+  initialView?: string;
 }) {
-  const [section, show] = useState(0),
-    [selected, view] = useState<Session>(),
-    [query, filter] = useState("");
+  const section = tabs.includes(initialView) ? initialView : "Overview";
+  const [days, period] = useState("Last 30 days");
+  const range = days === "Last 7 days" ? 7 : days === "Last 90 days" ? 90 : 30;
+  const overview = useData<WorkspaceOverviewDto>(
+    `/${workspace}/overview?days=${range}`,
+  );
   const menu = useRef<HTMLDialogElement>(null),
-    commands = useRef<HTMLDialogElement>(null),
-    detail = useRef<HTMLDialogElement>(null);
-  const setup = "/onboarding?workspace=" + workspace;
-  const resume = (s: Session) => setup + "&session=" + s.id;
-  const entries = sessions.map((s) => ({
-    id: s.id,
-    updated: s.updatedAt,
-    name:
-      s.answers.studio?.name || s.answers.studio?.business || "Business setup",
-    done: s.status === "completed",
-    open: () => {
-      if (s.status === "in_progress") {
-        location.assign(resume(s));
-        return;
-      }
-      view(s);
-      detail.current?.showModal();
-    },
-  }));
-  const tools = entries.filter((e) => e.done);
+    commands = useRef<HTMLDialogElement>(null);
+  const setup = `/onboarding?workspace=${workspace}`;
   const pending = sessions.find((s) => s.status === "in_progress");
-  const latest = (pending ?? sessions[0])?.answers.studio;
-  const progress = tools.length
-    ? 3
-    : latest
-      ? Number(latest.step >= 2) + Number(latest.step >= 4)
-      : 0;
-  const suggestion = latest
-    ? templates[
-        rank(latest).find((r) => r.industryFit)?.index ?? latest.template
-      ]
-    : null;
-  function navigate(i: number) {
-    menu.current?.close();
-    show(i);
-    filter("");
-    window.scrollTo(0, 0);
-  }
+  const next = pending ? `${setup}&session=${pending.id}` : setup;
+  const href = (view: string) =>
+    `/workspaces?workspace=${workspace}&view=${encodeURIComponent(view)}`;
+  const toolsHref = `/workspaces/tools?workspace=${workspace}`;
   function search() {
     commands.current?.showModal();
     commands.current?.querySelector("input")?.focus();
@@ -96,12 +109,10 @@ export function Dashboard({
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
+  const tools = overview.data?.recentTools ?? [];
   const nav = (
     <>
       <Brand />
-      <Link href={"/workspaces/settings?workspace=" + workspace}>Settings</Link>
-      <Link href={"/billing?workspace=" + workspace}>Plans &amp; billing</Link>
-      <a href="/resources">Device resources</a>
       <a href="/workspaces" className="workspace">
         <span className="tile">
           <Building2 />
@@ -110,26 +121,47 @@ export function Dashboard({
         <ChevronsUpDown />
       </a>
       <nav aria-label="Workspace">
-        {tabs.map((t, i) => {
-          const Icon = icons[i];
+        {tabs.slice(0, 1).map((t) => (
+          <a
+            key={t}
+            aria-current={section === t ? "page" : undefined}
+            href={href(t)}
+          >
+            <LayoutDashboard />
+            {t}
+          </a>
+        ))}
+        <a href={toolsHref}>
+          <Layers />
+          My tools
+        </a>
+        <a href={`/workspaces/leads?workspace=${workspace}`}>
+          <Users />
+          Leads
+        </a>
+        {tabs.slice(1).map((t, index) => {
+          const Icon = icons[index + 1];
           return (
-            <button
+            <a
               key={t}
-              aria-current={section === i ? "page" : undefined}
-              onClick={() => navigate(i)}
+              aria-current={section === t ? "page" : undefined}
+              href={href(t)}
             >
               <Icon />
               {t}
-              {i === 1 && <small>{tools.length}</small>}
-            </button>
+            </a>
           );
         })}
+        <a href={`/workspaces/resources?workspace=${workspace}`}>
+          <Layers />
+          Business resources
+        </a>
+        <a href={`/workspaces/settings?workspace=${workspace}`}>
+          <Settings2 />
+          Settings
+        </a>
       </nav>
       <div className="bottom">
-        <a href={"/workspaces/tools?workspace=" + workspace}>
-          Open saved tools
-        </a>
-        <a href="/workspaces">All workspaces</a>
         <a href="/sign-in?step=account">
           <UserRound />
           Your account
@@ -137,44 +169,31 @@ export function Dashboard({
       </div>
     </>
   );
-  const next = pending ? resume(pending) : setup;
-  const action = (
-    <a className="primary" href={next}>
-      {pending ? <ArrowRight /> : <Plus />}
-      {pending ? "Resume setup" : "Start setup"}
-    </a>
-  );
   return (
     <div className="shell db-shell">
       <a className="skip" href="#main">
         Skip navigation
       </a>
       <aside className="rail">{nav}</aside>
-      <Overlay drawer panel={menu} title="navigation">
+      <Overlay panel={menu} title="navigation" drawer>
         {nav}
       </Overlay>
-      <Overlay panel={commands} title="commands">
-        <h2>Quick search</h2>
+      <Overlay panel={commands} title="workspace search">
+        <h2>Find a page or recent tool</h2>
         <SearchPicker
           label="Find a page or tool"
-          items={[...tabs, ...entries.map((r) => r.name)]}
-          pick={(i) => {
+          items={[...tabs, "My tools", ...tools.map((t) => t.name)]}
+          pick={(index) => {
             commands.current?.close();
-            if (i < tabs.length) navigate(i);
-            else entries[i - tabs.length].open();
+            location.assign(
+              index < tabs.length
+                ? href(tabs[index])
+                : index === tabs.length
+                  ? toolsHref
+                  : `/workspaces/builder?workspace=${workspace}&tool=${tools[index - tabs.length - 1].id}`,
+            );
           }}
         />
-      </Overlay>
-      <Overlay panel={detail} title="draft">
-        {selected?.answers.studio && (
-          <>
-            <Test key={selected.id} draft={draft(selected.answers.studio)} />
-            <p>
-              Draft · {selected.answers.studio.business} ·{" "}
-              {selected.answers.studio.currency}
-            </p>
-          </>
-        )}
       </Overlay>
       <div className="body">
         <header>
@@ -185,152 +204,252 @@ export function Dashboard({
           >
             <Menu />
           </button>
-          <b>{tabs[section]}</b>
+          <b>{section}</b>
           <div className="actions">
             <button aria-label="Search workspace" onClick={search}>
               <Search />
             </button>
-            <button
-              aria-label="Refresh workspace"
-              onClick={() => location.reload()}
-            >
+            <button aria-label="Refresh workspace" onClick={overview.reload}>
               <RefreshCw />
             </button>
-            <Notifications scope={workspace} rows={entries} />
           </div>
         </header>
         <main id="main">
-          {section === 0 ? (
-            <div className="hero">
-              <h1>Workspace dashboard</h1>
+          <div className="heading db-page-heading">
+            <div>
+              <h1>
+                {section === "Overview" ? "Workspace dashboard" : section}
+              </h1>
               <p>{name}</p>
-              {action}
             </div>
+            <a className="primary" href={next}>
+              <Plus />
+              {pending ? "Resume setup" : "Create tool"}
+            </a>
+          </div>
+          {overview.error ? (
+            <ErrorState error={overview.error} retry={overview.reload} />
+          ) : !overview.data ? (
+            <Skeleton />
           ) : (
-            <div className="heading">
-              <h1>{tabs[section]}</h1>
-              {section === 1 && action}
-            </div>
-          )}
-          {(section === 0 || section === 2) && (
-            <Insights rows={entries} shared />
-          )}
-          {section === 0 && (
-            <div className="db-grid">
-              <div>
-                <section className="panel db-box">
+            <>
+              {(section === "Overview" || section === "Analytics") && (
+                <>
                   <div className="heading">
-                    <h2>Recent tools</h2>
-                    <button onClick={() => navigate(1)}>
-                      View all <ArrowRight />
-                    </button>
+                    <h2>Performance</h2>
+                    <Dropdown
+                      compact
+                      label="Reporting period"
+                      value={days}
+                      options={["Last 7 days", "Last 30 days", "Last 90 days"]}
+                      onChange={period}
+                    />
                   </div>
-                  <Feed
-                    rows={tools.slice(0, 4)}
-                    empty="No drafts yet. Start by setting up your business."
-                  />
-                </section>
-                <section className="panel db-box">
-                  <div className="heading">
-                    <h2>Recent activity</h2>
-                    <button onClick={() => navigate(3)}>See all</button>
+                  <div className="db-cards db-live-cards">
+                    {[
+                      ["Total views", overview.data.metrics.views.current],
+                      ["Leads captured", overview.data.metrics.leads.current],
+                      [
+                        "Conversion rate",
+                        overview.data.metrics.conversionRate.currentPercent ===
+                        null
+                          ? "—"
+                          : `${overview.data.metrics.conversionRate.currentPercent}%`,
+                      ],
+                    ].map(([label, value]) => (
+                      <section className="panel" key={label}>
+                        <span>{label}</span>
+                        <strong>
+                          {typeof value === "number"
+                            ? value.toLocaleString("en-US")
+                            : value}
+                        </strong>
+                      </section>
+                    ))}
                   </div>
-                  <Feed
-                    rows={entries.slice(0, 4)}
-                    empty="Your latest changes will appear here."
-                  />
-                </section>
-              </div>
-              <div>
-                <section className="panel guide">
-                  <div className="heading">
-                    <h2>Getting started</h2>
-                    <small>{progress}/3</small>
-                  </div>
-                  <progress
-                    aria-label="Setup progress"
-                    value={progress}
-                    max={3}
-                  />
-                  {[
-                    "Business details",
-                    "Template selection",
-                    "Test and save",
-                  ].map((item, i) => (
-                    <button
-                      key={item}
-                      onClick={() => {
-                        if (tools.length) tools[0].open();
-                        else location.assign(next);
-                      }}
-                    >
-                      {i < progress ? <Check /> : <Circle />}
-                      {item}
-                    </button>
-                  ))}
-                  {pending && (
-                    <a href={setup}>
-                      <Plus />
-                      Start another setup
-                    </a>
-                  )}
-                </section>
-                {suggestion && (
-                  <section className="panel db-box db-suggestion">
-                    <Sparkles />
-                    <h2>Recommended for you · {suggestion.title}</h2>
-                    <p>{suggestion.why}</p>
-                    <a href={setup}>
-                      Explore templates in setup <ArrowRight />
-                    </a>
-                  </section>
-                )}
-              </div>
-            </div>
-          )}
-          {(section === 1 || section === 3) && (
-            <section className="panel db-box">
-              <label>
-                Search by name
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => filter(e.target.value)}
-                />
-              </label>
-              <Feed
-                rows={(section === 1 ? tools : entries).filter((r) =>
-                  r.name.toLowerCase().includes(query.trim().toLowerCase()),
-                )}
-                empty={
-                  query
-                    ? "No matching results."
-                    : "Start setup to see your work here."
-                }
-              />
-              {query && (
-                <button onClick={() => filter("")}>Clear filters</button>
+                </>
               )}
-            </section>
-          )}
-          {section === 4 && (
-            <section className="panel db-box">
-              <h2>Workspace usage</h2>
-              <p>
-                {tools.length} saved drafts · {entries.length - tools.length}{" "}
-                unfinished setups
-              </p>
-              <p>
-                Based on the latest 20 setups. Subscription details and billing
-                limits are unavailable.
-              </p>
-              <a href="/sign-in?step=account">
-                Your account <ArrowRight />
-              </a>
-            </section>
+              {section === "Overview" && (
+                <div className="db-grid">
+                  <section className="panel db-box">
+                    <div className="heading">
+                      <h2>Recent tools</h2>
+                      <a href={toolsHref}>View all →</a>
+                    </div>
+                    {tools.length ? (
+                      <ul className="db-live-tools">
+                        {tools.map((t) => (
+                          <li key={t.id}>
+                            <a
+                              href={`/workspaces/builder?workspace=${workspace}&tool=${t.id}`}
+                            >
+                              {t.name}
+                            </a>
+                            <span
+                              className={
+                                t.status === "published" ? "live" : "draft"
+                              }
+                            >
+                              {t.status}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <State
+                        title="No tools yet"
+                        detail="Choose a template to create your first tool."
+                      >
+                        <a href={toolsHref + "&library=1"} className="primary">
+                          Browse templates
+                        </a>
+                      </State>
+                    )}
+                  </section>
+                  <section className="panel guide">
+                    <div className="heading">
+                      <h2>Getting started</h2>
+                      <small>
+                        {overview.data.gettingStarted.completedCount}/
+                        {overview.data.gettingStarted.totalCount}
+                      </small>
+                    </div>
+                    <progress
+                      aria-label="Setup progress"
+                      value={overview.data.gettingStarted.completedCount}
+                      max={overview.data.gettingStarted.totalCount || 1}
+                    />
+                    <ul className="db-checklist">
+                      {overview.data.gettingStarted.steps.map((s) => (
+                        <li key={s.id}>
+                          <span
+                            aria-label={s.completed ? "Completed" : "Pending"}
+                          >
+                            {s.completed ? "✓" : "○"}
+                          </span>
+                          <a
+                            href={
+                              s.id === "business_profile"
+                                ? `/workspaces/settings?workspace=${workspace}`
+                                : s.id === "publish_widget" ||
+                                    s.id === "save_draft"
+                                  ? toolsHref
+                                  : setup
+                            }
+                          >
+                            {s.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                </div>
+              )}
+              {section === "Analytics" && (
+                <section className="panel db-box">
+                  <h2>Tools</h2>
+                  <p>
+                    {overview.data.counts.totalWidgets} total ·{" "}
+                    {overview.data.counts.publishedWidgets} published ·{" "}
+                    {overview.data.counts.draftWidgets} drafts ·{" "}
+                    {overview.data.counts.archivedWidgets} archived
+                  </p>
+                  <a href={`/workspaces/leads?workspace=${workspace}`}>
+                    Open leads and detailed analytics →
+                  </a>
+                </section>
+              )}
+              {section === "Activity" && <Activity workspace={workspace} />}
+              {section === "Plan & usage" && <Usage workspace={workspace} />}
+            </>
           )}
         </main>
       </div>
     </div>
+  );
+}
+function Activity({ workspace }: { workspace: string }) {
+  const [cursor, paginate] = useState("");
+  const activity = useData<PageDto<WorkspaceActivityItemDto>>(
+    `/${workspace}/activity?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+  );
+  return (
+    <section className="panel db-box">
+      <h2>Workspace activity</h2>
+      {activity.error ? (
+        <ErrorState error={activity.error} retry={activity.reload} />
+      ) : !activity.data ? (
+        <Skeleton />
+      ) : (
+        <>
+          <ul className="db-live-tools">
+            {activity.data.items.map((a) => (
+              <li key={a.id}>
+                <span>{a.summary}</span>
+                <time dateTime={a.createdAt}>
+                  {new Date(a.createdAt).toLocaleDateString("en-US")}
+                </time>
+              </li>
+            ))}
+          </ul>
+          {!activity.data.items.length && <p>No activity yet.</p>}
+          <div className="lib-actions">
+            {cursor && (
+              <Button variant="outline" onClick={() => paginate("")}>
+                Latest activity
+              </Button>
+            )}
+            {activity.data.nextCursor && (
+              <Button
+                variant="outline"
+                onClick={() => paginate(activity.data?.nextCursor ?? "")}
+              >
+                Older activity
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+function Usage({ workspace }: { workspace: string }) {
+  const usage = useData<WorkspaceUsageSummaryDto>(`/${workspace}/usage`);
+  return (
+    <section className="panel db-box">
+      <h2>Workspace usage</h2>
+      {usage.error ? (
+        <ErrorState error={usage.error} retry={usage.reload} />
+      ) : !usage.data ? (
+        <Skeleton />
+      ) : (
+        <>
+          <p>Current plan: {usage.data.planTier}</p>
+          <dl className="db-usage">
+            {[
+              ["Tools", usage.data.widgets],
+              ["AI credits", usage.data.aiCredits],
+              ["Submissions", usage.data.submissions],
+            ].map(
+              ([label, quota]) =>
+                typeof quota !== "string" && (
+                  <div key={String(label)}>
+                    <dt>{String(label)}</dt>
+                    <dd>
+                      {quota.used.toLocaleString("en-US")} /{" "}
+                      {quota.limit === null
+                        ? "Unlimited"
+                        : quota.limit.toLocaleString("en-US")}
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+          <a href={`/billing?workspace=${workspace}`}>
+            Manage plan and billing →
+          </a>
+        </>
+      )}
+    </section>
   );
 }

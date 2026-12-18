@@ -415,7 +415,6 @@ Connected saved tools are available from the authenticated workspace sidebar. Th
 
 BE-12 local scope is closed. BE-13 has not started; the owner handles pushes.
 
-
 ## UI-13 connected BE-13 follow-up
 
 - [x] Existing premium billing screens now load real workspace plans, limits, usage and invoice history, with owner-only API authorization.
@@ -426,9 +425,7 @@ BE-12 local scope is closed. BE-13 has not started; the owner handles pushes.
 
 BE-14 is not started. Final combined development evidence is recorded in BACKEND-CHECKLIST.md.
 
-
 BE-13 combined development acceptance passed on `6537f5c` with backend `602be1b` and frontend `2726ca4`: production builds and connected billing browser test (1 passed, 18.8 seconds). Hosted payment verification and existing manual/hosted deferrals remain pending. BE-14 is not started.
-
 
 ## UI-14 connected BE-14 follow-up
 
@@ -440,9 +437,7 @@ BE-13 combined development acceptance passed on `6537f5c` with backend `602be1b`
 
 Final combined development verification follows in BACKEND-CHECKLIST.md. BE-15 is not started.
 
-
 BE-14 combined development acceptance passed on `16912a3`: backend `ba00963`, frontend `1f134d2`, merged production builds and connected admin browser journey (1 passed, 16.2 seconds). Existing admin UI tests include axe and responsive checks; long real IDs/health tables are contained at 390px. Hosted MFA/provider and prior manual checks remain pending. BE-15 is not started.
-
 
 ## UI-15 / BE-15 connected local release verification
 
@@ -455,5 +450,15 @@ BE-14 combined development acceptance passed on `16912a3`: backend `ba00963`, fr
 
 Final combined development references follow in BACKEND-CHECKLIST.md. Main merge and deployment remain explicitly owner-controlled.
 
-
 BE-15 / INT-11 local acceptance is complete: backend `9858a12` and frontend `e9be1f5` merged into development (`6cc4f1a`). Merged API/Studio production builds, standalone runtime budget (4912 gzip bytes) and the real owner/customer browser journey passed (1 test, 17.8 seconds). Full evidence and remaining hosted/remote CI/manual gates are recorded in docs/releases/BE15-LOCAL.md. No main merge, push or deployment.
+
+## Owner amendment: server workspace consolidation on development
+
+- [x] `/` and legacy device-only routes forward to existing authenticated workspace screens; no seeded product dashboard or local save fallback.
+- [x] Production Studio source contains no localStorage/sessionStorage calls. Old browser data remains untouched and unused.
+- [x] Tools lifecycle uses actual backend persistence and revision checks; direct editor access and role-aware actions reuse the connected implementation.
+- [x] Dashboard uses authoritative overview/activity/usage; private-review revoke now calls the existing server endpoint.
+- [x] Independent Chrome → logout/login → Firefox edit → Chrome reload persistence acceptance passed, with empty browser storage in both browsers.
+- [x] Final frozen-build verification passed: 46 UI regressions, 10 connected journeys (including independent Firefox persistence) and 14 auth/transport tests. Lint, types, build, formatting, staged credential-pattern scan and public-runtime budget passed. See [the consolidation report](docs/releases/DEV-LIVE-WORKSPACE.md) for actual evidence and still-open hosted/manual gates.
+
+This amendment supersedes earlier references to active device-only product paths. It preserves existing feature IDs, locale/RTL foundations and isolated customer simulation. No backend source, migration, main merge or deployment is introduced by this consolidation.

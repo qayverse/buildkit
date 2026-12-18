@@ -124,7 +124,7 @@ export default function ConnectedBuilder() {
         errors: { message: string }[];
       }>(path + "/validate-rules", "POST", config);
       if (!validation.valid)
-        throw new Error(validation.errors.map((e) => e.message).join(" � "));
+        throw new Error(validation.errors.map((e) => e.message).join(" · "));
       const value = await api<Detail>(
         path + "/draft",
         "PATCH",
@@ -200,7 +200,7 @@ export default function ConnectedBuilder() {
       </nav>
       <div className="lib-head">
         <div>
-          <small>Workspace builder � Revision {detail.revision}</small>
+          <small>Workspace builder · Revision {detail.revision}</small>
           <h1>{detail.name}</h1>
           <p>Your draft is private until an approved version is published.</p>
         </div>
@@ -232,7 +232,7 @@ export default function ConnectedBuilder() {
       </div>
       <p role="status">
         {busy
-          ? "Saving�"
+          ? "Saving…"
           : dirty
             ? "Unsaved changes"
             : message || "All changes saved"}
@@ -269,7 +269,7 @@ export default function ConnectedBuilder() {
             "Appearance",
             "Rules",
             "Versions",
-            "Sample customer",
+            "Customer test",
             "AI assistant",
           ]}
           onChange={setTab}
@@ -553,7 +553,7 @@ export default function ConnectedBuilder() {
           ))}
         </section>
       )}
-      {tab === "Sample customer" && (
+      {tab === "Customer test" && (
         <section
           className="panel lib-card"
           style={{ maxWidth: device === "Mobile" ? 420 : 1000 }}
@@ -594,12 +594,18 @@ export default function ConnectedBuilder() {
                 });
                 show(
                   value.validationErrors.length
-                    ? value.validationErrors.map((e) => e.message).join(" � ")
+                    ? value.validationErrors.map((e) => e.message).join(" · ")
                     : value.decisions.length
-                      ? value.decisions.map((d) => d.label).join(" � ")
+                      ? value.decisions.map((d) => d.label).join(" · ")
                       : new Intl.NumberFormat("en-US", {
                           style: "currency",
                           currency: value.currency,
+                          minimumFractionDigits: Number(
+                            draft.pricing?.decimals ?? 2,
+                          ),
+                          maximumFractionDigits: Number(
+                            draft.pricing?.decimals ?? 2,
+                          ),
                         }).format(value.total),
                 );
               } catch (e) {

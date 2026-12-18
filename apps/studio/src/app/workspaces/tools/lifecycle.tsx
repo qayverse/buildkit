@@ -19,8 +19,10 @@ export function Lifecycle({
   workspace,
   id,
   onChange,
+  editable,
 }: {
   workspace: string;
+  editable: boolean;
   id: string;
   onChange: () => void;
 }) {
@@ -30,6 +32,8 @@ export function Lifecycle({
     [busy, wait] = useState(false),
     [action, ask] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const lock = useRef(false);
+  const [refresh, reload] = useState(0);
   useEffect(() => {
     let active = true;
     api<Detail>("/" + workspace + "/widgets/" + id)
@@ -45,9 +49,10 @@ export function Lifecycle({
     return () => {
       active = false;
     };
-  }, [workspace, id]);
+  }, [workspace, id, refresh]);
   async function mutate(kind: string) {
-    if (!detail || busy) return;
+    if (!editable || !detail || lock.current) return;
+    lock.current = true;
     wait(true);
     warn("");
     try {
@@ -59,7 +64,7 @@ export function Lifecycle({
           (kind === "delete" ? "" : "/" + kind),
         kind === "delete" ? "DELETE" : kind === "rename" ? "PATCH" : "POST",
         kind === "rename"
-          ? { name }
+          ? { name: name.trim() }
           : kind === "duplicate"
             ? { slug: "copy-" + crypto.randomUUID() }
             : {},
@@ -74,13 +79,25 @@ export function Lifecycle({
     } catch (e) {
       warn(reason(e));
     } finally {
+      lock.current = false;
       wait(false);
     }
   }
   return (
     <section className="panel lib-card">
       <h2>Tool details</h2>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          <Button
+            variant="outline"
+            disabled={!editable || busy}
+            onClick={() => reload((n) => n + 1)}
+          >
+            Reload latest tool
+          </Button>
+        </div>
+      )}
       {detail && (
         <>
           <small>
@@ -95,6 +112,7 @@ export function Lifecycle({
             <label>
               Tool name
               <input
+                disabled={!editable || busy}
                 value={name}
                 maxLength={120}
                 required
@@ -103,17 +121,22 @@ export function Lifecycle({
             </label>
             <Button
               type="submit"
-              disabled={busy || !name.trim() || name === detail.name}
+              disabled={
+                !editable || busy || !name.trim() || name === detail.name
+              }
             >
               Save tool name
             </Button>
           </form>
           <div className="lib-actions">
-            <Button disabled={busy} onClick={() => mutate("duplicate")}>
+            <Button
+              disabled={!editable || busy}
+              onClick={() => mutate("duplicate")}
+            >
               Duplicate tool
             </Button>
             <Button
-              disabled={busy}
+              disabled={!editable || busy}
               onClick={() => {
                 ask(detail.status === "archived" ? "restore" : "archive");
                 dialog.current?.showModal();
@@ -122,7 +145,7 @@ export function Lifecycle({
               {detail.status === "archived" ? "Restore tool" : "Archive tool"}
             </Button>
             <Button
-              disabled={busy}
+              disabled={!editable || busy}
               onClick={() => {
                 ask("delete");
                 dialog.current?.showModal();
@@ -134,7 +157,7 @@ export function Lifecycle({
           <Link
             href={"/workspaces/builder?workspace=" + workspace + "&tool=" + id}
           >
-            Edit connected draft
+            Edit draft
           </Link>
           <h3>Saved versions</h3>
           {detail.versions.map((v) => (
@@ -147,11 +170,20 @@ export function Lifecycle({
       )}
       <Overlay panel={dialog} title="tool action">
         <h2>Confirm {action}</h2>
-        <p>{detail?.name} · Changes are saved to this workspace.</p>
-        <Button disabled={busy} onClick={() => dialog.current?.close()}>
+        <p>
+          {action === "delete"
+            ? `Delete “${detail?.name}” from this workspace?`
+            : action === "archive"
+              ? `Archive “${detail?.name}”? You can restore it later.`
+              : `Restore “${detail?.name}” to your tools?`}
+        </p>
+        <Button
+          disabled={!editable || busy}
+          onClick={() => dialog.current?.close()}
+        >
           Cancel
         </Button>
-        <Button disabled={busy} onClick={() => mutate(action)}>
+        <Button disabled={!editable || busy} onClick={() => mutate(action)}>
           Confirm {action}
         </Button>
       </Overlay>

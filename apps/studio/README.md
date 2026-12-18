@@ -1,16 +1,20 @@
 # BuildKit Studio
 
-Next.js UI foundation for BuildKit. Current routes:
+Authenticated Studio for BuildKit. Business data is read and saved through NestJS and PostgreSQL. The browser is not a business-data store; there is no sample dashboard or local draft fallback.
 
-- `/` — workspace dashboard with clearly marked sample data
-- `/sign-in` — Supabase account access, disabled when configuration is incomplete
-- `/create` — resumable local tool creator. Drafts and business details stay in browser storage. Use example data.
+- `/` opens `/workspaces`; choose/create an account workspace.
+- `/workspaces?workspace=ID` displays authoritative tools, metrics, activity and usage.
+- `/workspaces/tools?workspace=ID` provides template creation, search, filters, pagination and tool lifecycle actions.
+- `/workspaces/builder?workspace=ID&tool=ID` edits revisioned server drafts and runs isolated customer tests.
+- `/onboarding?workspace=ID` saves/resumes business setup on the server.
+- `/publishing?workspace=ID&tool=ID` reviews versions, publishes/unpublishes and creates/revokes private review links.
+- `/workspaces/resources`, `/workspaces/leads`, `/workspaces/settings` and `/billing` require workspace context.
 
-Run from the repository root with `pnpm dev:studio`. Check with `pnpm lint:studio`, `pnpm typecheck:studio`, and `pnpm build:studio`.
+Legacy `/tools`, `/builder`, `/create`, `/library`, `/resources`, `/settings`, `/leads`, `/analytics` and `/customer` entries forward to their connected equivalents when a valid workspace is provided, otherwise to the workspace directory. Legacy browser records are left untouched and ignored. `/ui-kit` is a component library, not a seeded account.
 
-Read [the UI/UX implementation plan](../../docs/design/ui-ux-implementation-plan.md), [feature handoff](../../docs/product/project-handoff.md), and [ADR-008](../../docs/architecture/decisions/ADR-008-approved-core-stack.md). Do not treat these previews as authenticated, cloud-synced, published or production-ready features.
+Run `pnpm dev:studio`, `pnpm lint:studio`, `pnpm typecheck:studio` and `pnpm build:studio`. After building, the default Playwright suite now uses isolated real local services through `playwright.connected.config.ts`; configure those per the connected verification section. Auth transport fixtures still run separately with `playwright.auth.config.ts` on ports 3091/3092. No hosted credentials are needed for either suite. See [the consolidation evidence](../../docs/releases/DEV-LIVE-WORKSPACE.md) for actual checks and release boundaries.
 
-Use the shared [Dropdown](src/app/dropdown.tsx) for single selections. Use compact mode for toolbar filters and the visible label for form fields. Supply distinct nonempty option labels. Verify Enter, arrow keys, Escape and focus return for each new use. The sign-in screen links to the local workspace separately from authenticated membership data.
+Reuse the shared [Dropdown](src/app/dropdown.tsx), controls and tokens. Preserve keyboard/focus, RTL and narrow layouts in every consumer.
 
 ## UI-02 account access
 
@@ -36,28 +40,16 @@ After pnpm build:studio run pnpm --filter studio exec playwright test --config p
 
 Local tests use their own loopback settings. Never paste database passwords, OAuth secrets or service-role keys in chat, source files or browser configuration.
 
-## Business setup (UI-03)
+## Workspace setup and dashboard
 
-Open `/onboarding` for device-local setup. The dashboard opens the saved setup when one exists. `/create` still edits the earlier quick draft independently. Setup version 1 uses `buildkit.onboarding.v1` for progress. Completion stores a draft snapshot in the existing workspace, clears progress and hides example rows. Closing another tab with stale answers cannot overwrite the newer revision. A conflict pauses editing until reload. Reopening setup reuses saved business details for review. Changes to a new draft leave previous tools untouched.
+Setup requires an authenticated server workspace. Changes use the discovery-session revision contract and survive reload or a fresh authenticated browser. Conflicts pause writes until the saved version is reloaded. Completion creates a server tool; draft evaluation remains isolated from production customer submissions.
 
-For shared workspaces sign in and choose Open workspaces. The separate `/workspaces` view creates a workspace or opens an existing one. The server proxy permits only profile reads and the discovery list, create, resume, revisioned update and completion routes. This needs the parallel BE-03 NestJS implementation. Its completion endpoint stores the setup under `widget.config.onboardingAnswers.studio`. Template runtime pricing remains separate and must be reconciled before publication. No account answers are copied into the browser workspace. The server provides the ranking for connected setups. Locally the goal takes precedence, followed by industry and pricing fit. Selections remain editable.
-
-The rate card accepts plain UTF-8 CSV, at most 64 KiB and 100 named rates. The header is `name,rate,fee`. Duplicate labels, formulas, quoted fields, nonpositive rates and negative fees are rejected. One selected row supplies editable inputs. Rows and file name persist with the setup, never the original file. UI-08 owns document ingestion. The draft calculator uses fixed hundredths with a single per-unit rate and fee, or a threshold. Currency identifies the unit and does not convert amounts. No publishing or customer messaging takes place.
-
-Design references were the public [Crew flow on SaaSFrame](https://www.saasframe.io/flows/crew-onboarding-flow) for separating business details from questions and the [Fackt onboarding breakdown](https://fackt.io/free/onboarding) for delaying data entry until it matters. Studio keeps its own controls and visual language.
-
-After a production build run `pnpm --filter studio exec playwright test ui-03` for device-local journeys. Verify a signed-in setup separately with BE-03 before release. Rolling back the UI requires no database changes. Preserve the versioned answers for restoration.
-
-## Dashboard (UI-04)
-
-Use the workspace directory after sign-in to open a tenant dashboard. BE-03 must supply the profile and discovery sessions. The server enforces membership. Studio also rejects mismatched workspace IDs before rendering. Switch through the workspace link in the sidebar. Search with Ctrl or Command + K. Open a draft for an isolated simulation or resume an unfinished setup.
-
-Cards and chart buckets use inclusive UTC days and each record’s most recent update. Changing a record moves it between buckets. This is a snapshot of up to 20 recent sessions, not an event log or a visitor conversion funnel. The device dashboard excludes undated legacy drafts and examples from the chart. Read status is scoped to the workspace and browser tab. No billing plan is assumed. Subscription, visitor analytics and cross-device notification delivery need separate services.
-
-[Typeform performance](https://help.typeform.com/hc/en-us/articles/360029614691-Understanding-your-Form-performance) informed period filtering. [Typeform Insights](https://help.typeform.com/hc/en-us/articles/52675884198164-How-to-analyze-your-Research-Flow-results-Insights) informed metric drill-down. BuildKit shows the records behind a selected interval.
-
-Run the Studio production build then the Playwright UI-04 suite to cover a dated workspace, keyboard search, date boundaries, empty RTL layout, accessibility and mismatched tenant data. Verify the authenticated handoff against a local BE-03 API separately. The optional savedAt timestamp is backward compatible. Rollback needs no database change.
+The dashboard reads backend overview/activity/usage, not a list of completed setup sessions. Recent tools therefore include manual/template creation and later edits. Workspace lists, activity and tools use bounded cursor pagination. Billing and personal/team preferences use their existing server contracts.
 
 ## Connected local onboarding verification
 
 Build Studio, configure the backend local services using its FOUNDATION-LOCAL.md, then run `pnpm --filter studio exec playwright test --config playwright.connected.config.ts`. For separate worktrees set BUILDKIT_BACKEND_PATH to the backend apps/api directory. This starts an explicitly opted-in loopback auth fixture and real NestJS API on ports 3096 and 3095, with Studio on 3097. The fixture uses short-lived signed JWTs and the restricted local PostgreSQL role. Hosted credentials are not used. The browser test verifies workspace creation, onboarding, the stored tool, authoritative pricing and tenant denial. Servers stop with the test runner.
+
+### Concurrent local document workers
+
+When an already-running local API shares Redis/PostgreSQL with browser tests, its document worker may consume fixture jobs. Set `BUILDKIT_FIXTURE_UPLOAD_ROOT` to the same absolute private-upload directory used by that API, or run tests with that development worker stopped under your own control. The test harness forwards this optional setting to `LOCAL_UPLOAD_ROOT`; it never changes the running API or switches production away from private Supabase storage. Keep different databases/queues and remote storage properly isolated in deployed environments.

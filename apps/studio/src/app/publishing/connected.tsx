@@ -28,6 +28,7 @@ type Distribution = {
   qrDestinationUrl: string;
 };
 export function ConnectedPublishing() {
+  const [reviewId, setReviewId] = useState("");
   const [path, setPath] = useState(""),
     [detail, setDetail] = useState<Detail>(),
     [version, setVersion] = useState(""),
@@ -97,14 +98,25 @@ export function ConnectedPublishing() {
       }
     });
   async function act(
-    kind: "approve" | "publish" | "unpublish" | "rollback" | "preview",
+    kind:
+      "approve" | "publish" | "unpublish" | "rollback" | "preview" | "revoke",
   ) {
     if (!selected || !detail || busy) return;
     wait(true);
     warn("");
     tell("");
     try {
-      if (kind === "approve") {
+      if (kind === "revoke") {
+        if (!reviewId) return;
+        await api(
+          "/" + path.split("/")[1] + "/preview-links/" + reviewId,
+          "DELETE",
+          {},
+        );
+        setReview("");
+        setReviewId("");
+        tell("Private review access revoked.");
+      } else if (kind === "approve") {
         await api(
           path + "/versions/" + selected.id + "/approve",
           "POST",
@@ -114,13 +126,14 @@ export function ConnectedPublishing() {
         tell("This version is approved by your signed-in account.");
         check(false);
       } else if (kind === "preview") {
-        const result = await api<{ previewUrl: string }>(
+        const result = await api<{ id: string; previewUrl: string }>(
           path + "/preview-links",
           "POST",
           { versionId: selected.id, expiresInHours: 24 },
           detail.revision,
         );
         setReview(result.previewUrl);
+        setReviewId(result.id);
         tell("Private review link created. It expires in 24 hours.");
       } else if (kind === "unpublish") {
         await api(path + "/unpublish", "POST", {}, detail.revision);
@@ -364,6 +377,11 @@ export function ConnectedPublishing() {
               Create private review link
             </Button>
           </div>
+          {reviewId && (
+            <Button disabled={busy} onClick={() => act("revoke")}>
+              Revoke review link
+            </Button>
+          )}
           {review && (
             <a href={review} target="_blank" rel="noreferrer">
               Open private review

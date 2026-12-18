@@ -78,3 +78,43 @@
   outline: 3px solid var(--purple);
   outline-offset: 3px;
 }
+.lib-edit-link {
+  margin-block: 14px;
+  color: var(--purple);
+  font-weight: 600;
+}
+.lib-card form {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+.lib-card .lib-actions {
+  gap: 10px;
+  margin-block: 18px;
+}
+.lib-head {
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 14px;
+}
+.lib-head h1 {
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.6px;
+}
+.lib-card > h2 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.lib-filters {
+  align-items: flex-end;
+  gap: 16px;
+  margin-block: 24px;
+}
+@media (max-width: 720px) {
+  .lib-head h1 {
+    font-size: 24px;
+  }
+  .lib-head {
+    margin-block: 24px;
+  }
+}

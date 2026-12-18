@@ -72,7 +72,7 @@ jobs:
           STUDIO_BROWSER: chromium
           BUILDKIT_FIXTURE_COMPILED: "true"
         run: |
-          pnpm --filter studio exec playwright install --with-deps chromium
+          pnpm --filter studio exec playwright install --with-deps chromium firefox
           pnpm --filter studio exec playwright test -c playwright.connected.config.ts
       - name: Migration rollback rehearsal
         run: pnpm --filter @buildkit/api db:verify-rollback

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import axe from "axe-core";
+import { createWorkspace, noBrowserStorage } from "./live-workspace";
 import {
   rates,
   rank,
@@ -19,7 +20,8 @@ async function pick(p: Page, label: string, name: string) {
   await p.getByRole("option", { name, exact: true }).click();
 }
 async function business(p: Page, name: string) {
-  await p.goto("/onboarding");
+  const workspace = await createWorkspace(p);
+  await p.goto("/onboarding?workspace=" + workspace);
   await click(p, "Get started");
   await p.getByLabel("Business name").fill("Indigo Works");
   await pick(p, "Industry", name);
@@ -66,7 +68,7 @@ test("printing, autosave, CSV review and dashboard handoff", async ({
   await page.getByLabel("Tool name").fill("Booklet pricing");
   await expect(page.getByLabel("Tool name")).toHaveValue("Booklet pricing");
   await click(page, "Teal");
-  await expect(page.getByText("Saved on device")).toBeVisible();
+  await expect(page.getByText("Workspace sync")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Tool name")).toHaveValue("Booklet pricing");
   await next(page);
@@ -85,12 +87,16 @@ test("printing, autosave, CSV review and dashboard handoff", async ({
   await expect(page.locator("output")).toHaveText("PKR 230.00");
   await click(page, "Save draft");
   await page
-    .getByRole("button", { name: "Booklet pricing", exact: true })
+    .locator(".db-live-tools")
+    .getByRole("link", { name: "Booklet pricing", exact: true })
     .click();
-  await expect(page.locator("output")).toHaveText("PKR 230.00");
+  await pick(page, "Editor section", "Customer test");
+  await click(page, "Calculate sample");
+  await expect(page.locator("output")).toContainText("230.00");
   expect(
     await page.evaluate(() => localStorage.getItem("buildkit.onboarding.v1")),
   ).toBeNull();
+  await noBrowserStorage(page);
 });
 test("adaptive branches, backtracking, exit and resume", async ({ page }) => {
   await business(page, "Solar & energy");
@@ -111,7 +117,7 @@ test("adaptive branches, backtracking, exit and resume", async ({ page }) => {
     "Product finder",
   );
   await click(page, "Save & exit");
-  await page.locator(".hero").getByText("Resume setup").click();
+  await page.locator(".db-page-heading").getByText("Resume setup").click();
   await expect(page.getByText("Choose a starting point")).toBeVisible();
   await click(page, "See all templates");
   await page.getByText("Eligibility check", { exact: true }).click();
@@ -126,18 +132,32 @@ test("adaptive branches, backtracking, exit and resume", async ({ page }) => {
 });
 test("two tabs preserve newer edits and recover", async ({ page, context }) => {
   await business(page, "Events & catering");
-  await expect(page.getByText("Saved on device")).toBeVisible();
+  await expect(page.getByText("Workspace sync")).toBeVisible();
   const tab = await context.newPage();
-  await tab.goto("/onboarding");
+  await expect(page).toHaveURL(/session=/);
+  await tab.goto(page.url());
   await expect(tab.getByLabel("Business name")).toHaveValue("Indigo Works");
   await page.getByLabel("Business name").fill("Latest");
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        "/api/workspaces/" +
+          new URL(page.url()).searchParams.get("workspace") +
+          "/discovery-sessions/" +
+          new URL(page.url()).searchParams.get("session"),
+      );
+      return (await response.json()).answers.studio.business;
+    })
+    .toBe("Latest");
+  await tab.getByLabel("Business name").fill("Stale write");
   await expect(tab.getByText("Setup paused")).toBeVisible();
   await click(tab, "Reload saved version");
   await expect(tab.getByLabel("Business name")).toHaveValue("Latest");
 });
 test("narrow RTL journey, keyboard and accessibility", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 810 });
-  await page.goto("/onboarding");
+  const workspace = await createWorkspace(page);
+  await page.goto("/onboarding?workspace=" + workspace);
   await page.addScriptTag({ content: axe.source });
   await page.evaluate(() => (document.documentElement.dir = "rtl"));
   async function check() {

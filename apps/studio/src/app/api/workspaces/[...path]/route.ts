@@ -16,18 +16,25 @@ async function forward(
   const { method, headers } = request;
   const allowed =
     uuid.test(workspace) &&
-    ((resource === "widgets" &&
+    ((resource === "preview-links" &&
+      path.length === 3 &&
       uuid.test(id) &&
-      ((path.length === 4 &&
-        ["publish", "unpublish", "rollback", "preview-links"].includes(
-          action,
-        ) &&
-        method === "POST") ||
-        (path.length === 6 &&
-          action === "versions" &&
-          uuid.test(path[4]) &&
-          path[5] === "approve" &&
-          method === "POST"))) ||
+      method === "DELETE") ||
+      (path.length === 2 &&
+        method === "GET" &&
+        ["overview", "activity", "usage", "search"].includes(resource)) ||
+      (resource === "widgets" &&
+        uuid.test(id) &&
+        ((path.length === 4 &&
+          ["publish", "unpublish", "rollback", "preview-links"].includes(
+            action,
+          ) &&
+          method === "POST") ||
+          (path.length === 6 &&
+            action === "versions" &&
+            uuid.test(path[4]) &&
+            path[5] === "approve" &&
+            method === "POST"))) ||
       (resource === "billing" &&
         ((path.length === 2 && ["GET", "POST"].includes(method)) ||
           (path.length === 3 &&
@@ -209,6 +216,18 @@ async function forward(
   try {
     const query = new URLSearchParams();
     const params = new URL(request.url).searchParams;
+    if (["overview", "activity", "search"].includes(resource)) {
+      const keys =
+        resource === "overview"
+          ? ["days"]
+          : resource === "activity"
+            ? ["limit", "cursor"]
+            : ["q", "limit"];
+      for (const key of keys) {
+        const value = params.get(key);
+        if (value) query.set(key, value);
+      }
+    }
     if (resource === "widgets" && path.length === 2)
       for (const key of ["q", "status", "sort", "cursor", "limit"]) {
         const value = params.get(key);

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Brand } from "../../shared";
 import { Button, Skeleton } from "../../controls";
@@ -31,12 +31,14 @@ type Simulation = {
   decisions: { label: string }[];
 };
 export default function ConnectedTools() {
+  const selecting = useRef(false);
+  const [editable, allowEdit] = useState(false);
   const [workspace, setWorkspace] = useState("");
   const [items, setItems] = useState<Widget[]>();
   const [error, warn] = useState("");
   const [query, search] = useState("");
   const [status, filter] = useState("All");
-  const [sort, order] = useState("updated_desc");
+  const [sort, order] = useState("Recently updated");
   const [cursors, paginate] = useState<string[]>([""]);
   const [next, setNext] = useState<string | null>(null);
   const [selected, choose] = useState<Widget>();
@@ -57,18 +59,54 @@ export default function ConnectedTools() {
         return;
       }
       try {
-        const parameters = new URLSearchParams({ limit: "10", sort });
+        const parameters = new URLSearchParams({
+          limit: "5",
+          sort:
+            sort === "Name A–Z"
+              ? "name_asc"
+              : sort === "Oldest updated"
+                ? "updated_asc"
+                : "updated_desc",
+        });
         if (query.trim()) parameters.set("q", query.trim());
-        if (status !== "All") parameters.set("status", status);
+        if (status !== "All") parameters.set("status", status.toLowerCase());
         if (cursors.at(-1)) parameters.set("cursor", cursors.at(-1)!);
-        const result = await api<{
-          items: Widget[];
-          nextCursor: string | null;
-        }>("/" + id + "/widgets?" + parameters);
+        const [result, permissions] = await Promise.all([
+          api<{ items: Widget[]; nextCursor: string | null }>(
+            "/" + id + "/widgets?" + parameters,
+          ),
+          api<{ role: string }>("/" + id + "/settings"),
+        ]);
         if (active) {
           setWorkspace(id);
+          allowEdit(["owner", "admin", "editor"].includes(permissions.role));
           setItems(result.items);
           setNext(result.nextCursor);
+          if (new URLSearchParams(location.search).has("library"))
+            openCatalogue(true);
+          const selectedId = new URLSearchParams(location.search).get("tool");
+          if (selectedId && isId(selectedId) && !selecting.current) {
+            selecting.current = true;
+            try {
+              const detail = await api<Widget>(
+                "/" + id + "/widgets/" + selectedId,
+              );
+              if (detail.workspaceId !== id) throw Error("Workspace mismatch");
+              if (active) {
+                choose(detail);
+                edit(
+                  Object.fromEntries(
+                    (detail.config.fields ?? []).map((f) => [
+                      f.id,
+                      String(f.defaultValue ?? ""),
+                    ]),
+                  ),
+                );
+              }
+            } finally {
+              selecting.current = false;
+            }
+          }
           warn("");
         }
       } catch (failure) {
@@ -101,11 +139,9 @@ export default function ConnectedTools() {
       </nav>
       <div className="lib-head">
         <div>
-          <small>Connected workspace</small>
-          <h1>Saved tools</h1>
-          <p>
-            Drafts saved to your workspace and evaluated by the pricing service.
-          </p>
+          <small>Workspace</small>
+          <h1>My tools</h1>
+          <p>Create, edit and manage your customer tools.</p>
         </div>
       </div>
       <Button onClick={() => openCatalogue(!catalogue)}>
@@ -114,7 +150,11 @@ export default function ConnectedTools() {
       {catalogue && workspace && (
         <Catalogue
           workspace={workspace}
+          editable={editable}
           onCreated={() => {
+            const url = new URL(location.href);
+            url.searchParams.delete("library");
+            history.replaceState(null, "", url);
             openCatalogue(false);
             paginate([""]);
             reload((value) => value + 1);
@@ -137,7 +177,7 @@ export default function ConnectedTools() {
         <Dropdown
           label="Tool status"
           value={status}
-          options={["All", "draft", "published", "archived"]}
+          options={["All", "Draft", "Published", "Archived"]}
           onChange={(value) => {
             filter(value);
             paginate([""]);
@@ -146,7 +186,7 @@ export default function ConnectedTools() {
         <Dropdown
           label="Sort tools"
           value={sort}
-          options={["updated_desc", "updated_asc", "name_asc"]}
+          options={["Recently updated", "Oldest updated", "Name A–Z"]}
           onChange={(value) => {
             order(value);
             paginate([""]);
@@ -165,7 +205,7 @@ export default function ConnectedTools() {
       <div className="lib-actions">
         <span>{Object.keys(checked).length} tools selected</span>
         <Button
-          disabled={busy || !Object.keys(checked).length}
+          disabled={!editable || busy || !Object.keys(checked).length}
           onClick={async () => {
             wait(true);
             warn("");
@@ -199,6 +239,7 @@ export default function ConnectedTools() {
         </Button>
       </div>
       <p role="status">{report}</p>
+      {items && !editable && <p>Your role has view-only access to tools.</p>}
       <div className={view === "Grid" ? "lib-grid" : "lib-list"}>
         {items?.map((item) => (
           <article className="panel lib-card" key={item.id}>
@@ -223,9 +264,23 @@ export default function ConnectedTools() {
             </label>
             <small>{item.status}</small>
             <h2>{item.name}</h2>
+            <Link
+              className="lib-edit-link"
+              href={
+                "/workspaces/builder?workspace=" +
+                workspace +
+                "&tool=" +
+                item.id
+              }
+            >
+              Edit tool
+            </Link>
             <Button
               onClick={() => {
                 choose(item);
+                const url = new URL(location.href);
+                url.searchParams.set("tool", item.id);
+                history.replaceState(null, "", url);
                 edit(
                   Object.fromEntries(
                     (item.config.fields ?? []).map((field) => [
@@ -263,9 +318,13 @@ export default function ConnectedTools() {
         <Lifecycle
           key={selected.id}
           workspace={workspace}
+          editable={editable}
           id={selected.id}
           onChange={() => {
             choose(undefined);
+            const url = new URL(location.href);
+            url.searchParams.delete("tool");
+            history.replaceState(null, "", url);
             show(undefined);
             reload((value) => value + 1);
           }}
@@ -273,7 +332,7 @@ export default function ConnectedTools() {
       )}
       {selected && (
         <section className="panel lib-card">
-          <h2>Server simulation</h2>
+          <h2>Customer test</h2>
           <p>{selected.name}</p>
           <form
             onSubmit={async (event) => {

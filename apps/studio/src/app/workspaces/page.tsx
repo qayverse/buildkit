@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Building2, Plus } from "lucide-react";
 import { Brand } from "../shared";
 import { Field, Button, Skeleton } from "../controls";
-import { api, isId, reason, type Session } from "../onboarding/store";
+import { api, isId, reason, Failure, type Session } from "../onboarding/store";
 import "../onboarding/setup.css";
 import { Dashboard } from "./dashboard";
 import { readSetup } from "../onboarding/discovery";
@@ -13,6 +13,10 @@ import { readSetup } from "../onboarding/discovery";
 type Workspace = { id: string; name: string; status: string };
 export default function Workspaces() {
   const router = useRouter();
+  const inFlight = useRef(false);
+  const [cursor, paginate] = useState("");
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
   const [items, set] = useState<Workspace[]>(),
     [sessions, list] = useState<Session[]>(),
     [error, warn] = useState(""),
@@ -52,18 +56,28 @@ export default function Workspaces() {
           list(rows);
         }
       } else {
-        const result = await api<{ items: Workspace[] }>("?limit=100");
-        if (active)
+        const result = await api<{
+          items: Workspace[];
+          nextCursor: string | null;
+        }>(
+          "?limit=25" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
+        );
+        if (active) {
           set(result.items.filter((w) => w.status === "active" && isId(w.id)));
+          setNextCursor(result.nextCursor);
+        }
       }
     }
     load().catch((e) => {
-      if (active) warn(reason(e));
+      if (active) {
+        warn(reason(e));
+        setExpired(e instanceof Failure && e.status === 401);
+      }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [cursor]);
   if (sessions)
     return (
       <Dashboard
@@ -71,6 +85,9 @@ export default function Workspaces() {
         name={name}
         workspace={workspace}
         sessions={sessions}
+        initialView={
+          new URLSearchParams(window.location.search).get("view") ?? "Overview"
+        }
       />
     );
   return (
@@ -83,7 +100,7 @@ export default function Workspaces() {
         <h1>{workspace ? "Workspace dashboard" : "Your workspaces"}</h1>
         {error && (
           <div role="alert">
-            {error}{" "}
+            {error} {expired && <Link href="/sign-in">Sign in</Link>}
             <Button variant="outline" onClick={() => location.reload()}>
               Reload
             </Button>
@@ -92,7 +109,10 @@ export default function Workspaces() {
         {!items && !sessions && !error && <Skeleton />}
         {items && (
           <>
-            <p>Choose where to save your setup or create a workspace.</p>
+            <p>Choose a workspace or create one for your business.</p>
+            {!items.length && (
+              <p>No workspaces yet. Create your first workspace below.</p>
+            )}
             {items.map((w) => (
               <a
                 className="ob-row"
@@ -104,14 +124,27 @@ export default function Workspaces() {
                 <ArrowRight />
               </a>
             ))}
+            <div className="lib-actions">
+              {cursor && (
+                <Button variant="outline" onClick={() => paginate("")}>
+                  First page
+                </Button>
+              )}
+              {nextCursor && (
+                <Button variant="outline" onClick={() => paginate(nextCursor)}>
+                  More workspaces
+                </Button>
+              )}
+            </div>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (busy) return;
+                if (inFlight.current) return;
                 const name = String(
                   new FormData(e.currentTarget).get("business"),
                 ).trim();
                 if (!name) return warn("Enter a workspace name.");
+                inFlight.current = true;
                 wait(true);
                 warn("");
                 try {
@@ -124,6 +157,7 @@ export default function Workspaces() {
                 } catch (e) {
                   warn(reason(e));
                   wait(false);
+                  inFlight.current = false;
                 }
               }}
             >

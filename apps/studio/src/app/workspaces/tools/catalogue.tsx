@@ -21,8 +21,10 @@ type Template = {
 export function Catalogue({
   workspace,
   onCreated,
+  editable,
 }: {
   workspace: string;
+  editable: boolean;
   onCreated: () => void;
 }) {
   const [items, set] = useState<Template[]>([]),
@@ -58,7 +60,7 @@ export function Catalogue({
     };
   }, [workspace]);
   async function create(template?: Template) {
-    if (busy) return;
+    if (busy || !editable) return;
     wait(true);
     warn("");
     try {
@@ -79,7 +81,7 @@ export function Catalogue({
     <section>
       <div className="heading">
         <h2>Workspace template library</h2>
-        <Button disabled={busy} onClick={() => create()}>
+        <Button disabled={busy || !editable} onClick={() => create()}>
           Start from scratch
         </Button>
       </div>
@@ -171,7 +173,7 @@ export function Catalogue({
               >
                 View {t.title}
               </Button>
-              <Button disabled={busy} onClick={() => create(t)}>
+              <Button disabled={busy || !editable} onClick={() => create(t)}>
                 Use {t.title}
               </Button>
             </article>
