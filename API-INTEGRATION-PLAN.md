@@ -111,4 +111,11 @@ Connected customer workspace lives at `/workspaces/leads?workspace=<uuid>` with 
 
 Notifications use a transactional database trigger and durable outbox. A dedicated non-owner worker role can execute only the delivery capabilities, not query the leads table. Helpers validate the recipient's current active membership and preserve existing FORCE RLS. BullMQ intake is bounded, retries are durable, local capture is idempotent and unsubscribe cancels waiting deliveries. Production requires Resend configuration and HTTPS; no transport guard was weakened.
 
-Verified core includes 66 backend tests, actual CSV/PII/tenant checks, retry-to-local-email capture, real reporting, production browser journey and migration rollback. The owner accepted local BE-11 closure and postponed physical retention and trusted country ingress to [FUTURE-WORK.md](FUTURE-WORK.md), both P1. Hosted services and production release verification remain pending. Do not begin BE-12 without the owner's next instruction.
+Verified core includes 66 backend tests, actual CSV/PII/tenant checks, retry-to-local-email capture, real reporting, production browser journey and migration rollback. The owner accepted local BE-11 closure and postponed physical retention and trusted country ingress to [FUTURE-WORK.md](FUTURE-WORK.md), both P1. Hosted services and production release verification remain pending. The owner subsequently authorized BE-12 and weekly digest delivery; stop after BE-12.
+
+
+### INT-08 / BE-12 local business settings
+
+Connected Settings at `/workspaces/settings?workspace=<uuid>` uses the backend for business facts/history/impact review, explicit tool bindings, members/invitations, personal preferences, weekly digest opt-in, signed outbound webhooks and data export/deletion. Invitation acceptance uses the signed-in recipient account. Existing premium controls and styling are reused. The original browser-local Settings route remains separate for legacy local workspaces.
+
+Delivery reuses the restricted BE-11 worker and outbox capabilities. Digests schedule once per completed weekly period, invitation reissue invalidates old tokens, webhook HMAC retries are bounded, and confirmed cleanup removes scoped records/private files while retaining a durable receipt. See [BE12-LOCAL.md](apps/api/BE12-LOCAL.md) for endpoint behavior, resource bounds, key handling and migration/rollback notes. Hosted verification remains deferred. BE-13 is not started.

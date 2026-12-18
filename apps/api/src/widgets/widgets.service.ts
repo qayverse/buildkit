@@ -22,6 +22,7 @@ import {
   type WidgetDraftDto,
   type WidgetVersionDto,
 } from "../common/contracts";
+import { preserveManualOverrides } from "../business/facts";
 import { RulesEngineError } from "../rules/expression";
 import {
   type RulesWidgetConfig,
@@ -665,6 +666,11 @@ export class WidgetsService {
       },
       data: {
         config: config as unknown as Prisma.InputJsonValue,
+        profileBindings: preserveManualOverrides(
+          existing.config,
+          config,
+          existing.profileBindings,
+        ) as Prisma.InputJsonValue,
         revision: { increment: 1 },
       },
     });

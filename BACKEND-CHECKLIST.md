@@ -174,19 +174,20 @@ Serve public widgets, recalculate prices on the server and capture consented sub
 - [x] Owner decision recorded: physical analytics retention postponed to [FUT-001 / P1](FUTURE-WORK.md#fut-001--p1--analytics-retention-policy-and-cleanup). No deletion duration is authorized.
 - [x] Owner decision recorded: trusted country attribution postponed to [FUT-002 / P1](FUTURE-WORK.md#fut-002--p1--trusted-visitor-country-attribution). Country remains unknown.
 - [x] Local core verification — 66 backend tests, actual PostgreSQL/Redis, notification failure/retry/capture, RLS/PII/tenant denial, browser CRM journey, types/lint/build and migration rollback.
-- [x] Owner-approved local BE-11 scope closed with the two P1 deferrals above. Hosted verification remains pending; BE-12 has not started.
+- [x] Owner-approved local BE-11 scope closed with the two P1 deferrals above. Hosted verification remains pending; BE-12 was subsequently authorized separately below.
 
 ## BE-12 · Business profile, teams, invitations and webhooks (Aligns with UI-12)
 
 Manage reusable business facts, multi-workspace teams, outbound webhooks and data governance.
 
-- [ ] Central Business Profile (FR-22) versioned facts, provenance (`source`, `version`) and override precedence (`widget override > confirmed fact > template default`)
-- [ ] Profile-change impact detector proposing draft diffs without live repricing
-- [ ] Team invitation model & endpoints (hashed invite tokens, expiry, revoke, accept)
-- [ ] Member role update & removal with last-owner protection
-- [ ] Workspace audit log recording sensitive actions (publish, approve, role change, profile update, export, delete)
-- [ ] Outbound webhooks (HMAC-SHA256 signed payloads, exponential backoff retries, delivery logs)
-- [ ] Full workspace data export and account/workspace deletion workflow
+- [x] Central Business Profile (FR-22) versioned facts, provenance (`source`, `version`) and override precedence (`widget override > confirmed fact > template default`)
+- [x] Profile-change impact detector proposing draft diffs without live repricing
+- [x] Team invitation model & endpoints (hashed invite tokens, expiry, revoke, accept)
+- [x] Member role update & removal with last-owner protection
+- [x] Workspace audit log recording sensitive actions (publish, approve, role change, profile update, export, delete)
+- [x] Outbound webhooks (HMAC-SHA256 signed payloads, exponential backoff retries, delivery logs)
+- [x] Owner-approved weekly activity digest scheduling, local delivery capture and channel-specific opt-out
+- [x] Full workspace data export and account/workspace deletion workflow
 - [ ] Phase verification and handoff
 
 ---
@@ -266,4 +267,4 @@ Backend CRM and notification delivery plus connected Studio screens are locally 
 
 The owner explicitly postponed analytics retention and trusted-country ingress. Both remain open as P1 items in [FUTURE-WORK.md](FUTURE-WORK.md), outside the accepted BE-11 local closure. Their implementation still requires a later instruction; no automatic deletion policy has been approved. No FORCE RLS control was removed; a rejected earlier design was replaced by scoped recipient-context helpers, and the real database test verifies FORCE remains enabled.
 
-Owner instruction is to stop after BE-11 and report its state. Do not begin BE-12 or combine the remaining backend phases into one run. Keep implementation simple, reuse existing code and run focused checks without repeating successful suites unless a subsequent change requires it.
+The owner subsequently authorized BE-12 and weekly digest delivery, including connected frontend implementation and local tests. Stop after BE-12; do not start BE-13 or combine the remaining phases. Keep implementation simple, reuse existing code and run focused checks without repeating successful suites unless a subsequent change requires it.

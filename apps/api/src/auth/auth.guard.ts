@@ -42,7 +42,7 @@ export class AuthGuard implements CanActivate {
 
     const existingUser = await this.prisma.user.findUnique({
       where: { id: principal.userId },
-      select: { id: true, disabledAt: true },
+      select: { id: true, disabledAt: true, email: true },
     });
 
     if (existingUser?.disabledAt) {
@@ -52,6 +52,13 @@ export class AuthGuard implements CanActivate {
       });
     }
 
+    const verifiedEmail = principal.email?.toLowerCase() ?? null;
+    if (!existingUser || existingUser.email !== verifiedEmail)
+      await this.prisma.user.upsert({
+        where: { id: principal.userId },
+        create: { id: principal.userId, email: verifiedEmail },
+        update: { email: verifiedEmail },
+      });
     request.auth = principal;
     return true;
   }

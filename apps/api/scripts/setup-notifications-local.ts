@@ -39,7 +39,7 @@ async function main() {
       "GRANT USAGE ON SCHEMA buildkit_delivery TO buildkit_delivery_worker",
     );
     await client.query(
-      "GRANT EXECUTE ON FUNCTION buildkit_delivery.claim(integer),buildkit_delivery.payload(uuid,uuid),buildkit_delivery.finish(uuid,uuid,boolean) TO buildkit_delivery_worker",
+      "GRANT EXECUTE ON FUNCTION buildkit_delivery.claim(integer),buildkit_delivery.payload(uuid,uuid),buildkit_delivery.finish(uuid,uuid,boolean),buildkit_delivery.schedule_digests(),buildkit_delivery.claim_digest(integer),buildkit_delivery.digest_payload(uuid,uuid),buildkit_delivery.claim_invitation(integer),buildkit_delivery.invitation_payload(uuid,uuid),buildkit_delivery.finish_invitation(uuid,uuid,boolean,integer),buildkit_delivery.claim_webhook(integer),buildkit_delivery.webhook_payload(uuid,uuid),buildkit_delivery.finish_webhook(uuid,uuid,boolean,integer),buildkit_delivery.claim_deletion(integer),buildkit_delivery.deletion_payload(uuid,uuid),buildkit_delivery.finish_deletion(uuid,uuid,boolean) TO buildkit_delivery_worker",
     );
   } finally {
     await client.end();
@@ -59,7 +59,7 @@ async function main() {
       process.env.REDIS_URL +
       "\nNOTIFICATION_SIGNING_KEY=" +
       key +
-      "\nNOTIFICATION_DELIVERY_MODE=capture\nNOTIFICATION_CAPTURE_ROOT=../../tmp/notification-mailbox\nSTUDIO_ORIGIN=http://127.0.0.1:3000\nAPI_PUBLIC_URL=http://127.0.0.1:3001\n",
+      "\nNOTIFICATION_DELIVERY_MODE=capture\nNOTIFICATION_CAPTURE_ROOT=../../tmp/notification-mailbox\nSTUDIO_ORIGIN=http://127.0.0.1:3000\nAPI_PUBLIC_URL=http://127.0.0.1:3001\nALLOW_LOCAL_WEBHOOKS=true\n",
     { mode: 0o600 },
   );
   console.log(
