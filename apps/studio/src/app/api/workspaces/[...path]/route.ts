@@ -16,27 +16,66 @@ async function forward(
   const { method, headers } = request;
   const allowed =
     uuid.test(workspace) &&
-    ((resource === "widgets" &&
-      ((path.length === 2 && ["GET", "POST"].includes(method)) ||
-        (uuid.test(id) &&
-          ((path.length === 3 && ["GET", "DELETE"].includes(method)) ||
-            (path.length === 4 &&
-              (([
-                "simulate",
-                "duplicate",
-                "archive",
-                "restore",
-                "checkpoints",
-                "validate-rules",
-              ].includes(action) &&
-                method === "POST") ||
-                (["rename", "draft"].includes(action) &&
-                  method === "PATCH"))) ||
-            (path.length === 6 &&
-              action === "checkpoints" &&
-              /^[1-9]\d{0,5}$/.test(path[4]) &&
-              path[5] === "restore" &&
-              method === "POST"))))) ||
+    ((resource === "settings" && path.length === 2 && method === "GET") ||
+      (resource === "data" &&
+        path.length === 3 &&
+        ((id === "export" && method === "GET") ||
+          (id === "deletion" && method === "POST"))) ||
+      (resource === "members" &&
+        ((path.length === 2 && method === "GET") ||
+          (path.length === 3 &&
+            uuid.test(id) &&
+            ["PATCH", "DELETE"].includes(method)))) ||
+      (resource === "invitations" &&
+        ((path.length === 2 && method === "POST") ||
+          (uuid.test(id) &&
+            ((path.length === 3 && method === "DELETE") ||
+              (path.length === 4 &&
+                action === "resend" &&
+                method === "POST"))))) ||
+      (resource === "webhooks" &&
+        ((path.length === 2 && ["GET", "POST"].includes(method)) ||
+          (uuid.test(id) &&
+            ((path.length === 3 && ["PATCH", "DELETE"].includes(method)) ||
+              (path.length === 4 &&
+                ((["rotate", "test"].includes(action) && method === "POST") ||
+                  (action === "deliveries" && method === "GET"))))))) ||
+      (resource === "profile" &&
+        ((path.length === 2 && method === "PATCH") ||
+          (path.length === 3 &&
+            ["history", "impacts"].includes(id) &&
+            method === "GET") ||
+          (path.length === 5 &&
+            id === "impacts" &&
+            uuid.test(action) &&
+            path[4] === "apply" &&
+            method === "POST"))) ||
+      (resource === "widgets" &&
+        path.length === 4 &&
+        uuid.test(id) &&
+        action === "profile-bindings" &&
+        ["GET", "PUT"].includes(method)) ||
+      (resource === "widgets" &&
+        ((path.length === 2 && ["GET", "POST"].includes(method)) ||
+          (uuid.test(id) &&
+            ((path.length === 3 && ["GET", "DELETE"].includes(method)) ||
+              (path.length === 4 &&
+                (([
+                  "simulate",
+                  "duplicate",
+                  "archive",
+                  "restore",
+                  "checkpoints",
+                  "validate-rules",
+                ].includes(action) &&
+                  method === "POST") ||
+                  (["rename", "draft"].includes(action) &&
+                    method === "PATCH"))) ||
+              (path.length === 6 &&
+                action === "checkpoints" &&
+                /^[1-9]\d{0,5}$/.test(path[4]) &&
+                path[5] === "restore" &&
+                method === "POST"))))) ||
       (resource === "leads" &&
         ((path.length === 2 && method === "GET") ||
           (path.length === 3 && id === "export" && method === "GET") ||
@@ -90,6 +129,10 @@ async function forward(
   if (method !== "GET") {
     if (headers.get("origin") !== auth.config.studio) return reply({}, 403);
     if (
+      (resource === "profile" && method !== "GET") ||
+      (resource === "members" && uuid.test(id)) ||
+      (resource === "invitations" && uuid.test(id)) ||
+      (resource === "webhooks" && uuid.test(id) && action !== "test") ||
       (resource === "leads" &&
         uuid.test(id) &&
         ["PATCH", "DELETE"].includes(method)) ||
@@ -144,7 +187,9 @@ async function forward(
         ? ["q", "status", "widgetId", "cursor", "limit", "followUp"]
         : resource === "analytics"
           ? ["days", "widgetId"]
-          : [];
+          : resource === "profile"
+            ? ["cursor"]
+            : [];
     for (const key of keys) {
       const value = params.get(key);
       if (value) query.set(key, value);
@@ -158,13 +203,24 @@ async function forward(
         body,
         signal: AbortSignal.any([
           request.signal,
-          AbortSignal.timeout(resource === "ai" ? 45000 : 15000),
+          AbortSignal.timeout(
+            resource === "data" ? 65000 : resource === "ai" ? 45000 : 15000,
+          ),
         ]),
       },
     );
     if (result.status === 401) auth.clear();
     if (!result.ok)
       return withUpstreamHeaders(reply({}, result.status), result);
+    if (resource === "data" && id === "export")
+      return new Response(result.body, {
+        headers: {
+          "Content-Type": "application/x-ndjson",
+          "Content-Disposition":
+            "attachment; filename=buildkit-workspace.ndjson",
+          "Cache-Control": "no-store",
+        },
+      });
     if (resource === "leads" && id === "export")
       return new Response(result.body, {
         status: 200,
@@ -185,7 +241,12 @@ async function forward(
       return reply({}, 502);
     if (
       resource === "widgets" &&
-      !["simulate", "validate-rules", "checkpoints"].includes(action) &&
+      ![
+        "simulate",
+        "validate-rules",
+        "checkpoints",
+        "profile-bindings",
+      ].includes(action) &&
       method !== "DELETE" &&
       !(payload.items ?? [payload]).every(
         (item: { workspaceId?: string }) => item.workspaceId === workspace,
