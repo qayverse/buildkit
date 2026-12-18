@@ -1,3 +1,4 @@
+import { aiMetering } from "./ai-metering";
 import { EntitlementsService } from "../billing/entitlements.service";
 import {
   BadRequestException,
@@ -128,11 +129,9 @@ export class AuthoringService {
       return { id, limit, used };
     });
   }
-  private async withAiCredit<T extends { model: string }>(
-    tenant: TenantContext,
-    action: string,
-    operation: () => Promise<T>,
-  ) {
+  private async withAiCredit<
+    T extends { model: string; inputTokens?: number; outputTokens?: number },
+  >(tenant: TenantContext, action: string, operation: () => Promise<T>) {
     const reservation = await this.reserveAiCredit(tenant, action);
     try {
       const generated = await operation();
@@ -142,7 +141,11 @@ export class AuthoringService {
           workspaceId: tenant.workspaceId,
           status: "reserved",
         },
-        data: { status: "succeeded", model: generated.model },
+        data: {
+          status: "succeeded",
+          model: generated.model,
+          ...aiMetering(generated),
+        },
       });
       return { ...reservation, generated };
     } catch (error) {

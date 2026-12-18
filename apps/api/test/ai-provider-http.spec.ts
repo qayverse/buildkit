@@ -81,7 +81,10 @@ describe("Real SDK structured AI transport with an isolated loopback provider", 
   afterAll(async () => {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    for (const [key, value] of previous) {if(value===undefined)delete process.env[key];else process.env[key]=value;}
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
   it("validates actual HTTP model output and rejects malformed structures with bounded retries", async () => {
     const adapter = new AiProviderAdapter();
@@ -91,6 +94,8 @@ describe("Real SDK structured AI transport with an isolated loopback provider", 
       answers: {},
     });
     expect(output.draftConfig.pricing.unitRate).toBe(2);
+    expect(output.inputTokens).toBe(30);
+    expect(output.outputTokens).toBe(50);
     expect(output.model).toBe("local-test");
     invalid = true;
     const before = calls;

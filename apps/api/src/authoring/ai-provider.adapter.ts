@@ -16,7 +16,11 @@ import {
   UniversalWidgetConfigSchema,
 } from "../widgets/universal-widget.schema";
 
-export interface AiGenerateDraftResult {
+export interface AiTelemetry {
+  inputTokens?: number;
+  outputTokens?: number;
+}
+export interface AiGenerateDraftResult extends AiTelemetry {
   model: string;
   clarificationQuestions: AdaptiveQuestionDto[];
   recommendedTitle: string;
@@ -24,7 +28,7 @@ export interface AiGenerateDraftResult {
   draftConfig: UniversalWidgetConfig;
 }
 
-export interface AiProposeEditResult {
+export interface AiProposeEditResult extends AiTelemetry {
   model: string;
   diffSummary: string[];
   proposedConfig: UniversalWidgetConfig;
@@ -194,7 +198,12 @@ export class AiProviderAdapter {
           const output = DraftSchema.parse(result.output);
           const valid = validateWidgetRulesConfig(output.draftConfig);
           if (!valid.valid) throw Error("Invalid generated rules");
-          return { ...output, model: configured.id };
+          return {
+            ...output,
+            model: configured.id,
+            inputTokens: result.totalUsage.inputTokens,
+            outputTokens: result.totalUsage.outputTokens,
+          };
         },
         { externalSignal: signal, maxRetries: 1, timeoutMs: 20000 },
       );
@@ -230,7 +239,12 @@ export class AiProviderAdapter {
           const output = EditSchema.parse(result.output);
           if (!validateWidgetRulesConfig(output.proposedConfig).valid)
             throw Error("Invalid generated rules");
-          return { ...output, model: configured.id };
+          return {
+            ...output,
+            model: configured.id,
+            inputTokens: result.totalUsage.inputTokens,
+            outputTokens: result.totalUsage.outputTokens,
+          };
         },
         { externalSignal: signal, maxRetries: 1, timeoutMs: 20000 },
       );

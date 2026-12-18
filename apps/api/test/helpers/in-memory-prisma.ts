@@ -1102,6 +1102,10 @@ export class InMemoryPrismaService {
     },
   };
 
+  readonly systemTemplatePublication = {
+    findMany: async () => [] as { id: string }[],
+  };
+
   readonly templateFavorite = {
     findMany: async (args: {
       where: { workspaceId: string; userId: string };

@@ -38,7 +38,73 @@ export class JobsService implements OnModuleDestroy {
     const job = await this.queue.add("health-check", payload, { jobId });
     return job.id!;
   }
+  private readonly inspectionQueues = new Map<string, Queue>();
+  async inspect() {
+    const records: {
+      id: string;
+      name: string;
+      status: "active" | "degraded";
+      detail: string;
+      updatedAt: string;
+      revision: string;
+    }[] = [];
+    const metrics: { label: string; value: number; unit: string }[] = [];
+    for (const name of [
+      FOUNDATION_QUEUE,
+      "buildkit-documents",
+      "buildkit-notifications",
+    ]) {
+      let queue = this.inspectionQueues.get(name);
+      if (!queue) {
+        queue =
+          name === FOUNDATION_QUEUE && this.queue
+            ? this.queue
+            : new Queue(name, { connection: redisConnection() });
+        this.inspectionQueues.set(name, queue);
+      }
+      const counts = await queue.getJobCounts(
+        "waiting",
+        "active",
+        "delayed",
+        "failed",
+      );
+      const failed = await queue.getJobs(["failed"], 0, 19);
+      const now = new Date().toISOString();
+      metrics.push(
+        ...Object.entries(counts).map(([state, value]) => ({
+          label: name + " � " + state,
+          value,
+          unit: "jobs",
+        })),
+      );
+      records.push({
+        id: name,
+        name,
+        status: counts.failed ? "degraded" : "active",
+        detail: "Live queue counts; failed payloads withheld",
+        updatedAt: now,
+        revision: now,
+      });
+      records.push(
+        ...failed.map((job) => ({
+          id: "job-" + String(job.id).slice(0, 80),
+          name: "Failed job � " + name,
+          status: "degraded" as const,
+          detail:
+            "Attempts: " + job.attemptsMade + ". Payload and stack withheld.",
+          updatedAt: new Date(job.finishedOn ?? job.timestamp).toISOString(),
+          revision: String(job.attemptsMade),
+        })),
+      );
+    }
+    return { records, metrics };
+  }
   async onModuleDestroy(): Promise<void> {
+    await Promise.all(
+      [...this.inspectionQueues.values()]
+        .filter((queue) => queue !== this.queue)
+        .map((queue) => queue.close()),
+    );
     await this.queue?.close();
   }
 }

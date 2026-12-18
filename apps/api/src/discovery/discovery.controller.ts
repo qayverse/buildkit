@@ -1,3 +1,8 @@
+import { PrismaService } from "../prisma/prisma.service";
+import {
+  assertTemplateAvailable,
+  unavailableTemplates,
+} from "./template-publication";
 import {
   Body,
   Controller,
@@ -47,22 +52,29 @@ import { findSystemTemplate, listSystemTemplates } from "./template-catalogue";
 @UseGuards(AuthGuard)
 export class DiscoveryController {
   constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(DiscoveryService)
     private readonly discoveryService: DiscoveryService,
   ) {}
 
   @Get("templates")
   @Header("Cache-Control", "no-store")
-  listTemplates(@Query() rawQuery: Record<string, unknown>): {
+  async listTemplates(@Query() rawQuery: Record<string, unknown>): Promise<{
     items: TemplateSummaryDto[];
-  } {
+  }> {
     const query = parseWithZod(TemplateQuerySchema, rawQuery);
-    return { items: listSystemTemplates(query) };
+    const disabled = await unavailableTemplates(this.prisma);
+    return {
+      items: listSystemTemplates(query).filter((t) => !disabled.has(t.id)),
+    };
   }
 
   @Get("templates/:templateId")
   @Header("Cache-Control", "no-store")
-  getTemplate(@Param("templateId") templateId: string): TemplateDetailDto {
+  async getTemplate(
+    @Param("templateId") templateId: string,
+  ): Promise<TemplateDetailDto> {
+    await assertTemplateAvailable(this.prisma, templateId);
     const template = findSystemTemplate(templateId);
     if (!template) {
       throw new NotFoundException({
@@ -87,20 +99,21 @@ export class DiscoveryController {
   @Post("templates/recommend")
   @HttpCode(HttpStatus.OK)
   @Header("Cache-Control", "no-store")
-  recommendTemplates(@Body() rawBody: unknown): {
+  async recommendTemplates(@Body() rawBody: unknown): Promise<{
     items: TemplateRecommendationDto[];
-  } {
+  }> {
     const body = parseWithZod(RecommendTemplatesSchema, rawBody);
-    return { items: this.discoveryService.recommend(body) };
+    return { items: await this.discoveryService.recommend(body) };
   }
 
   @Post("templates/:templateId/simulate")
   @HttpCode(HttpStatus.OK)
   @Header("Cache-Control", "no-store")
-  simulateTemplate(
+  async simulateTemplate(
     @Param("templateId") templateId: string,
     @Body() rawBody: unknown,
-  ): SampleSimulationDto {
+  ): Promise<SampleSimulationDto> {
+    await assertTemplateAvailable(this.prisma, templateId);
     const template = findSystemTemplate(templateId);
     if (!template)
       throw new NotFoundException({

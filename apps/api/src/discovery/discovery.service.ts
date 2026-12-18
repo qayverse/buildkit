@@ -1,4 +1,8 @@
 import {
+  assertTemplateAvailable,
+  unavailableTemplates,
+} from "./template-publication";
+import {
   BadRequestException,
   ConflictException,
   GoneException,
@@ -87,7 +91,7 @@ export class DiscoveryService {
     };
   }
 
-  private hydrateSession(
+  private async hydrateSession(
     row: {
       id: string;
       workspaceId: string;
@@ -107,14 +111,14 @@ export class DiscoveryService {
       countryCode: string | null;
       profile: Record<string, unknown>;
     },
-  ): DiscoverySessionDto {
+  ): Promise<DiscoverySessionDto> {
     const answers = toRecord(row.answers);
     const graph = evaluateAdaptiveGraph({
       industryId: row.industryId,
       answers,
       profileFacts,
     });
-    const recommendations = recommendTemplates({
+    const recommendations = await this.recommend({
       industryId:
         row.industryId ??
         (typeof answers.industryId === "string" ? answers.industryId : null) ??
@@ -134,8 +138,11 @@ export class DiscoveryService {
       industryId: row.industryId,
       graphVersion: row.graphVersion,
       answers,
-      recommendedTemplateId:
-        row.recommendedTemplateId ?? recommendations[0]?.templateId ?? null,
+      recommendedTemplateId: recommendations.some(
+        (t) => t.templateId === row.recommendedTemplateId,
+      )
+        ? row.recommendedTemplateId
+        : (recommendations[0]?.templateId ?? null),
       rateCardUploadRequested: row.rateCardUploadRequested,
       completedWidgetId: row.completedWidgetId,
       revision: row.revision,
@@ -153,7 +160,7 @@ export class DiscoveryService {
       orderBy: [{ updatedAt: "desc" }],
       take: 20,
     });
-    return rows.map((row) => this.hydrateSession(row, facts));
+    return Promise.all(rows.map((row) => this.hydrateSession(row, facts)));
   }
 
   async createSession(
@@ -162,7 +169,7 @@ export class DiscoveryService {
   ): Promise<DiscoverySessionDto> {
     const { facts } = await this.getProfileFacts(tenant.workspaceId);
     const industryId = input.industryId ?? facts.industryId ?? null;
-    const recommendations = recommendTemplates({
+    const recommendations = await this.recommend({
       industryId,
       goal: asGoal(input.answers.goal),
       pricingModel: asPricingModel(input.answers.pricingModel),
@@ -267,7 +274,7 @@ export class DiscoveryService {
           ? mergedAnswers.industryId
           : existing.industryId;
 
-    const recommendations = recommendTemplates({
+    const recommendations = await this.recommend({
       industryId: nextIndustry ?? facts.industryId,
       goal: asGoal(mergedAnswers.goal),
       pricingModel: asPricingModel(mergedAnswers.pricingModel),
@@ -320,8 +327,11 @@ export class DiscoveryService {
     return this.hydrateSession(updated, facts);
   }
 
-  recommend(input: RecommendTemplatesInput): TemplateRecommendationDto[] {
-    return recommendTemplates(input);
+  async recommend(
+    input: RecommendTemplatesInput,
+  ): Promise<TemplateRecommendationDto[]> {
+    const disabled = await unavailableTemplates(this.prisma);
+    return recommendTemplates(input).filter((t) => !disabled.has(t.templateId));
   }
 
   async completeOnboarding(
@@ -331,6 +341,7 @@ export class DiscoveryService {
     ifMatchHeader: string | undefined,
   ): Promise<CompleteOnboardingResponseDto> {
     const expectedRevision = parseIfMatchRevision(ifMatchHeader);
+    await assertTemplateAvailable(this.prisma, input.templateId);
     const template = findSystemTemplate(input.templateId);
     if (!template) {
       throw new BadRequestException({
@@ -508,7 +519,7 @@ export class DiscoveryService {
     }
 
     return {
-      session: this.hydrateSession(updatedSession, {
+      session: await this.hydrateSession(updatedSession, {
         industryId: updatedProfile.industryId,
         countryCode: updatedProfile.countryCode,
         profile: toRecord(updatedProfile.profile),

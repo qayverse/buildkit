@@ -209,11 +209,11 @@ Enforce plan limits, integrate payment provider webhooks and handle upgrades/dow
 
 Provide minimum internal admin controls, observability and abuse/suspension tooling.
 
-- [ ] Separate platform-admin RBAC + MFA requirement and strict audit logging
-- [ ] Admin workspace & user inspection, suspension and reactivation endpoints
-- [ ] Global template catalogue management (publish/deprecate system templates)
-- [ ] AI usage, token cost and provider health monitoring endpoints
-- [ ] Queue depth, dead-letter job inspection and system health endpoints
+- [x] Separate platform-admin RBAC + MFA requirement and strict audit logging
+- [x] Admin workspace & user inspection, suspension and reactivation endpoints
+- [x] Global template catalogue management (publish/deprecate system templates)
+- [x] AI usage, token cost and provider health monitoring endpoints
+- [x] Queue depth, dead-letter job inspection and system health endpoints
 - [ ] Phase verification and handoff
 
 ---
@@ -292,3 +292,10 @@ The owner approved Polar.sh plus a provider-neutral, explicitly local signed-eve
 - Backend full local service suite passed 89 tests / 23 files against PostgreSQL and Redis. The final payment-focused suite passed 12 tests after the hosted checkout concurrency guard; all three existing billing UI regressions passed. Source lint/types passed and the complete 20-migration rollback rehearsal passed. Logs are local ignored `tmp/be13-*` artifacts.
 - Polar transport/signatures were verified with an isolated local provider fixture; actual hosted Polar credentials, products, real settlement/tax and public webhook delivery remain pending. Existing hosted Supabase and manual screen-reader deferrals remain unchanged. Local evidence does not establish production readiness.
 - Plans and quotas use the server catalogue, with env-configurable prices/limits. Hosted payment failures stay unavailable; explicit local simulation never silently replaces a real payment. BE-14 is not started. No push was made.
+
+
+### BE-14 / INT-10 source verification
+
+Owner authorized local BE-14 and frontend wiring, with no BE-15 work. Separate support/operator identities require verified signed aal2 and an explicit expiring DB grant; owner membership never grants administration. Scoped workspace/user suspension and safe restoration, template activation/retirement, audit/idempotency/revision protection, AI token metadata/optional configured-rate cost estimates and three-queue health/failure inspection are implemented. See [BE14-LOCAL.md](apps/api/BE14-LOCAL.md) for contracts, boundaries, limits, local setup/env, migrations and rollback.
+
+Backend full local suite: 96 tests / 24 files passed (317.33 seconds); final focused admin/Redis/provider-telemetry suite: 11 tests / 3 files passed (54.28 seconds). Signed MFA, absent/expired/revoked grants, foreign workspace denial, normal tenant isolation, private-table denial, concurrent replay, stale revisions, user/workspace recovery, template preservation and separate admin 429 limits are covered. All 22 migrations passed isolated rollback rehearsal. API lint/types/build and OpenAPI export passed. Final combined handoff remains pending until the production browser/build checks complete.

@@ -1,4 +1,8 @@
 import {
+  assertTemplateAvailable,
+  unavailableTemplates,
+} from "../discovery/template-publication";
+import {
   BadRequestException,
   ConflictException,
   Inject,
@@ -201,6 +205,7 @@ export class WidgetsService {
           message: "templateId is required when source is template",
         });
       }
+      await assertTemplateAvailable(this.prisma, input.templateId);
       const template = findSystemTemplate(input.templateId);
       if (!template) {
         throw new BadRequestException({
@@ -593,13 +598,17 @@ export class WidgetsService {
       where: { workspaceId: tenant.workspaceId, userId: tenant.userId },
     });
     const favIds = new Set(favorites.map((f) => f.templateId));
-    return listSystemTemplates().filter((t) => favIds.has(t.id));
+    const disabled = await unavailableTemplates(this.prisma);
+    return listSystemTemplates().filter(
+      (t) => favIds.has(t.id) && !disabled.has(t.id),
+    );
   }
 
   async addFavoriteTemplate(
     tenant: TenantContext,
     templateId: string,
   ): Promise<{ templateId: string; favorited: true }> {
+    await assertTemplateAvailable(this.prisma, templateId);
     if (!findSystemTemplate(templateId)) {
       throw new NotFoundException({
         code: "TEMPLATE_NOT_FOUND",

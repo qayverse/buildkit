@@ -1,3 +1,4 @@
+import { AdminModule } from "./admin/admin.module";
 import { BillingModule } from "./billing/billing.module";
 import { CrmModule } from "./crm/crm.module";
 import { BusinessModule } from "./business/business.module";
@@ -16,6 +17,7 @@ import { InfrastructureModule } from "./infrastructure/infrastructure.module";
 
 @Module({
   imports: [
+    AdminModule,
     BusinessModule,
     BillingModule,
     CrmModule,

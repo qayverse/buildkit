@@ -19,7 +19,8 @@
     "notifications:setup-local": "tsx --env-file=.env scripts/setup-notifications-local.ts",
     "notifications:start": "node --env-file=.env.worker dist/crm/notification.worker.js",
     "billing:setup-local": "tsx --env-file=.env scripts/setup-billing-local.ts",
-    "billing:configure": "tsx --env-file=.env scripts/setup-billing-local.ts"
+    "billing:configure": "tsx --env-file=.env scripts/setup-billing-local.ts",
+    "admin:setup-local": "tsx --env-file=.env scripts/setup-admin-local.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.125",

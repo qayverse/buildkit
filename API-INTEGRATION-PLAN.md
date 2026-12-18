@@ -130,3 +130,8 @@ Owner-authorized Polar billing uses shared server plans, atomic allocation quota
 
 
 INT-09 local acceptance is complete: backend `602be1b` and frontend `2726ca4` are merged into development (`6537f5c`). Combined Prisma generation/API build/Studio production build and the billing production browser journey passed (1 test, 18.8 seconds). Backend evidence: 89 service tests, final 12 payment-focused checks, 20-migration rollback rehearsal; UI evidence: three existing billing regressions. Hosted Polar configuration and live verification remain pending. Stop here: BE-14 / INT-10 has not started; owner handles pushes.
+
+
+### INT-10 / BE-14 local platform administration
+
+Owner-authorized administration connects existing UI-14 through the authenticated same-origin BFF to MFA-verified, time-bounded support scopes. Reuse PostgreSQL RLS/capabilities, Redis limits, existing queues and premium UI controls. Scoped inspection/suspension/restore, system template publication, AI token usage/estimated costs, queue failures and system health are implemented with durable audit and no tenant impersonation. Subscription inspection remains read-only. Full local backend regressions (96), final focused checks (11), API build and 22-migration rollback passed. Final combined browser/build evidence follows after verification. Existing hosted/manual deferrals remain pending. Stop after BE-14; INT-11 / BE-15 has not started.
