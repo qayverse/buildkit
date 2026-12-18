@@ -481,3 +481,23 @@ export const DuplicateWidgetSchema = z
   })
   .strict();
 export type DuplicateWidgetInput = z.infer<typeof DuplicateWidgetSchema>;
+
+export const SimulateWidgetSchema = z
+  .object({
+    inputs: z.record(z.string(), z.unknown()).default({}),
+    configOverride: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+export type SimulateWidgetInput = z.infer<typeof SimulateWidgetSchema>;
+
+export interface SampleSimulationDto {
+  isSample: true;
+  sideEffectsRecorded: false;
+  currency: string;
+  subtotal: number;
+  total: number;
+  rangeMin: number | null;
+  rangeMax: number | null;
+  breakdown: { label: string; amount: number }[];
+  validationErrors: { fieldId: string; message: string }[];
+}

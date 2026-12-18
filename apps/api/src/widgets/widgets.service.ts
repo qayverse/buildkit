@@ -13,11 +13,18 @@ import {
   type ListWidgetsQueryInput,
   type PageDto,
   type RenameWidgetInput,
+  type SampleSimulationDto,
+  type SimulateWidgetInput,
   type TemplateSummaryDto,
   UuidSchema,
   type WidgetDetailDto,
   type WidgetDraftDto,
+  type WidgetVersionDto,
 } from '../common/contracts';
+import {
+  evaluateSampleWidget,
+  type UniversalWidgetConfig,
+} from './universal-widget.schema';
 import {
   findSystemTemplate,
   listSystemTemplates,
@@ -556,5 +563,190 @@ export class WidgetsService {
       },
     });
     return { templateId, favorited: false };
+  }
+
+  async saveDraft(
+    tenant: TenantContext,
+    widgetId: string,
+    config: UniversalWidgetConfig,
+    ifMatchHeader: string | undefined,
+  ): Promise<WidgetDetailDto> {
+    const expectedRevision = parseIfMatchRevision(ifMatchHeader);
+    const existing = await this.prisma.widget.findFirst({
+      where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    const updated = await this.prisma.widget.updateMany({
+      where: {
+        id: widgetId,
+        workspaceId: tenant.workspaceId,
+        revision: expectedRevision,
+      },
+      data: {
+        config: config as unknown as Prisma.InputJsonValue,
+        revision: { increment: 1 },
+      },
+    });
+    if (updated.count === 0) {
+      throw new ConflictException({
+        code: 'REVISION_CONFLICT',
+        message: 'Widget draft was modified concurrently',
+      });
+    }
+
+    return this.getWidget(tenant, widgetId);
+  }
+
+  async createCheckpoint(
+    tenant: TenantContext,
+    widgetId: string,
+  ): Promise<WidgetVersionDto> {
+    const existing = await this.prisma.widget.findFirst({
+      where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    const versions = await this.prisma.widgetVersion.findMany({
+      where: { workspaceId: tenant.workspaceId, widgetId },
+      orderBy: [{ versionNumber: 'desc' }],
+    });
+    const nextVersionNumber = (versions[0]?.versionNumber ?? 0) + 1;
+    const config = toRecord(existing.config);
+    const checksum = computeConfigChecksum(config);
+    const versionId = randomUUID();
+
+    const created = await this.prisma.widgetVersion.create({
+      data: {
+        id: versionId,
+        workspaceId: tenant.workspaceId,
+        widgetId,
+        versionNumber: nextVersionNumber,
+        status: 'draft',
+        checksum,
+        config: config as Prisma.InputJsonValue,
+        createdByUserId: tenant.userId,
+      },
+    });
+
+    await this.prisma.workspaceEvent.create({
+      data: {
+        id: randomUUID(),
+        workspaceId: tenant.workspaceId,
+        actorUserId: tenant.userId,
+        action: 'widget.checkpoint_created',
+        entityType: 'widget_version',
+        entityId: created.id,
+        summary: `Saved checkpoint v${nextVersionNumber} for "${existing.name}"`,
+        metadata: { widgetId, versionNumber: nextVersionNumber, checksum },
+      },
+    });
+
+    return {
+      id: created.id,
+      widgetId: created.widgetId,
+      versionNumber: created.versionNumber,
+      status: created.status,
+      checksum: created.checksum,
+      config: toRecord(created.config),
+      createdByUserId: created.createdByUserId,
+      createdAt: created.createdAt.toISOString(),
+    };
+  }
+
+  async restoreCheckpoint(
+    tenant: TenantContext,
+    widgetId: string,
+    versionNumber: number,
+    ifMatchHeader: string | undefined,
+  ): Promise<WidgetDetailDto> {
+    const expectedRevision = parseIfMatchRevision(ifMatchHeader);
+    const existing = await this.prisma.widget.findFirst({
+      where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    const versions = await this.prisma.widgetVersion.findMany({
+      where: { workspaceId: tenant.workspaceId, widgetId },
+      orderBy: [{ versionNumber: 'desc' }],
+    });
+    const target = versions.find((v) => v.versionNumber === versionNumber);
+    if (!target) {
+      throw new NotFoundException({
+        code: 'WIDGET_VERSION_NOT_FOUND',
+        message: 'Widget checkpoint version not found',
+      });
+    }
+
+    const updated = await this.prisma.widget.updateMany({
+      where: {
+        id: widgetId,
+        workspaceId: tenant.workspaceId,
+        revision: expectedRevision,
+      },
+      data: {
+        config: target.config as Prisma.InputJsonValue,
+        revision: { increment: 1 },
+      },
+    });
+    if (updated.count === 0) {
+      throw new ConflictException({
+        code: 'REVISION_CONFLICT',
+        message: 'Widget draft was modified concurrently',
+      });
+    }
+
+    await this.prisma.workspaceEvent.create({
+      data: {
+        id: randomUUID(),
+        workspaceId: tenant.workspaceId,
+        actorUserId: tenant.userId,
+        action: 'widget.checkpoint_restored',
+        entityType: 'widget',
+        entityId: widgetId,
+        summary: `Restored "${existing.name}" to checkpoint v${versionNumber}`,
+        metadata: { versionNumber },
+      },
+    });
+
+    return this.getWidget(tenant, widgetId);
+  }
+
+  async simulateWidget(
+    tenant: TenantContext,
+    widgetId: string,
+    input: SimulateWidgetInput,
+  ): Promise<SampleSimulationDto> {
+    const existing = await this.prisma.widget.findFirst({
+      where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    const config = input.configOverride
+      ? { ...toRecord(existing.config), ...input.configOverride }
+      : toRecord(existing.config);
+
+    // Strictly side-effect-free: no writes to leads, analytics_events, workspace_events, or billing.
+    return evaluateSampleWidget(config, input.inputs);
   }
 }

@@ -23,11 +23,18 @@ import {
   ListWidgetsQuerySchema,
   type PageDto,
   RenameWidgetSchema,
+  type SampleSimulationDto,
+  SimulateWidgetSchema,
   type TemplateSummaryDto,
   UuidSchema,
   type WidgetDetailDto,
   type WidgetDraftDto,
+  type WidgetVersionDto,
 } from '../common/contracts';
+import {
+  getUniversalWidgetJsonSchema,
+  UniversalWidgetConfigSchema,
+} from './universal-widget.schema';
 import { parseWithZod } from '../common/zod-validation';
 import {
   CurrentTenant,
@@ -185,5 +192,86 @@ export class WidgetsController {
     @Param('templateId') templateId: string,
   ): Promise<{ templateId: string; favorited: false }> {
     return this.widgetsService.removeFavoriteTemplate(tenant, templateId);
+  }
+
+  @Patch('widgets/:widgetId/draft')
+  @RequireRoles('owner', 'admin', 'editor')
+  @Header('Cache-Control', 'no-store')
+  async saveDraft(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('widgetId') rawWidgetId: string,
+    @Body() rawBody: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<WidgetDetailDto> {
+    const widgetId = parseWithZod(UuidSchema, rawWidgetId);
+    const config = parseWithZod(UniversalWidgetConfigSchema, rawBody);
+    const updated = await this.widgetsService.saveDraft(
+      tenant,
+      widgetId,
+      config,
+      ifMatch,
+    );
+    res.setHeader('ETag', `"${updated.revision}"`);
+    return updated;
+  }
+
+  @Post('widgets/:widgetId/checkpoints')
+  @RequireRoles('owner', 'admin', 'editor')
+  @HttpCode(HttpStatus.CREATED)
+  @Header('Cache-Control', 'no-store')
+  async createCheckpoint(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('widgetId') rawWidgetId: string,
+  ): Promise<WidgetVersionDto> {
+    const widgetId = parseWithZod(UuidSchema, rawWidgetId);
+    return this.widgetsService.createCheckpoint(tenant, widgetId);
+  }
+
+  @Post('widgets/:widgetId/checkpoints/:versionNumber/restore')
+  @RequireRoles('owner', 'admin', 'editor')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async restoreCheckpoint(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('widgetId') rawWidgetId: string,
+    @Param('versionNumber') rawVersionNumber: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<WidgetDetailDto> {
+    const widgetId = parseWithZod(UuidSchema, rawWidgetId);
+    const versionNumber = Number(rawVersionNumber);
+    const updated = await this.widgetsService.restoreCheckpoint(
+      tenant,
+      widgetId,
+      Number.isInteger(versionNumber) ? versionNumber : -1,
+      ifMatch,
+    );
+    res.setHeader('ETag', `"${updated.revision}"`);
+    return updated;
+  }
+
+  @Post('widgets/:widgetId/simulate')
+  @RequireRoles('owner', 'admin', 'editor', 'analyst')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async simulateWidget(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('widgetId') rawWidgetId: string,
+    @Body() rawBody: unknown,
+  ): Promise<SampleSimulationDto> {
+    const widgetId = parseWithZod(UuidSchema, rawWidgetId);
+    const body = parseWithZod(SimulateWidgetSchema, rawBody ?? {});
+    return this.widgetsService.simulateWidget(tenant, widgetId, body);
+  }
+}
+
+@Controller('schemas')
+@UseGuards(AuthGuard)
+export class SchemasController {
+  @Get('universal-widget')
+  @Header('Cache-Control', 'no-store')
+  getUniversalWidgetSchema(): Record<string, unknown> {
+    return getUniversalWidgetJsonSchema();
   }
 }

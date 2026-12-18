@@ -609,6 +609,7 @@ export class InMemoryPrismaService {
       data: {
         name?: string;
         status?: WidgetStatus;
+        config?: Record<string, unknown>;
         deletedAt?: Date | null;
         revision: { increment: number };
       };
@@ -625,6 +626,7 @@ export class InMemoryPrismaService {
         ...row,
         name: args.data.name ?? row.name,
         status: args.data.status ?? row.status,
+        config: args.data.config ?? row.config,
         deletedAt:
           args.data.deletedAt !== undefined
             ? args.data.deletedAt

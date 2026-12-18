@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { WidgetsController } from './widgets.controller';
+import { SchemasController, WidgetsController } from './widgets.controller';
 import { WidgetsService } from './widgets.service';
 
 @Module({
-  controllers: [WidgetsController],
+  controllers: [WidgetsController, SchemasController],
   providers: [WidgetsService],
   exports: [WidgetsService],
 })

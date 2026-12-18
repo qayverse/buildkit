@@ -93,12 +93,12 @@ Manage widget lifecycle, drafts, versions, search/filtering and template library
 
 Provide a single canonical schema for all authoring paths, autosave conflict protection and side-effect-free simulation.
 
-- [ ] Canonical `UniversalWidgetSchema` (Zod + JSON Schema) supporting fields, multi-step sections, results, branding/theme and lead/WhatsApp config
-- [ ] Draft autosave endpoint (`PATCH /workspaces/:workspaceId/widgets/:widgetId/draft`) with `ETag` / `If-Match` stale-write rejection (`409` / `412`)
-- [ ] Undo/checkpoint or version snapshot creation
-- [ ] Live Sample Customer Mode evaluation endpoint (`POST /workspaces/:workspaceId/widgets/:widgetId/simulate`) (FR-16)
-- [ ] Strict guarantee & test that sample simulation writes zero production leads, analytics events, notifications or billing usage
-- [ ] Phase verification and handoff
+- [x] Canonical `UniversalWidgetSchema` (Zod + `GET /schemas/universal-widget` JSON Schema) supporting fields, multi-step sections, results, branding/theme and lead/WhatsApp config
+- [x] Draft autosave endpoint (`PATCH /workspaces/:workspaceId/widgets/:widgetId/draft`) with `ETag` / `If-Match` stale-write rejection (`428` / `409`)
+- [x] Undo/checkpoint version snapshot creation and restore (`POST .../checkpoints`, `POST .../checkpoints/:versionNumber/restore`)
+- [x] Live Sample Customer Mode evaluation endpoint (`POST /workspaces/:workspaceId/widgets/:widgetId/simulate`) (FR-16)
+- [x] Strict guarantee & test that sample simulation writes zero production leads, analytics events, notifications or billing usage
+- [ ] Phase verification and handoff (live PostgreSQL & Studio UI-06 builder integration pending)
 
 ---
 
