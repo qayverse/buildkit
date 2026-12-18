@@ -201,7 +201,7 @@ Enforce plan limits, integrate payment provider webhooks and handle upgrades/dow
 - [x] Checkout session & billing portal session endpoints
 - [x] Signed billing webhook handler (signature verification, idempotent event log, out-of-order event safety)
 - [x] Upgrade, downgrade (preserving existing drafts without data loss), cancellation and dunning state transitions
-- [ ] Phase verification and handoff
+- [x] Local phase verification and handoff (hosted Polar verification remains pending)
 
 ---
 
@@ -284,3 +284,11 @@ The owner subsequently authorized BE-12 and weekly digest delivery, including co
 ### BE-13 scope and provider decision
 
 The owner approved Polar.sh plus a provider-neutral, explicitly local signed-event sandbox and env-configurable reasonable prices/limits. Implement only BE-13 and its frontend integration; BE-14 remains unauthorized. See [ADR-009](docs/architecture/decisions/ADR-009-polar-billing.md) and [BE13-LOCAL.md](apps/api/BE13-LOCAL.md). Local transport testing does not claim hosted payment verification. Retain all previous hosted/manual deferrals.
+
+
+### BE-13 / INT-09 local closure
+
+- Backend `602be1b` and frontend `2726ca4` are merged into development (`6537f5c`). Merged Prisma generation, API build and Studio production build passed. The merged signed-auth billing browser journey passed (1 test, 18.8 seconds), including upgrade settlement, invoice download, cancellation/resume, scheduled downgrade, preserved drafts and 390px layout.
+- Backend full local service suite passed 89 tests / 23 files against PostgreSQL and Redis. The final payment-focused suite passed 12 tests after the hosted checkout concurrency guard; all three existing billing UI regressions passed. Source lint/types passed and the complete 20-migration rollback rehearsal passed. Logs are local ignored `tmp/be13-*` artifacts.
+- Polar transport/signatures were verified with an isolated local provider fixture; actual hosted Polar credentials, products, real settlement/tax and public webhook delivery remain pending. Existing hosted Supabase and manual screen-reader deferrals remain unchanged. Local evidence does not establish production readiness.
+- Plans and quotas use the server catalogue, with env-configurable prices/limits. Hosted payment failures stay unavailable; explicit local simulation never silently replaces a real payment. BE-14 is not started. No push was made.
