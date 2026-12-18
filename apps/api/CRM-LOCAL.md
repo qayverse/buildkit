@@ -12,4 +12,4 @@ Leads preserve financial totals after customer information is erased. Tracking s
 
 The outbox retains at most five attempted leases per delivery. Redis waiting intake is capped at 100 per dispatcher; two concurrent sends and retained completed/failed job limits are bounded. PostgreSQL remains authoritative for retries and expired leases. Deploy one dispatcher for the current local foundation; horizontal dispatch capacity and wider performance measurement remain future release/operations work.
 
-No hosted email, Supabase or production-readiness claim is made by the local tests. Physical retention and trusted country ingress are still open in the root checklist. BE-12 has not started.
+No hosted email, Supabase or production-readiness claim is made by the local tests. The owner accepted the verified local BE-11 scope and postponed physical retention and trusted country ingress to the root [P1 backlog](../../FUTURE-WORK.md). BE-12 has not started.

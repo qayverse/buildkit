@@ -171,10 +171,10 @@ Serve public widgets, recalculate prices on the server and capture consented sub
 - [x] Transactional notification outbox, restricted PostgreSQL worker role, BullMQ delivery, bounded retries/intake, idempotency, consent preferences and signed unsubscribe. Local delivery captures actual email artifacts; live Resend delivery requires hosted configuration.
 - [x] Deduplicated consented view/start ingestion; authoritative calculate/submit events; simulation writes no production events. Anonymous public inserts preserve RLS without granting analytics SELECT.
 - [x] Bounded UTC time-series, funnel, abandonment, source/device/country aggregation and analyst-safe counts without PII. Country is explicitly unknown until a trusted source is configured.
-- [ ] Approve and implement a physical analytics-retention policy. No automatic deletion duration has been authorized; reporting windows are bounded at 90 days.
-- [ ] Approve trusted country-metadata ingestion if geo attribution is required now. No untrusted browser country claim is accepted.
+- [x] Owner decision recorded: physical analytics retention postponed to [FUT-001 / P1](FUTURE-WORK.md#fut-001--p1--analytics-retention-policy-and-cleanup). No deletion duration is authorized.
+- [x] Owner decision recorded: trusted country attribution postponed to [FUT-002 / P1](FUTURE-WORK.md#fut-002--p1--trusted-visitor-country-attribution). Country remains unknown.
 - [x] Local core verification — 66 backend tests, actual PostgreSQL/Redis, notification failure/retry/capture, RLS/PII/tenant denial, browser CRM journey, types/lint/build and migration rollback.
-- [ ] Full planned phase closure — the two policy/configuration gates above remain open. BE-12 has not started.
+- [x] Owner-approved local BE-11 scope closed with the two P1 deferrals above. Hosted verification remains pending; BE-12 has not started.
 
 ## BE-12 · Business profile, teams, invitations and webhooks (Aligns with UI-12)
 
@@ -264,6 +264,6 @@ Studio has a production browser journey against signed local auth, real NestJS a
 
 Backend CRM and notification delivery plus connected Studio screens are locally verified. Follow-ups, notes, exports, reporting, consent changes and erasure use authenticated API data. Local notification delivery is labelled as capture rather than external email delivery. Hosted Supabase/Resend verification remains deferred by the owner.
 
-Automatic approval review rejected the proposed analytics deletion endpoint and trusted-edge secret path as additions beyond the current instruction to finish existing wiring/tests. Those changes were not executed. A deletion period and explicit approval are required before adding them. No FORCE RLS control was removed; a rejected earlier design was replaced by scoped recipient-context helpers, and the real database test verifies FORCE remains enabled.
+The owner explicitly postponed analytics retention and trusted-country ingress. Both remain open as P1 items in [FUTURE-WORK.md](FUTURE-WORK.md), outside the accepted BE-11 local closure. Their implementation still requires a later instruction; no automatic deletion policy has been approved. No FORCE RLS control was removed; a rejected earlier design was replaced by scoped recipient-context helpers, and the real database test verifies FORCE remains enabled.
 
 Owner instruction is to stop after BE-11 and report its state. Do not begin BE-12 or combine the remaining backend phases into one run. Keep implementation simple, reuse existing code and run focused checks without repeating successful suites unless a subsequent change requires it.
