@@ -60,6 +60,7 @@ export function validDocument(d: Document) {
     Array.isArray(d.fields) &&
     d.fields.length <= 40 &&
     d.fields.filter((f) => f?.kind === "Quantity").length === 1 &&
+    d.fields.every((f) => !!f && typeof f === "object") &&
     new Set(d.fields.map((f) => f.id)).size === d.fields.length &&
     d.fields.every(
       (f) =>

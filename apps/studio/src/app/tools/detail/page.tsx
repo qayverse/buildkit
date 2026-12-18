@@ -25,6 +25,9 @@ export default function Detail() {
       <nav>
         <Link href="/tools">My tools</Link>
         <Link href="/library">Template library</Link>
+        <Link href={"/rules?id=" + encodeURIComponent(tool.id)}>
+          Rules and pricing
+        </Link>
         {!tool.archived && (
           <Link href={"/builder?id=" + encodeURIComponent(tool.id)}>
             Visual builder
