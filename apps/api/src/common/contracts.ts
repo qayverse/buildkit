@@ -422,3 +422,62 @@ export interface WorkspaceSearchResultDto {
     createdAt: string;
   }[];
 }
+
+export interface WidgetVersionDto {
+  id: string;
+  widgetId: string;
+  versionNumber: number;
+  status: string;
+  checksum: string;
+  config: Record<string, unknown>;
+  createdByUserId: string;
+  createdAt: string;
+}
+
+export interface WidgetDetailDto extends WidgetDraftDto {
+  deletedAt: string | null;
+  versions: WidgetVersionDto[];
+}
+
+export interface TemplateDetailDto extends TemplateSummaryDto {
+  pricingModels: ('per_unit' | 'tiered' | 'package')[];
+  defaultConfig: Record<string, unknown>;
+}
+
+export const ListWidgetsQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(120).optional(),
+    status: WidgetStatusSchema.optional(),
+    sort: z.enum(['updated_desc', 'updated_asc', 'name_asc']).default('updated_desc'),
+    includeDeleted: z.coerce.boolean().default(false),
+    cursor: z.string().trim().min(1).max(256).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+export type ListWidgetsQueryInput = z.infer<typeof ListWidgetsQuerySchema>;
+
+export const CreateWidgetSchema = z
+  .object({
+    source: z.enum(['template', 'prompt', 'blank']).default('template'),
+    name: z.string().trim().min(1).max(120),
+    slug: SlugSchema,
+    templateId: z.string().trim().min(1).max(80).optional(),
+    config: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+export type CreateWidgetInput = z.infer<typeof CreateWidgetSchema>;
+
+export const RenameWidgetSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();
+export type RenameWidgetInput = z.infer<typeof RenameWidgetSchema>;
+
+export const DuplicateWidgetSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    slug: SlugSchema.optional(),
+  })
+  .strict();
+export type DuplicateWidgetInput = z.infer<typeof DuplicateWidgetSchema>;

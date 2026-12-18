@@ -79,6 +79,7 @@ model Workspace {
   events              WorkspaceEvent[]
   analyticsEvents     AnalyticsEvent[]
   leads               Lead[]
+  templateFavorites   TemplateFavorite[]
 
   @@map("workspaces")
 }
@@ -155,15 +156,49 @@ model Widget {
   status          WidgetStatus @default(draft)
   config          Json         @default("{}")
   revision        Int          @default(1)
+  deletedAt       DateTime?    @map("deleted_at") @db.Timestamptz(6)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  versions  WidgetVersion[]
 
   @@unique([workspaceId, id])
   @@unique([workspaceId, slug])
   @@index([workspaceId, status])
   @@map("widgets")
+}
+
+model WidgetVersion {
+  id              String   @id @db.Uuid
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  widgetId        String   @map("widget_id") @db.Uuid
+  versionNumber   Int      @map("version_number")
+  status          String   @default("draft")
+  checksum        String
+  config          Json     @default("{}")
+  createdByUserId String   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  widget Widget @relation(fields: [workspaceId, widgetId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([widgetId, versionNumber])
+  @@index([workspaceId, widgetId])
+  @@map("widget_versions")
+}
+
+model TemplateFavorite {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  templateId  String   @map("template_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, userId, templateId])
+  @@index([workspaceId, userId])
+  @@map("template_favorites")
 }
 
 model WorkspaceEvent {

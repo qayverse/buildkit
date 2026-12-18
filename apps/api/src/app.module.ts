@@ -4,6 +4,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { WidgetsModule } from './widgets/widgets.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
@@ -13,6 +14,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     DashboardModule,
     DiscoveryModule,
     HealthModule,
+    WidgetsModule,
     WorkspacesModule,
   ],
 })

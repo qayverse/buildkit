@@ -78,8 +78,29 @@ export interface WidgetRow {
   status: WidgetStatus;
   config: Record<string, unknown>;
   revision: number;
+  deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface WidgetVersionRow {
+  id: string;
+  workspaceId: string;
+  widgetId: string;
+  versionNumber: number;
+  status: string;
+  checksum: string;
+  config: Record<string, unknown>;
+  createdByUserId: string;
+  createdAt: Date;
+}
+
+export interface TemplateFavoriteRow {
+  id: string;
+  workspaceId: string;
+  userId: string;
+  templateId: string;
+  createdAt: Date;
 }
 
 export interface WorkspaceEventRow {
@@ -124,6 +145,8 @@ export class InMemoryPrismaService {
   readonly businessProfiles = new Map<string, BusinessProfileRow>();
   readonly discoverySessions = new Map<string, DiscoverySessionRow>();
   readonly widgets = new Map<string, WidgetRow>();
+  readonly widgetVersions = new Map<string, WidgetVersionRow>();
+  readonly templateFavorites = new Map<string, TemplateFavoriteRow>();
   readonly workspaceEvents = new Map<string, WorkspaceEventRow>();
   readonly analyticsEvents = new Map<string, AnalyticsEventRow>();
   readonly leads = new Map<string, LeadRow>();
@@ -542,18 +565,26 @@ export class InMemoryPrismaService {
 
   readonly widget = {
     findFirst: async (args: {
-      where: { workspaceId: string; slug?: string; id?: string };
+      where: {
+        workspaceId: string;
+        slug?: string;
+        id?: string;
+        deletedAt?: null;
+      };
     }): Promise<WidgetRow | null> => {
       for (const w of this.widgets.values()) {
         if (w.workspaceId !== args.where.workspaceId) continue;
         if (args.where.slug && w.slug !== args.where.slug) continue;
         if (args.where.id && w.id !== args.where.id) continue;
+        if (args.where.deletedAt === null && w.deletedAt !== null) continue;
         return w;
       }
       return null;
     },
     create: async (args: {
-      data: Omit<WidgetRow, 'createdAt' | 'updatedAt'>;
+      data: Omit<WidgetRow, 'createdAt' | 'updatedAt' | 'deletedAt'> & {
+        deletedAt?: Date | null;
+      };
     }): Promise<WidgetRow> => {
       for (const w of this.widgets.values()) {
         if (
@@ -566,44 +597,179 @@ export class InMemoryPrismaService {
       const now = this.nextTimestamp();
       const created: WidgetRow = {
         ...args.data,
+        deletedAt: args.data.deletedAt ?? null,
         createdAt: now,
         updatedAt: now,
       };
       this.widgets.set(created.id, created);
       return created;
     },
+    updateMany: async (args: {
+      where: { id: string; workspaceId: string; revision?: number };
+      data: {
+        name?: string;
+        status?: WidgetStatus;
+        deletedAt?: Date | null;
+        revision: { increment: number };
+      };
+    }): Promise<{ count: number }> => {
+      const row = this.widgets.get(args.where.id);
+      if (
+        !row ||
+        row.workspaceId !== args.where.workspaceId ||
+        (args.where.revision !== undefined && row.revision !== args.where.revision)
+      ) {
+        return { count: 0 };
+      }
+      const updated: WidgetRow = {
+        ...row,
+        name: args.data.name ?? row.name,
+        status: args.data.status ?? row.status,
+        deletedAt:
+          args.data.deletedAt !== undefined
+            ? args.data.deletedAt
+            : row.deletedAt,
+        revision: row.revision + args.data.revision.increment,
+        updatedAt: this.nextTimestamp(),
+      };
+      this.widgets.set(row.id, updated);
+      return { count: 1 };
+    },
     findMany: async (args: {
       where: {
         workspaceId: string;
+        status?: WidgetStatus;
+        deletedAt?: null;
         name?: { contains: string; mode?: string };
+        OR?: Array<{ name?: { contains: string }; slug?: { contains: string } }>;
       };
-      orderBy?: unknown;
+      orderBy?: Array<Record<string, 'asc' | 'desc'>>;
       take?: number;
     }): Promise<WidgetRow[]> => {
       let rows = Array.from(this.widgets.values()).filter(
         (w) => w.workspaceId === args.where.workspaceId,
       );
-      if (args.where.name?.contains) {
-        const needle = args.where.name.contains.toLowerCase();
+      if (args.where.deletedAt === null) {
+        rows = rows.filter((w) => w.deletedAt === null);
+      }
+      if (args.where.status) {
+        rows = rows.filter((w) => w.status === args.where.status);
+      }
+      const needle =
+        args.where.name?.contains ??
+        args.where.OR?.[0]?.name?.contains ??
+        args.where.OR?.[1]?.slug?.contains;
+      if (needle) {
+        const q = needle.toLowerCase();
         rows = rows.filter(
           (w) =>
-            w.name.toLowerCase().includes(needle) ||
-            w.slug.toLowerCase().includes(needle),
+            w.name.toLowerCase().includes(q) ||
+            w.slug.toLowerCase().includes(q),
         );
       }
-      rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      const primaryOrder = args.orderBy?.[0];
+      if (primaryOrder?.name === 'asc') {
+        rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      } else if (primaryOrder?.updatedAt === 'asc') {
+        rows.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || a.id.localeCompare(b.id));
+      } else {
+        rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.id.localeCompare(a.id));
+      }
       return args.take ? rows.slice(0, args.take) : rows;
     },
     count: async (args: {
-      where: { workspaceId: string; status?: WidgetStatus };
+      where: { workspaceId: string; status?: WidgetStatus; deletedAt?: null };
     }): Promise<number> => {
       let count = 0;
       for (const w of this.widgets.values()) {
         if (w.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.deletedAt === null && w.deletedAt !== null) continue;
         if (args.where.status && w.status !== args.where.status) continue;
         count += 1;
       }
       return count;
+    },
+  };
+
+  readonly widgetVersion = {
+    create: async (args: {
+      data: Omit<WidgetVersionRow, 'createdAt'>;
+    }): Promise<WidgetVersionRow> => {
+      const created: WidgetVersionRow = {
+        ...args.data,
+        createdAt: this.nextTimestamp(),
+      };
+      this.widgetVersions.set(created.id, created);
+      return created;
+    },
+    findMany: async (args: {
+      where: { workspaceId: string; widgetId: string };
+      orderBy?: unknown;
+    }): Promise<WidgetVersionRow[]> => {
+      return Array.from(this.widgetVersions.values())
+        .filter(
+          (v) =>
+            v.workspaceId === args.where.workspaceId &&
+            v.widgetId === args.where.widgetId,
+        )
+        .sort((a, b) => b.versionNumber - a.versionNumber);
+    },
+  };
+
+  readonly templateFavorite = {
+    findMany: async (args: {
+      where: { workspaceId: string; userId: string };
+    }): Promise<TemplateFavoriteRow[]> => {
+      return Array.from(this.templateFavorites.values()).filter(
+        (f) =>
+          f.workspaceId === args.where.workspaceId &&
+          f.userId === args.where.userId,
+      );
+    },
+    upsert: async (args: {
+      where: {
+        workspaceId_userId_templateId: {
+          workspaceId: string;
+          userId: string;
+          templateId: string;
+        };
+      };
+      create: Omit<TemplateFavoriteRow, 'createdAt'>;
+      update: Record<string, never>;
+    }): Promise<TemplateFavoriteRow> => {
+      const { workspaceId, userId, templateId } =
+        args.where.workspaceId_userId_templateId;
+      for (const f of this.templateFavorites.values()) {
+        if (
+          f.workspaceId === workspaceId &&
+          f.userId === userId &&
+          f.templateId === templateId
+        ) {
+          return f;
+        }
+      }
+      const created: TemplateFavoriteRow = {
+        ...args.create,
+        createdAt: this.nextTimestamp(),
+      };
+      this.templateFavorites.set(created.id, created);
+      return created;
+    },
+    deleteMany: async (args: {
+      where: { workspaceId: string; userId: string; templateId: string };
+    }): Promise<{ count: number }> => {
+      let count = 0;
+      for (const [id, f] of this.templateFavorites.entries()) {
+        if (
+          f.workspaceId === args.where.workspaceId &&
+          f.userId === args.where.userId &&
+          f.templateId === args.where.templateId
+        ) {
+          this.templateFavorites.delete(id);
+          count += 1;
+        }
+      }
+      return { count };
     },
   };
 

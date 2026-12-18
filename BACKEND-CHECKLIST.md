@@ -79,13 +79,13 @@ Serve authorized workspace metrics, recent tools, activity feed and usage quotas
 
 Manage widget lifecycle, drafts, versions, search/filtering and template library operations.
 
-- [ ] `widgets` and `widget_versions` Prisma models, migrations and RLS policies
-- [ ] `GET /workspaces/:workspaceId/widgets` (search, status filter, sort, cursor/page pagination)
-- [ ] `POST /workspaces/:workspaceId/widgets` (from template, prompt draft, or blank)
-- [ ] `GET /workspaces/:workspaceId/widgets/:widgetId` detail + version history
-- [ ] Duplicate, rename, archive, restore and soft-delete endpoints with role checks (`owner`/`admin`/`editor`)
-- [ ] Template library endpoints (`GET /templates`, `GET /templates/:id`, category/industry filters, favorites)
-- [ ] Phase verification and handoff
+- [x] `widgets` and `widget_versions` Prisma models (`Widget`, `WidgetVersion`, `TemplateFavorite`; migrations & RLS pending live DB)
+- [x] `GET /workspaces/:workspaceId/widgets` (search, status filter, sort, cursor pagination, `includeDeleted`)
+- [x] `POST /workspaces/:workspaceId/widgets` (from template, prompt draft, or blank with initial `WidgetVersion` v1)
+- [x] `GET /workspaces/:workspaceId/widgets/:widgetId` detail + version history
+- [x] Duplicate, rename (`If-Match`), archive, restore and soft-delete endpoints with role checks (`owner`/`admin`/`editor`)
+- [x] Template library endpoints (`GET /templates`, `GET /templates/:id`, category/industry filters, workspace favorites)
+- [ ] Phase verification and handoff (live PostgreSQL migration & Studio UI-05 integration pending)
 
 ---
 

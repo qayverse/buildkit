@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -22,6 +23,7 @@ import {
   CreateDiscoverySessionSchema,
   type DiscoverySessionDto,
   RecommendTemplatesSchema,
+  type TemplateDetailDto,
   TemplateQuerySchema,
   type TemplateRecommendationDto,
   type TemplateSummaryDto,
@@ -36,7 +38,10 @@ import {
   WorkspaceAuthGuard,
 } from '../tenancy/tenant-context';
 import { DiscoveryService } from './discovery.service';
-import { listSystemTemplates } from './template-catalogue';
+import {
+  findSystemTemplate,
+  listSystemTemplates,
+} from './template-catalogue';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -53,6 +58,30 @@ export class DiscoveryController {
   ): { items: TemplateSummaryDto[] } {
     const query = parseWithZod(TemplateQuerySchema, rawQuery);
     return { items: listSystemTemplates(query) };
+  }
+
+  @Get('templates/:templateId')
+  @Header('Cache-Control', 'no-store')
+  getTemplate(@Param('templateId') templateId: string): TemplateDetailDto {
+    const template = findSystemTemplate(templateId);
+    if (!template) {
+      throw new NotFoundException({
+        code: 'TEMPLATE_NOT_FOUND',
+        message: 'Template not found',
+      });
+    }
+    return {
+      id: template.id,
+      version: template.version,
+      title: template.title,
+      description: template.description,
+      goal: template.goal,
+      industryIds: [...template.industryIds],
+      unit: template.unit,
+      defaultCurrency: template.defaultCurrency,
+      pricingModels: [...template.pricingModels],
+      defaultConfig: template.defaultConfig,
+    };
   }
 
   @Post('templates/recommend')
