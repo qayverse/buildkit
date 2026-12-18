@@ -205,6 +205,20 @@ export default function ConnectedBuilder() {
           <p>Your draft is private until an approved version is published.</p>
         </div>
         <div className="lib-actions">
+          <Link
+            href={
+              "/publishing?workspace=" +
+              path.split("/")[1] +
+              "&tool=" +
+              detail.id
+            }
+            aria-disabled={dirty}
+            onClick={(event) => {
+              if (dirty || busy) event.preventDefault();
+            }}
+          >
+            Review &amp; publish
+          </Link>
           <Button disabled={busy || !dirty || conflict} onClick={() => save()}>
             Save changes
           </Button>

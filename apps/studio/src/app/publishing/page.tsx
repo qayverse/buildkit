@@ -1,4 +1,7 @@
 "use client";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { ConnectedPublishing } from "./connected";
 import { Distribution, safeLink, type Delivery } from "./distribution";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
@@ -19,6 +22,21 @@ import {
 import "../library/library.css";
 import "./publishing.css";
 export default function Publishing() {
+  return (
+    <Suspense fallback={<p role="status">Loading publishing...</p>}>
+      <PublishingRoute />
+    </Suspense>
+  );
+}
+function PublishingRoute() {
+  const params = useSearchParams();
+  return params.has("workspace") ? (
+    <ConnectedPublishing />
+  ) : (
+    <LocalPublishing />
+  );
+}
+function LocalPublishing() {
   const { data, save, error, fallback } = useWorkspace();
   if (!data || error) return fallback;
   const id = new URLSearchParams(location.search).get("id"),

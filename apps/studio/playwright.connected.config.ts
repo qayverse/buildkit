@@ -9,7 +9,10 @@ export default defineConfig({
   workers: 1,
   outputDir: "../../tmp/connected-tests",
   timeout: 40000,
-  use: { baseURL: "http://127.0.0.1:3097", channel: "chrome" },
+  use: {
+    baseURL: "http://127.0.0.1:3097",
+    channel: process.env.STUDIO_BROWSER || "chrome",
+  },
   webServer: [
     {
       command:
@@ -19,6 +22,8 @@ export default defineConfig({
       timeout: 60000,
       env: {
         ENABLE_LOCAL_AUTH_FIXTURE: "true",
+        BUILDKIT_FIXTURE_COMPILED:
+          process.env.BUILDKIT_FIXTURE_COMPILED || "false",
         CORS_ALLOWED_ORIGINS: "http://127.0.0.1:3097",
       },
     },

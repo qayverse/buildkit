@@ -1,0 +1,404 @@
+(() => {
+  "use strict";
+  const node = document.getElementById("widget-config");
+  if (!node) return;
+  const config = JSON.parse(node.textContent || "{}");
+  const byId = (id) => document.getElementById(id);
+  const form = byId("estimate"),
+    contact = byId("contact");
+  const failure = byId("failure"),
+    feedback = byId("feedback");
+  const base = config.api + "/api/v1/public/" + config.route;
+  let locale = config.locale || "en",
+    current,
+    visibility,
+    timer,
+    revision = 0,
+    pending,
+    submitting = false,
+    complete = false;
+  let key = crypto.randomUUID();
+  const sessionId = crypto.randomUUID(),
+    tracked = new Set();
+  const copy = {
+    en: {
+      calculate: "Calculate estimate",
+      send: "Send my request",
+      loading: "Calculating your estimate…",
+      ready: "Your estimate is ready. Review the details below.",
+      saving: "Sending your request…",
+      received: "Your request has been received.",
+      missing: "Please review the highlighted details.",
+      failed: "We could not reach the business. Please try again.",
+      stale:
+        "This estimate has changed. Load the latest version before continuing.",
+    },
+    ur: {
+      calculate: "تخمینہ نکالیں",
+      send: "درخواست بھیجیں",
+      loading: "تخمینہ تیار ہو رہا ہے…",
+      ready: "آپ کا تخمینہ تیار ہے۔",
+      saving: "درخواست بھیجی جا رہی ہے…",
+      received: "آپ کی درخواست موصول ہو گئی ہے۔",
+      missing: "براہ کرم نمایاں معلومات دیکھیں۔",
+      failed: "رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+      stale: "قیمت تبدیل ہو گئی ہے۔ تازہ تخمینہ لوڈ کریں۔",
+    },
+    ar: {
+      calculate: "احسب التقدير",
+      send: "أرسل الطلب",
+      loading: "جار حساب التقدير…",
+      ready: "تقديرك جاهز للمراجعة.",
+      saving: "جار إرسال الطلب…",
+      received: "تم استلام طلبك.",
+      missing: "راجع التفاصيل المحددة.",
+      failed: "تعذر الاتصال. حاول مجدداً.",
+      stale: "تغير التقدير. حمّل أحدث إصدار.",
+    },
+    es: {
+      calculate: "Calcular estimación",
+      send: "Enviar solicitud",
+      loading: "Calculando…",
+      ready: "Tu estimación está lista.",
+      saving: "Enviando…",
+      received: "Hemos recibido tu solicitud.",
+      missing: "Revisa los detalles marcados.",
+      failed: "No pudimos conectar. Inténtalo de nuevo.",
+      stale: "El presupuesto cambió. Carga la versión actual.",
+    },
+    nl: {
+      calculate: "Bereken schatting",
+      send: "Verstuur aanvraag",
+      loading: "Schatting berekenen…",
+      ready: "Je schatting is klaar.",
+      saving: "Aanvraag verzenden…",
+      received: "Je aanvraag is ontvangen.",
+      missing: "Controleer de gemarkeerde gegevens.",
+      failed: "Verbinding mislukt. Probeer opnieuw.",
+      stale: "De schatting is gewijzigd. Laad de nieuwste versie.",
+    },
+  };
+  const text = () => copy[locale] || copy.en;
+  function values() {
+    const result = Object.create(null);
+    for (const field of config.fields) {
+      const inputs = [...form.querySelectorAll("[data-field]")].filter(
+        (input) => input.dataset.field === field.id,
+      );
+      if (field.type === "multi_select")
+        result[field.id] = inputs
+          .filter((input) => input.checked)
+          .map((input) => input.value);
+      else if (field.type === "radio")
+        result[field.id] = inputs.find((input) => input.checked)?.value || "";
+      else if (field.type === "boolean")
+        result[field.id] = !!inputs[0]?.checked;
+      else {
+        const value = inputs[0]?.value ?? "";
+        if (value !== "")
+          result[field.id] = ["number", "range"].includes(field.type)
+            ? Number(value)
+            : value;
+      }
+    }
+    return result;
+  }
+  function evaluation(recordAnalytics) {
+    const offers = [...byId("addons").querySelectorAll("input")];
+    return {
+      inputs: values(),
+      versionChecksum: config.checksum,
+      locale,
+      recordAnalytics,
+      acceptedAddonIds: offers
+        .filter((input) => input.checked)
+        .map((input) => input.value),
+      declinedAddonIds: offers
+        .filter((input) => !input.checked)
+        .map((input) => input.value),
+    };
+  }
+  async function api(path, body, signal, headers = {}) {
+    const response = await fetch(base + path, {
+      method: "POST",
+      credentials: "omit",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        : AbortSignal.timeout(15000),
+      redirect: "error",
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      if (response.status === 409) {
+        current = undefined;
+        contact.hidden = true;
+        byId("reload").hidden = false;
+        throw Error(text().stale);
+      }
+      if (response.status === 400 && submitting) {
+        pending = undefined;
+        form.querySelectorAll("input,select,button").forEach((input) => {
+          input.disabled = false;
+        });
+        byId("locale").disabled = false;
+        byId("addons")
+          .querySelectorAll("input")
+          .forEach((input) => {
+            input.disabled = false;
+          });
+        contact.querySelectorAll("input,button").forEach((input) => {
+          input.disabled = false;
+        });
+      }
+      const wait = response.headers.get("Retry-After");
+      throw Error(
+        response.status === 429
+          ? "Too many requests. Try again in " + (wait || "60") + " seconds."
+          : result.error?.message || text().failed,
+      );
+    }
+    return result;
+  }
+  function setVisibility(result) {
+    if (!Array.isArray(result.visibleFieldIds)) throw Error(text().failed);
+    form.querySelectorAll("[data-row]").forEach((row) => {
+      row.hidden = !result.visibleFieldIds.includes(row.dataset.row);
+    });
+    form.querySelectorAll("[data-section]").forEach((section) => {
+      section.hidden = !result.visibleSectionIds.includes(
+        section.dataset.section,
+      );
+    });
+  }
+  function reset() {
+    current = undefined;
+    contact.hidden = true;
+    byId("total").textContent = "";
+    byId("empty-result").hidden = false;
+    byId("breakdown").replaceChildren();
+    byId("range").textContent = "";
+    byId("decisions").replaceChildren();
+    feedback.textContent = "";
+  }
+  function track(eventType) {
+    if (config.preview || !byId("analytics").checked || tracked.has(eventType))
+      return;
+    tracked.add(eventType);
+    void api("/events", {
+      eventId: crypto.randomUUID(),
+      sessionId,
+      eventType,
+      versionChecksum: config.checksum,
+      source:
+        new URLSearchParams(location.search).get("src") === "embed"
+          ? "embed"
+          : "link",
+      device: innerWidth < 600 ? "mobile" : "desktop",
+      consent: true,
+    }).catch(() => {
+      tracked.delete(eventType);
+    });
+  }
+  function schedule() {
+    if (submitting || complete) return;
+    reset();
+    track("start");
+    clearTimeout(timer);
+    visibility?.abort();
+    const version = ++revision;
+    timer = setTimeout(async () => {
+      visibility = new AbortController();
+      try {
+        const result = await api(
+          "/evaluate",
+          evaluation(false),
+          visibility.signal,
+        );
+        if (version === revision) setVisibility(result);
+      } catch (error) {
+        if (!visibility.signal.aborted && version === revision)
+          failure.textContent = error.message || text().failed;
+      }
+    }, 450);
+  }
+  form.addEventListener("input", schedule);
+  byId("analytics").addEventListener("change", () => track("view"));
+  byId("locale").addEventListener("change", () => {
+    locale = byId("locale").value;
+    document.documentElement.lang = locale;
+    document.documentElement.dir = ["ur", "ar"].includes(locale)
+      ? "rtl"
+      : "ltr";
+    byId("calculate").textContent = text().calculate;
+    contact.querySelector("button").textContent = text().send;
+    schedule();
+  });
+  byId("reload").addEventListener("click", () => location.reload());
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (complete || submitting) return;
+    clearTimeout(timer);
+    visibility?.abort();
+    ++revision;
+    reset();
+    failure.textContent = "";
+    form.querySelectorAll(".error").forEach((node) => {
+      node.textContent = "";
+    });
+    form
+      .querySelectorAll("[aria-invalid]")
+      .forEach((node) => node.removeAttribute("aria-invalid"));
+    byId("calculate").disabled = true;
+    feedback.textContent = text().loading;
+    try {
+      const request = evaluation(!config.preview && byId("analytics").checked),
+        result = await api("/evaluate", request);
+      setVisibility(result);
+      if (result.validationErrors.length) {
+        for (const error of result.validationErrors) {
+          const row = [...form.querySelectorAll("[data-row]")].find(
+            (row) => row.dataset.row === error.fieldId,
+          );
+          if (row) {
+            row.querySelector(".error").textContent = error.message;
+            row
+              .querySelectorAll("input,select")
+              .forEach((input) => input.setAttribute("aria-invalid", "true"));
+          }
+        }
+        feedback.textContent = "";
+        failure.textContent = text().missing;
+        form.querySelector('[aria-invalid="true"]')?.focus();
+        return;
+      }
+      current = request;
+      feedback.textContent = text().ready;
+      byId("empty-result").hidden = true;
+      const money = (value) =>
+        new Intl.NumberFormat(result.localeContract.bcp47, {
+          style: "currency",
+          currency: result.currency,
+        }).format(value);
+      byId("total").textContent = money(result.total);
+      if (config.results.showRange && result.rangeMin !== null)
+        byId("range").textContent =
+          money(result.rangeMin) + " – " + money(result.rangeMax);
+      if (config.results.showBreakdown !== false)
+        for (const item of result.breakdown) {
+          const row = document.createElement("li");
+          const label = document.createElement("span"),
+            value = document.createElement("strong");
+          label.textContent = item.label;
+          value.textContent = money(item.amount);
+          row.append(label, value);
+          byId("breakdown").append(row);
+        }
+      for (const item of result.decisions.filter(
+        (item) => item.outcomeType !== "addon",
+      )) {
+        const row = document.createElement("p");
+        row.textContent = item.label + ": " + item.explanation;
+        byId("decisions").append(row);
+      }
+      const addons = byId("addons");
+      addons.querySelectorAll("label").forEach((node) => node.remove());
+      addons.hidden = !result.addonOffers.length;
+      for (const item of result.addonOffers) {
+        const row = document.createElement("label"),
+          input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = item.id;
+        input.checked = item.accepted;
+        row.className = "choice";
+        row.append(
+          input,
+          document.createTextNode(
+            item.label +
+              " · " +
+              money(item.priceDelta) +
+              " — " +
+              item.explanation,
+          ),
+        );
+        input.addEventListener("change", schedule);
+        addons.append(row);
+      }
+      contact.hidden = config.lead.enabled === false;
+    } catch (error) {
+      feedback.textContent = "";
+      failure.textContent = error.message || text().failed;
+    } finally {
+      byId("calculate").disabled = false;
+    }
+  });
+  contact.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!current || submitting || complete || !contact.reportValidity()) return;
+    failure.textContent = "";
+    pending ||= {
+      ...current,
+      recordAnalytics: undefined,
+      name: byId("name").value.trim(),
+      contact: byId("contact-value").value.trim(),
+      termsAccepted: true,
+      consentVersion: "2026-12-v1",
+      honeypot: byId("website").value,
+    };
+    form.querySelectorAll("input,select,button").forEach((input) => {
+      input.disabled = true;
+    });
+    byId("locale").disabled = true;
+    byId("addons")
+      .querySelectorAll("input")
+      .forEach((input) => {
+        input.disabled = true;
+      });
+    submitting = true;
+    feedback.textContent = text().saving;
+    contact.querySelectorAll("input,button").forEach((input) => {
+      input.disabled = true;
+    });
+    try {
+      const result = await api("/submissions", pending, undefined, {
+        "Idempotency-Key": key,
+      });
+      complete = true;
+      contact.hidden = true;
+      byId("receipt").hidden = false;
+      byId("receipt-code").textContent = "Reference: " + result.receiptCode;
+      feedback.textContent =
+        result.localeContract.receiptConfirmed || text().received;
+      form.querySelectorAll("input,select,button").forEach((input) => {
+        input.disabled = true;
+      });
+      if (result.whatsappUrl) {
+        const url = new URL(result.whatsappUrl);
+        if (url.protocol === "https:" && url.hostname === "wa.me") {
+          byId("whatsapp").href = url.href;
+          byId("whatsapp").hidden = false;
+        }
+      }
+    } catch (error) {
+      feedback.textContent = "";
+      failure.textContent = error.message || text().failed;
+      contact.querySelector("button").disabled = false;
+      if (!pending) key = crypto.randomUUID();
+    } finally {
+      submitting = false;
+    }
+  });
+  window.addEventListener(
+    "pagehide",
+    () => {
+      clearTimeout(timer);
+      visibility?.abort();
+    },
+    { once: true },
+  );
+  if (config.preview) {
+    byId("analytics").closest("label").hidden = true;
+  }
+  schedule();
+})();
