@@ -1,5 +1,10 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import {
   type ActivityQueryInput,
   type OverviewQueryInput,
@@ -11,14 +16,18 @@ import {
   type WorkspaceOverviewDto,
   type WorkspaceSearchResultDto,
   type WorkspaceUsageSummaryDto,
-} from '../common/contracts';
-import { listSystemTemplates } from '../discovery/template-catalogue';
-import { PrismaService } from '../prisma/prisma.service';
-import type { TenantContext } from '../tenancy/tenant-context';
+} from "../common/contracts";
+import { listSystemTemplates } from "../discovery/template-catalogue";
+import { PrismaService } from "../prisma/prisma.service";
+import type { TenantContext } from "../tenancy/tenant-context";
 
 const PLAN_QUOTAS: Record<
   PlanTier,
-  { widgets: number | null; aiCredits: number | null; submissions: number | null }
+  {
+    widgets: number | null;
+    aiCredits: number | null;
+    submissions: number | null;
+  }
 > = {
   free: { widgets: 1, aiCredits: 10, submissions: 100 },
   creator: { widgets: 5, aiCredits: 100, submissions: 1000 },
@@ -33,35 +42,38 @@ interface ActivityCursorPayload {
 }
 
 function encodeActivityCursor(payload: ActivityCursorPayload): string {
-  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
 }
 
 function decodeActivityCursor(raw: string): { createdAt: Date; id: string } {
   try {
     const parsed = JSON.parse(
-      Buffer.from(raw, 'base64url').toString('utf8'),
+      Buffer.from(raw, "base64url").toString("utf8"),
     ) as Partial<ActivityCursorPayload>;
     if (
-      typeof parsed.createdAt !== 'string' ||
-      typeof parsed.id !== 'string' ||
+      typeof parsed.createdAt !== "string" ||
+      typeof parsed.id !== "string" ||
       !UuidSchema.safeParse(parsed.id).success
     ) {
-      throw new Error('Invalid cursor');
+      throw new Error("Invalid cursor");
     }
     const createdAt = new Date(parsed.createdAt);
     if (Number.isNaN(createdAt.getTime())) {
-      throw new Error('Invalid date');
+      throw new Error("Invalid date");
     }
     return { createdAt, id: parsed.id };
   } catch {
     throw new BadRequestException({
-      code: 'INVALID_CURSOR',
-      message: 'Activity pagination cursor is invalid',
+      code: "INVALID_CURSOR",
+      message: "Activity pagination cursor is invalid",
     });
   }
 }
 
-function computeChangePercent(current: number, previous: number): number | null {
+function computeChangePercent(
+  current: number,
+  previous: number,
+): number | null {
   if (previous === 0) {
     return current === 0 ? 0 : null;
   }
@@ -74,7 +86,7 @@ function computeConversionRate(leads: number, views: number): number | null {
 }
 
 function toRecord(value: unknown): Record<string, unknown> {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
   return {};
@@ -86,6 +98,24 @@ export class DashboardService {
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
   ) {}
+  private async countLeads(
+    tenant: TenantContext,
+    args: {
+      where: {
+        workspaceId: string;
+        widgetId?: string;
+        createdAt?: { gte?: Date; lt?: Date };
+      };
+    },
+  ): Promise<number> {
+    if (tenant.role !== "analyst") return this.prisma.lead.count(args);
+    const rows = await this.prisma.$transaction((tx) =>
+      tx.$queryRaw<{ count: bigint }[]>(
+        Prisma.sql`SELECT buildkit_private.lead_count(${tenant.workspaceId}::uuid,${args.where.createdAt?.gte ?? null}::timestamptz,${args.where.createdAt?.lt ?? null}::timestamptz,${args.where.widgetId ?? null}::uuid) AS count`,
+      ),
+    );
+    return Number(rows[0]?.count ?? 0);
+  }
 
   async getOverview(
     tenant: TenantContext,
@@ -110,24 +140,24 @@ export class DashboardService {
       totalSessions,
     ] = await Promise.all([
       this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: 'draft' },
+        where: { workspaceId: tenant.workspaceId, status: "draft" },
       }),
       this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: 'published' },
+        where: { workspaceId: tenant.workspaceId, status: "published" },
       }),
       this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: 'archived' },
+        where: { workspaceId: tenant.workspaceId, status: "archived" },
       }),
       this.prisma.discoverySession.count({
         where: {
           workspaceId: tenant.workspaceId,
-          status: 'in_progress',
+          status: "in_progress",
           expiresAt: { gt: now },
         },
       }),
       this.prisma.widget.findMany({
         where: { workspaceId: tenant.workspaceId },
-        orderBy: [{ updatedAt: 'desc' }],
+        orderBy: [{ updatedAt: "desc" }],
         take: 4,
       }),
       this.prisma.businessProfile.findUnique({
@@ -136,24 +166,24 @@ export class DashboardService {
       this.prisma.analyticsEvent.count({
         where: {
           workspaceId: tenant.workspaceId,
-          eventType: 'view',
+          eventType: "view",
           createdAt: { gte: currentStart },
         },
       }),
       this.prisma.analyticsEvent.count({
         where: {
           workspaceId: tenant.workspaceId,
-          eventType: 'view',
+          eventType: "view",
           createdAt: { gte: previousStart, lt: currentStart },
         },
       }),
-      this.prisma.lead.count({
+      this.countLeads(tenant, {
         where: {
           workspaceId: tenant.workspaceId,
           createdAt: { gte: currentStart },
         },
       }),
-      this.prisma.lead.count({
+      this.countLeads(tenant, {
         where: {
           workspaceId: tenant.workspaceId,
           createdAt: { gte: previousStart, lt: currentStart },
@@ -171,11 +201,11 @@ export class DashboardService {
             where: {
               workspaceId: tenant.workspaceId,
               widgetId: widget.id,
-              eventType: 'view',
+              eventType: "view",
               createdAt: { gte: currentStart },
             },
           }),
-          this.prisma.lead.count({
+          this.countLeads(tenant, {
             where: {
               workspaceId: tenant.workspaceId,
               widgetId: widget.id,
@@ -199,27 +229,28 @@ export class DashboardService {
 
     const totalWidgets = draftWidgets + publishedWidgets + archivedWidgets;
     const profileConfigured = Boolean(
-      profile && (profile.industryId || profile.countryCode || profile.revision > 1),
+      profile &&
+      (profile.industryId || profile.countryCode || profile.revision > 1),
     );
     const steps = [
       {
-        id: 'business_profile' as const,
-        label: 'Set up your business profile',
+        id: "business_profile" as const,
+        label: "Set up your business profile",
         completed: profileConfigured,
       },
       {
-        id: 'choose_template' as const,
-        label: 'Choose a template',
+        id: "choose_template" as const,
+        label: "Choose a template",
         completed: totalSessions > 0 || totalWidgets > 0,
       },
       {
-        id: 'save_draft' as const,
-        label: 'Save your first tool draft',
+        id: "save_draft" as const,
+        label: "Save your first tool draft",
         completed: totalWidgets > 0,
       },
       {
-        id: 'publish_widget' as const,
-        label: 'Publish a tool for customers',
+        id: "publish_widget" as const,
+        label: "Publish a tool for customers",
         completed: publishedWidgets > 0,
       },
     ];
@@ -284,7 +315,7 @@ export class DashboardService {
 
     const rows = await this.prisma.workspaceEvent.findMany({
       where,
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take,
     });
 
@@ -299,8 +330,14 @@ export class DashboardService {
         action: row.action,
         entityType: row.entityType,
         entityId: row.entityId,
-        summary: row.summary,
-        metadata: toRecord(row.metadata),
+        summary:
+          tenant.role === "analyst" && row.action.startsWith("lead.")
+            ? "Lead workflow updated"
+            : row.summary,
+        metadata:
+          tenant.role === "analyst" && row.action.startsWith("lead.")
+            ? {}
+            : toRecord(row.metadata),
         createdAt: row.createdAt.toISOString(),
       })),
       nextCursor:
@@ -323,40 +360,41 @@ export class DashboardService {
 
     if (!workspace) {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found',
+        code: "WORKSPACE_NOT_FOUND",
+        message: "Workspace not found",
       });
     }
 
-    const planTier: PlanTier = workspace.planTier ?? 'free';
+    const planTier: PlanTier = workspace.planTier ?? "free";
     const quota = PLAN_QUOTAS[planTier];
 
     const monthStart = new Date();
     monthStart.setUTCDate(1);
     monthStart.setUTCHours(0, 0, 0, 0);
 
-    const [draftCount, publishedCount, submissionsUsed, aiAgg] = await Promise.all([
-      this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: 'draft' },
-      }),
-      this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: 'published' },
-      }),
-      this.prisma.lead.count({
-        where: {
-          workspaceId: tenant.workspaceId,
-          createdAt: { gte: monthStart },
-        },
-      }),
-      this.prisma.aiUsageEvent.aggregate({
-        where: {
-          workspaceId: tenant.workspaceId,
-          status: 'succeeded',
-          createdAt: { gte: monthStart },
-        },
-        _sum: { creditsUsed: true },
-      }),
-    ]);
+    const [draftCount, publishedCount, submissionsUsed, aiAgg] =
+      await Promise.all([
+        this.prisma.widget.count({
+          where: { workspaceId: tenant.workspaceId, status: "draft" },
+        }),
+        this.prisma.widget.count({
+          where: { workspaceId: tenant.workspaceId, status: "published" },
+        }),
+        this.countLeads(tenant, {
+          where: {
+            workspaceId: tenant.workspaceId,
+            createdAt: { gte: monthStart },
+          },
+        }),
+        this.prisma.aiUsageEvent.aggregate({
+          where: {
+            workspaceId: tenant.workspaceId,
+            status: "succeeded",
+            createdAt: { gte: monthStart },
+          },
+          _sum: { creditsUsed: true },
+        }),
+      ]);
 
     const widgetsUsed = draftCount + publishedCount;
     const aiCreditsUsed = aiAgg._sum.creditsUsed ?? 0;
@@ -367,7 +405,9 @@ export class DashboardService {
         used: widgetsUsed,
         limit: quota.widgets,
         remaining:
-          quota.widgets === null ? null : Math.max(0, quota.widgets - widgetsUsed),
+          quota.widgets === null
+            ? null
+            : Math.max(0, quota.widgets - widgetsUsed),
       },
       aiCredits: {
         used: aiCreditsUsed,
@@ -397,22 +437,24 @@ export class DashboardService {
       this.prisma.widget.findMany({
         where: {
           workspaceId: tenant.workspaceId,
-          name: { contains: query.q, mode: 'insensitive' },
+          name: { contains: query.q, mode: "insensitive" },
         },
-        orderBy: [{ updatedAt: 'desc' }],
+        orderBy: [{ updatedAt: "desc" }],
         take: query.limit,
       }),
-      this.prisma.lead.findMany({
-        where: {
-          workspaceId: tenant.workspaceId,
-          OR: [
-            { name: { contains: query.q, mode: 'insensitive' } },
-            { contact: { contains: query.q, mode: 'insensitive' } },
-          ],
-        },
-        orderBy: [{ createdAt: 'desc' }],
-        take: query.limit,
-      }),
+      tenant.role === "analyst"
+        ? Promise.resolve([])
+        : this.prisma.lead.findMany({
+            where: {
+              workspaceId: tenant.workspaceId,
+              OR: [
+                { name: { contains: query.q, mode: "insensitive" } },
+                { contact: { contains: query.q, mode: "insensitive" } },
+              ],
+            },
+            orderBy: [{ createdAt: "desc" }],
+            take: query.limit,
+          }),
     ]);
 
     const templates = listSystemTemplates()

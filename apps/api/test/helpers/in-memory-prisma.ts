@@ -1094,6 +1094,13 @@ export class InMemoryPrismaService {
   };
 
   readonly workspaceEvent = {
+    createMany: async (args: {
+      data: (Omit<WorkspaceEventRow, "createdAt"> & { createdAt?: Date })[];
+    }): Promise<{ count: number }> => {
+      for (const data of args.data) await this.workspaceEvent.create({ data });
+      return { count: args.data.length };
+    },
+
     create: async (args: {
       data: Omit<WorkspaceEventRow, "createdAt"> & { createdAt?: Date };
     }): Promise<WorkspaceEventRow> => {
@@ -1140,6 +1147,13 @@ export class InMemoryPrismaService {
   };
 
   readonly analyticsEvent = {
+    createMany: async (args: {
+      data: (Omit<AnalyticsEventRow, "createdAt"> & { createdAt?: Date })[];
+    }): Promise<{ count: number }> => {
+      for (const data of args.data) await this.analyticsEvent.create({ data });
+      return { count: args.data.length };
+    },
+
     create: async (args: {
       data: Omit<AnalyticsEventRow, "createdAt"> & { createdAt?: Date };
     }): Promise<AnalyticsEventRow> => {

@@ -17,6 +17,7 @@ export function requestContextMiddleware(
 
   (req as RequestWithId).requestId = requestId;
   res.setHeader("x-request-id", requestId);
+  res.setHeader("Cache-Control","no-store");
   const identity = emptyIdentity();
   const idempotencyKey = req.header("idempotency-key");
   if (idempotencyKey && /^[A-Za-z0-9_-]{8,100}$/.test(idempotencyKey))

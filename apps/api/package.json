@@ -14,8 +14,10 @@
     "worker:start": "node --env-file-if-exists=.env dist/infrastructure/worker.js",
     "db:provision-local": "tsx --env-file=.env scripts/provision-local-db.ts",
     "db:verify-rollback": "tsx --env-file=.env scripts/verify-migration-rollback.ts",
-    "test:services": "node --env-file=.env scripts/test-local-services.mjs",
-    "openapi:export": "tsx scripts/export-openapi.ts"
+    "test:services": "node --env-file=.env --env-file-if-exists=.env.worker scripts/test-local-services.mjs",
+    "openapi:export": "tsx scripts/export-openapi.ts",
+    "notifications:setup-local": "tsx --env-file=.env scripts/setup-notifications-local.ts",
+    "notifications:start": "node --env-file=.env.worker dist/crm/notification.worker.js"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.125",
