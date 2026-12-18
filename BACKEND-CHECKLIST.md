@@ -230,3 +230,13 @@ Verify the complete backend against live dependencies, security invariants and p
 - [ ] Security audit, dependency scan, secret hygiene and backup/restore rehearsal completed
 - [ ] Measured performance budgets (API p95 latency, public evaluate latency, DB query bounds) recorded
 - [ ] CI pipeline green and release evidence signed off
+
+## Backend audit and integration sequence
+
+Audit baseline `fc8d74d` passed 39 tests across 11 files, TypeScript and ESLint. These runs use unit/in-memory fixtures. Live PostgreSQL, RLS, Redis, external providers and frontend integration remain unverified.
+
+The implementation and wiring order is recorded in [API-INTEGRATION-PLAN.md](API-INTEGRATION-PLAN.md). Begin with BE-01/02 foundation gaps, wire onboarding and tools, align the canonical builder/rules schema, then integrate authoring, publishing and public runtime. Build BE-11 through BE-14 with their frontend consumers, and complete BE-15 against real infrastructure.
+
+BE-08 binary PDF/XLSX extraction currently requires supplied parsed rows or OCR output. The Redis/BullMQ worker and distributed limits remain pending. Existing upload and structured extraction implementation does not close those live processing gates.
+
+Completed backend and frontend integration stages are to be merged into `development` and verified together. Push remains an owner action. No combined development readiness is claimed by this audit.
