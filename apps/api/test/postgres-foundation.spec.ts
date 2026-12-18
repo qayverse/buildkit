@@ -1,0 +1,176 @@
+import { randomUUID } from "node:crypto";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { Client } from "pg";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AppModule } from "../src/app.module";
+import { SupabaseJwtVerifier } from "../src/auth/supabase-jwt.verifier";
+import { configureApp } from "../src/main";
+
+describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
+  "real local PostgreSQL tenant foundation",
+  () => {
+    const userA = randomUUID(),
+      userB = randomUUID(),
+      workspaceA = randomUUID(),
+      workspaceB = randomUUID();
+    const profileA = randomUUID(),
+      profileB = randomUUID();
+    let admin: Client, app: INestApplication;
+    beforeAll(async () => {
+      if (!process.env.DIRECT_URL || !process.env.DATABASE_URL)
+        throw Error("Local PostgreSQL URLs are required");
+      const url = new URL(process.env.DIRECT_URL);
+      if (
+        !["localhost", "127.0.0.1"].includes(url.hostname) ||
+        url.pathname !== "/buildkit_local"
+      )
+        throw Error(
+          "Database tests require the isolated local buildkit_local database",
+        );
+      admin = new Client({ connectionString: process.env.DIRECT_URL });
+      await admin.connect();
+      await admin.query(
+        "INSERT INTO users(id,updated_at) VALUES($1,now()),($2,now())",
+        [userA, userB],
+      );
+      await admin.query(
+        "INSERT INTO workspaces(id,name,slug,updated_at) VALUES($1,$2,$3,now()),($4,$5,$6,now())",
+        [
+          workspaceA,
+          "Tenant A",
+          "a-" + workspaceA,
+          workspaceB,
+          "Tenant B",
+          "b-" + workspaceB,
+        ],
+      );
+      await admin.query(
+        "INSERT INTO memberships(id,workspace_id,user_id,role,updated_at) VALUES($1,$2,$3,'owner',now()),($4,$5,$6,'owner',now())",
+        [randomUUID(), workspaceA, userA, randomUUID(), workspaceB, userB],
+      );
+      await admin.query(
+        "INSERT INTO business_profiles(id,workspace_id,legal_name,updated_at) VALUES($1,$2,'Tenant A',now()),($3,$4,'Tenant B',now())",
+        [profileA, workspaceA, profileB, workspaceB],
+      );
+      const module = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(SupabaseJwtVerifier)
+        .useValue({
+          verifyAccessToken: async (token: string) => ({
+            userId: token,
+            email: "local@example.test",
+            expiresAt: new Date(Date.now() + 60000).toISOString(),
+          }),
+        })
+        .compile();
+      app = configureApp(module.createNestApplication());
+      await app.init();
+    }, 30000);
+    afterAll(async () => {
+      await app?.close();
+      await admin?.end();
+    });
+    it("enforces membership and pooled context across two real tenants", async () => {
+      const own = await request(app.getHttpServer())
+        .get("/api/v1/workspaces/" + workspaceA + "/profile")
+        .set("Authorization", "Bearer " + userA);
+      expect(own.status).toBe(200);
+      const denied = await request(app.getHttpServer())
+        .get("/api/v1/workspaces/" + workspaceB + "/profile")
+        .set("Authorization", "Bearer " + userA);
+      expect(denied.status).toBe(404);
+      const requests = await Promise.all(
+        Array.from({ length: 8 }, (_, i) =>
+          request(app.getHttpServer())
+            .get(
+              "/api/v1/workspaces/" +
+                (i % 2 ? workspaceA : workspaceB) +
+                "/profile",
+            )
+            .set("Authorization", "Bearer " + (i % 2 ? userA : userB)),
+        ),
+      );
+      expect(requests.every((response) => response.status === 200)).toBe(true);
+      const runtime = new Client({
+        connectionString: process.env.DATABASE_URL,
+      });
+      await runtime.connect();
+      try {
+        expect(
+          (await runtime.query("SELECT id FROM business_profiles")).rows,
+        ).toEqual([]);
+        await runtime.query("BEGIN");
+        await runtime.query(
+          "SELECT set_config('app.user_id',$1,true),set_config('app.workspace_id',$2,true)",
+          [userA, workspaceA],
+        );
+        expect(
+          (await runtime.query("SELECT id FROM business_profiles")).rows,
+        ).toEqual([{ id: profileA }]);
+        await expect(
+          runtime.query(
+            "UPDATE business_profiles SET legal_name='foreign' WHERE id=$1 RETURNING id",
+            [profileB],
+          ),
+        ).resolves.toMatchObject({ rowCount: 0 });
+        await runtime.query("ROLLBACK");
+        expect(
+          (await runtime.query("SELECT id FROM business_profiles")).rows,
+        ).toEqual([]);
+      } finally {
+        await runtime.end();
+      }
+    });
+    it("rejects disabled users and revoked membership with live rows", async () => {
+      await admin.query("UPDATE users SET disabled_at=now() WHERE id=$1", [
+        userA,
+      ]);
+      expect(
+        (
+          await request(app.getHttpServer())
+            .get("/api/v1/auth/session")
+            .set("Authorization", "Bearer " + userA)
+        ).status,
+      ).toBe(401);
+      await admin.query("UPDATE users SET disabled_at=NULL WHERE id=$1", [
+        userA,
+      ]);
+      await admin.query(
+        "UPDATE memberships SET status='disabled' WHERE workspace_id=$1",
+        [workspaceA],
+      );
+      expect(
+        (
+          await request(app.getHttpServer())
+            .get("/api/v1/workspaces/" + workspaceA + "/profile")
+            .set("Authorization", "Bearer " + userA)
+        ).status,
+      ).toBe(404);
+    });
+    it("creates a workspace atomically under the restricted application role", async () => {
+      const result = await request(app.getHttpServer())
+        .post("/api/v1/workspaces")
+        .set("Authorization", "Bearer " + userB)
+        .send({ name: "New workspace", slug: "new-" + randomUUID() });
+      expect(result.status).toBe(201);
+      expect(result.body.name).toBe("New workspace");
+    });
+    it("rejects suspended workspaces against current database state", async () => {
+      await admin.query(
+        "UPDATE workspaces SET status='suspended' WHERE id=$1",
+        [workspaceB],
+      );
+      expect(
+        (
+          await request(app.getHttpServer())
+            .get("/api/v1/workspaces/" + workspaceB + "/profile")
+            .set("Authorization", "Bearer " + userB)
+        ).status,
+      ).toBe(404);
+      await admin.query("UPDATE workspaces SET status='active' WHERE id=$1", [
+        workspaceB,
+      ]);
+    });
+  },
+);

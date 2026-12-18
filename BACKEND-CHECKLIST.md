@@ -16,17 +16,17 @@ Establish NestJS core plumbing, shared contracts, Prisma schema, migrations, RLS
 - [x] Zod schema validation helper and shared DTO contracts (`common/zod-validation.ts`, `common/contracts.ts`)
 - [x] Health check endpoint (`health/health.controller.ts`)
 - [x] Initial Prisma schema for `users`, `workspaces`, `memberships`, `business_profiles` (`apps/api/prisma/schema.prisma`)
-- [ ] Initial PostgreSQL migrations and rollback scripts verified against live PostgreSQL
-- [ ] PostgreSQL Row-Level Security (RLS) policies and tenant session context (`SET LOCAL`) enforced in DB
-- [ ] Redis connection and BullMQ queue/worker foundation for async jobs
-- [ ] Distributed rate limiting and safe `429` (`Retry-After`) handling (fail-closed on sensitive endpoints)
-- [ ] CORS, security headers, body size limits and OpenAPI spec generation
-- [ ] Phase verification and handoff
+- [x] Initial PostgreSQL migrations and rollback scripts verified against live PostgreSQL
+- [x] PostgreSQL Row-Level Security (RLS) policies and tenant session context (`SET LOCAL`) enforced in DB
+- [x] Redis connection and BullMQ queue/worker foundation for async jobs
+- [x] Distributed rate limiting and safe `429` (`Retry-After`) handling (fail-closed on sensitive endpoints)
+- [x] CORS, security headers, body size limits and OpenAPI spec generation
+- [x] Local phase verification and handoff
 
 ### BE-01 evidence and remaining review
 
-- Local `pnpm --filter @buildkit/api lint`, `typecheck`, `build`, `prisma:validate`, `prisma:generate` and 16 unit/in-memory tests (`auth-jwt.spec.ts`, `two-tenant-isolation.spec.ts`, `validation.spec.ts`) exist.
-- Live PostgreSQL, RLS policies, Redis/BullMQ, rate limiting and OpenAPI generation remain pending.
+- Local `pnpm --filter @buildkit/api lint`, `typecheck`, `build`, `prisma:validate`, `prisma:generate` and the original 16 unit/in-memory tests (`auth-jwt.spec.ts`, `two-tenant-isolation.spec.ts`, `validation.spec.ts`) exist.
+- Local PostgreSQL migrations, transaction-local RLS, Redis/BullMQ, fail-closed distributed limits, HTTP controls and generated OpenAPI are now verified. See apps/api/FOUNDATION-LOCAL.md. Hosted Supabase verification remains deferred.
 
 ---
 
@@ -39,7 +39,7 @@ Verify Supabase JWTs, user/membership state, workspace guards and role-based acc
 - [x] Tenant context guard and `@RequireRoles(...)` decorator (`tenancy/tenant-context.ts`)
 - [x] Workspace list/create/get and initial profile get/patch with `ETag` / `If-Match` (`workspaces/workspaces.controller.ts`, `workspaces/workspaces.service.ts`)
 - [x] Studio `/auth`, `/auth/callback` and `/api/workspaces` wired to `apps/api` with verified token forwarding (live Supabase env pending)
-- [ ] Disabled user (`users.disabled_at`) and disabled/revoked membership rejection verified against live DB
+- [x] Disabled user (`users.disabled_at`) and disabled/revoked membership rejection verified against real local PostgreSQL
 - [x] User provisioning / first-login sync (`users` row upsert on valid Supabase token in `GET /auth/session`)
 - [ ] Live Supabase project + PostgreSQL integration tests (expired tokens, wrong audience/issuer, revoked sessions, cross-tenant denial)
 - [ ] Phase verification and handoff
@@ -240,3 +240,12 @@ The implementation and wiring order is recorded in [API-INTEGRATION-PLAN.md](API
 BE-08 binary PDF/XLSX extraction currently requires supplied parsed rows or OCR output. The Redis/BullMQ worker and distributed limits remain pending. Existing upload and structured extraction implementation does not close those live processing gates.
 
 Completed backend and frontend integration stages are to be merged into `development` and verified together. Push remains an owner action. No combined development readiness is claimed by this audit.
+
+### BE-01/02 local foundation completion evidence
+
+- Real PostgreSQL 17.9 applies all three migrations. Restricted runtime-role tests cover two tenants, pooled context isolation, disabled users, revoked memberships, suspended workspaces and atomic workspace creation.
+- Migration SQL rollback was rehearsed transactionally on a separate empty local database. Full backup/restore remains BE-15.
+- Redis 7.4.8 tests cover shared limiter state, safe 429 Retry-After, refused connections, and BullMQ job execution/deduplication. Existing Redis 5 remains untouched.
+- Local configuration files were generated with different random app/migration passwords and are Git-ignored. Hosted Supabase credentials remain blank by owner instruction.
+- Typecheck, lint, build, Prisma validation and all 49 local backend tests passed. Production dependency audit reported no findings. The combined suite includes real-service tests and existing in-memory regressions.
+- Runtime rejects owner, superuser and BYPASSRLS database connections. Narrow migration-owned policy functions do not grant those privileges to the application.

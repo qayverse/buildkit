@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum WorkspaceStatus {
@@ -64,14 +65,15 @@ model User {
 }
 
 model Workspace {
-  id                  String             @id @db.Uuid
+  id                  String              @id @db.Uuid
+  createdByUserId     String?             @map("created_by_user_id") @db.Uuid
   name                String
-  slug                String             @unique
-  status              WorkspaceStatus    @default(active)
-  planTier            PlanTier           @default(free) @map("plan_tier")
-  deletionRequestedAt DateTime?          @map("deletion_requested_at") @db.Timestamptz(6)
-  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  slug                String              @unique
+  status              WorkspaceStatus     @default(active)
+  planTier            PlanTier            @default(free) @map("plan_tier")
+  deletionRequestedAt DateTime?           @map("deletion_requested_at") @db.Timestamptz(6)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   memberships         Membership[]
   businessProfile     BusinessProfile?
   discoverySessions   DiscoverySession[]
@@ -149,13 +151,13 @@ model DiscoverySession {
 }
 
 model Widget {
-  id              String       @id @db.Uuid
-  workspaceId     String       @map("workspace_id") @db.Uuid
-  createdByUserId String       @map("created_by_user_id") @db.Uuid
-  name            String
-  slug            String
-  templateId      String       @map("template_id")
-  templateVersion String       @map("template_version")
+  id                  String       @id @db.Uuid
+  workspaceId         String       @map("workspace_id") @db.Uuid
+  createdByUserId     String       @map("created_by_user_id") @db.Uuid
+  name                String
+  slug                String
+  templateId          String       @map("template_id")
+  templateVersion     String       @map("template_version")
   status              WidgetStatus @default(draft)
   publishedVersionId  String?      @map("published_version_id") @db.Uuid
   allowedEmbedOrigins Json         @default("[]") @map("allowed_embed_origins")
@@ -247,14 +249,14 @@ model TemplateFavorite {
 }
 
 model RateCard {
-  id              String            @id @db.Uuid
-  workspaceId     String            @map("workspace_id") @db.Uuid
+  id              String   @id @db.Uuid
+  workspaceId     String   @map("workspace_id") @db.Uuid
   name            String
-  sourceType      String            @map("source_type")
-  currentVersion  Int               @default(0) @map("current_version")
-  createdByUserId String            @map("created_by_user_id") @db.Uuid
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sourceType      String   @map("source_type")
+  currentVersion  Int      @default(0) @map("current_version")
+  createdByUserId String   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   versions  RateCardVersion[]

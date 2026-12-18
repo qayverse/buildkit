@@ -9,9 +9,11 @@ import { PublishingModule } from './publishing/publishing.module';
 import { RuntimeModule } from './runtime/runtime.module';
 import { WidgetsModule } from './widgets/widgets.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
+import { InfrastructureModule } from './infrastructure/infrastructure.module';
 
 @Module({
   imports: [
+    InfrastructureModule,
     PrismaModule,
     AuthModule,
     AuthoringModule,
