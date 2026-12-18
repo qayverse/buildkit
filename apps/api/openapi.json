@@ -681,6 +681,116 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/billing": {
+      "get": {
+        "operationId": "BillingController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      },
+      "post": {
+        "operationId": "BillingController_command",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/checkout": {
+      "post": {
+        "operationId": "BillingController_checkout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/portal": {
+      "post": {
+        "operationId": "BillingController_portal",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/sessions/{id}": {
+      "get": {
+        "operationId": "BillingController_session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/sessions/{id}/complete": {
+      "post": {
+        "operationId": "BillingController_complete",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/invoices/{id}": {
+      "get": {
+        "operationId": "BillingController_invoice",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/webhooks/billing/{provider}": {
+      "post": {
+        "operationId": "BillingWebhookController_receive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BillingWebhook"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/leads": {
       "get": {
         "operationId": "CrmController_list",

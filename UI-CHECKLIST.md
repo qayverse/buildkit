@@ -414,3 +414,14 @@ Connected saved tools are available from the authenticated workspace sidebar. Th
 - [ ] Hosted Supabase/Storage/Resend and previously postponed manual screen-reader listening remain pending by owner instruction. These are not reported as passed.
 
 BE-12 local scope is closed. BE-13 has not started; the owner handles pushes.
+
+
+## UI-13 connected BE-13 follow-up
+
+- [x] Existing premium billing screens now load real workspace plans, limits, usage and invoice history, with owner-only API authorization.
+- [x] Explicit local checkout/portal supports signed settlement, payment failure/recovery, cancellation/resume, scheduled downgrade and invoice download without collecting card data.
+- [x] Plan values/restrictions are centrally configured; API quota errors guide owners to workspace billing. Local sandbox and unavailable hosted-provider states are explicit.
+- [x] Production browser acceptance passed for upgrade consent, settlement, invoice download, cancel/resume, scheduled downgrade, preserved drafts and a 390px viewport. All three previous billing UI regressions passed.
+- [ ] Hosted Polar credentials/product setup and live payment/webhook verification remain pending. Existing hosted Supabase and manual screen-reader deferrals are unchanged.
+
+BE-14 is not started. Final combined development evidence is recorded in BACKEND-CHECKLIST.md.

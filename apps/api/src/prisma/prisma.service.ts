@@ -70,7 +70,7 @@ export class PrismaService
     const identity = databaseIdentity.getStore() ?? emptyIdentity();
     return super.$transaction(
       async (tx) => {
-        await tx.$queryRaw`SELECT set_config('app.user_id', ${identity.userId}, true), set_config('app.workspace_id', ${identity.workspaceId}, true), set_config('app.public_slug', ${identity.publicSlug}, true), set_config('app.token_hash', ${identity.tokenHash}, true), set_config('app.idempotency_key', ${identity.idempotencyKey}, true)`;
+        await tx.$queryRaw`SELECT set_config('app.user_id', ${identity.userId}, true), set_config('app.workspace_id', ${identity.workspaceId}, true), set_config('app.public_slug', ${identity.publicSlug}, true), set_config('app.token_hash', ${identity.tokenHash}, true), set_config('app.idempotency_key', ${identity.idempotencyKey}, true), set_config('app.billing_allow_fixtures', ${process.env.NODE_ENV === "production" ? "false" : "true"}, true)`;
         return this.transactions.run(tx, () => callback(tx));
       },
       { maxWait: 3000, timeout: 10000 },

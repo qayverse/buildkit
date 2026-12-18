@@ -95,6 +95,11 @@ model Workspace {
   webhookEndpoints        WebhookEndpoint[]
   webhookDeliveries       WebhookDelivery[]
   aiUsageEvents           AiUsageEvent[]
+  subscription            BillingSubscription?
+  billingOperations       BillingOperation[]
+  billingInvoices         BillingInvoice[]
+  billingUsage            BillingUsage[]
+  localBillingState       LocalBillingState?
 
   @@map("workspaces")
 }
@@ -507,6 +512,7 @@ model TeamInvitation {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([workspaceId, createdAt])
+  @@index([deliveryStatus, nextAttemptAt], map: "team_invitations_delivery_due")
   @@map("team_invitations")
 }
 
@@ -570,4 +576,115 @@ model DataDeletionRequest {
 
   @@index([userId, createdAt])
   @@map("data_deletion_requests")
+}
+
+model BillingPlan {
+  id          PlanTier @id
+  name        String
+  description String
+  currency    String
+  monthly     Int
+  yearly      Int
+  features    Json
+  limits      Json
+  fixture     Boolean  @default(false)
+
+  @@map("billing_plans")
+}
+
+model BillingSubscription {
+  id                 String    @id @db.Uuid
+  workspaceId        String    @unique @map("workspace_id") @db.Uuid
+  provider           String
+  customerRef        String?   @map("customer_ref")
+  subscriptionRef    String?   @unique @map("subscription_ref")
+  planId             PlanTier  @default(free) @map("plan_id")
+  interval           String    @default("monthly")
+  status             String    @default("free")
+  currentPeriodStart DateTime? @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime? @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd  Boolean   @default(false) @map("cancel_at_period_end")
+  pendingPlanId      PlanTier? @map("pending_plan_id")
+  graceEndsAt        DateTime? @map("grace_ends_at") @db.Timestamptz(6)
+  providerVersion    BigInt    @default(0) @map("provider_version")
+  revision           Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([status, currentPeriodEnd], map: "billing_subscription_status_period")
+  @@map("billing_subscriptions")
+}
+
+model BillingOperation {
+  id             String    @id @db.Uuid
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  idempotencyKey String    @map("idempotency_key") @db.Uuid
+  requestHash    String    @map("request_hash")
+  action         String
+  payload        Json
+  status         String    @default("created")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, status, expiresAt], map: "billing_pending_sessions")
+  @@map("billing_operations")
+}
+
+model BillingInvoice {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  providerRef String    @unique @map("provider_ref")
+  amount      Int
+  currency    String
+  status      String
+  planId      PlanTier  @map("plan_id")
+  interval    String
+  issuedAt    DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([workspaceId, issuedAt, id])
+  @@map("billing_invoices")
+}
+
+model BillingWebhookReceipt {
+  id          String   @id @db.Uuid
+  workspaceId String?  @map("workspace_id") @db.Uuid
+  provider    String
+  eventRef    String   @map("event_ref")
+  payloadHash String   @map("payload_hash")
+  status      String
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@unique([provider, eventRef])
+  @@index([workspaceId, processedAt], map: "billing_receipts_workspace_processed")
+  @@map("billing_webhook_receipts")
+}
+
+model BillingUsage {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  periodStart DateTime  @map("period_start") @db.Date
+  metric      String
+  quantity    Int       @default(0)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([workspaceId, periodStart, metric])
+  @@map("billing_usage")
+}
+
+model LocalBillingState {
+  id          String    @id @db.Uuid
+  workspaceId String    @unique @map("workspace_id") @db.Uuid
+  reference   String    @unique
+  snapshot    Json
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("local_billing_states")
 }

@@ -6,7 +6,7 @@ Audited backend commit `fc8d74d`. The backend worktree was clean at inspection. 
 
 Frontend delivery is on `frontend` through `4223861`, with its changes included in local `main`. The backend branch contains BE-03 through BE-10 commits beyond its shared baseline. Keep changes on the owning branch and integrate both into `development` after the backend and wiring gates below pass. Push remains an owner action.
 
-## Current backend status
+## Backend status at the original audit
 
 | Phase | Implemented code                                                                                         | Remaining work                                                                                                              |
 | ----- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -121,4 +121,9 @@ Connected Settings at `/workspaces/settings?workspace=<uuid>` uses the backend f
 Delivery reuses the restricted BE-11 worker and outbox capabilities. Digests schedule once per completed weekly period, invitation reissue invalidates old tokens, webhook HMAC retries are bounded, and confirmed cleanup removes scoped records/private files while retaining a durable receipt. See [BE12-LOCAL.md](apps/api/BE12-LOCAL.md) for endpoint behavior, resource bounds, key handling and migration/rollback notes. Hosted verification remains deferred. BE-13 is not started.
 
 
-INT-08 local acceptance is complete: backend `ddc2776` and frontend `b858edd` were merged into development; merged builds and the extended production browser Settings journey passed. Evidence is recorded in [BACKEND-CHECKLIST.md](BACKEND-CHECKLIST.md#be-12--int-08-local-closure). Hosted checks remain deferred. Stop here before INT-09 / BE-13.
+INT-08 local acceptance is complete: backend `ddc2776` and frontend `b858edd` were merged into development; merged builds and the extended production browser Settings journey passed. Evidence is recorded in [BACKEND-CHECKLIST.md](BACKEND-CHECKLIST.md#be-12--int-08-local-closure). Hosted checks remain deferred. INT-08 closed first; the owner subsequently authorized INT-09 / BE-13 below.
+
+
+### INT-09 / BE-13 local billing
+
+Owner-authorized Polar billing uses shared server plans, atomic allocation quotas, owner-only checkout/portal sessions, signed durable webhook reconciliation, explicit local sandbox transitions and env-controlled catalogue configuration. The existing premium billing UI now uses workspace APIs, actual usage, consent, invoices, cancellation/resume and scheduled downgrade. Dashboard quota constants have been replaced by the common entitlement source. See [BE13-LOCAL.md](apps/api/BE13-LOCAL.md). Hosted Polar verification requires credentials/product configuration and remains separate; never silently replace a real payment with local success. Stop after BE-13 before INT-10 / BE-14.
