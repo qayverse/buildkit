@@ -122,6 +122,7 @@ function Editor({
       <nav>
         <Link href="/">Dashboard</Link>
         <Link href="/workspaces">Switch workspace</Link>
+        <Link href="/billing">Plans &amp; billing</Link>
       </nav>
       <div className="lib-head">
         <div>

@@ -334,20 +334,25 @@ Workspace settings is available from the dashboard at /settings. The device prof
 
 Verify signed webhooks, reordered events, paid entitlements, cancellation and preserved drafts in sandbox.
 
-- [ ] Plan information
-- [ ] Pricing comparison
-- [ ] Monthly and yearly switch
-- [ ] Upgrade modal
-- [ ] Feature paywalls
-- [ ] Usage warnings
-- [ ] Checkout
-- [ ] Payment methods
-- [ ] Billing history
-- [ ] Invoice downloads
-- [ ] Cancellation
-- [ ] Downgrade
-- [ ] Failed payment recovery
-- [ ] Phase verification and handoff
+- [x] Plan information
+- [x] Pricing comparison
+- [x] Monthly and yearly switch
+- [x] Upgrade modal
+- [x] Upgrade and capacity request UI
+- [x] Usage warnings
+- [x] Secure checkout handoff UI
+- [x] Payment method summary and portal handoff
+- [x] Billing history
+- [x] Invoice download links from billing responses
+- [x] Cancellation
+- [x] Downgrade
+- [x] Failed payment recovery
+- [x] Local UI verification and handoff
+
+- [ ] Live checkout, subscription entitlements and feature enforcement
+- [ ] Signed webhooks, payment provider sandbox and reordered-event verification
+
+Open /billing from Workspace settings. Plan prices, limits, payment summaries and invoice links come from a validated billing response. No price catalogue is assumed for production. Monthly and annual totals are supplied by the service. Change requests carry an idempotency key and the subscription revision. Client redirect success does not grant a plan. The unconfigured local endpoint returns 503. Tests use labelled fixture plans to verify confirmation, redirects, cancellation state and unavailable-service feedback. Hosted provider setup and integration are deferred by the owner.
 
 ## UI-14 · Platform administration
 
