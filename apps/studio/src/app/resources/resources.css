@@ -1,0 +1,91 @@
+.resource-drop {
+  padding: 36px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px dashed #9a8dd1;
+  background: linear-gradient(150deg, #f3efff, white);
+  text-align: center;
+}
+.resource-drop > svg {
+  color: var(--purple);
+  width: 36px;
+  height: 36px;
+}
+.resource-drop input {
+  max-width: 100%;
+}
+.resource-compare {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr 2fr;
+  margin-block: 20px;
+}
+.resource-compare pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  background: var(--bg);
+  padding: 16px;
+}
+.resource-table {
+  overflow: auto;
+}
+.resource-table table {
+  width: 100%;
+  min-width: 380px;
+}
+.resource-table input {
+  width: 100%;
+  min-width: 70px;
+}
+.resource-table th,
+.resource-table td {
+  padding: 7px;
+}
+.resources li {
+  margin-block: 8px;
+}
+.resources textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.resources fieldset {
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 12px;
+  margin-block: 16px;
+}
+.resources output {
+  display: block;
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.resources label {
+  margin-block: 10px;
+}
+.resources input[type="checkbox"] {
+  flex: none;
+}
+.resources .lib-card > button {
+  margin-block: 12px;
+}
+@media (max-width: 700px) {
+  .resource-compare {
+    grid-template-columns: 1fr;
+  }
+  .resource-drop {
+    padding: 22px;
+  }
+  .resources .heading {
+    display: grid;
+  }
+  .resources .lib-head > svg {
+    display: none;
+  }
+}

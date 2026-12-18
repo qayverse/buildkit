@@ -1,3 +1,4 @@
+import { validCards } from "./resources/data";
 import {
   Sun,
   Calculator,
@@ -69,6 +70,7 @@ export const initial = {
 };
 export type Draft = typeof initial & { currency?: string };
 export type Tool = Draft & {
+  rateSource?: { card: string; version: string; row: string };
   rules?: import("./rules/engine").Rules;
   builder?: import("./builder/document").Document;
   archived?: boolean;
@@ -149,7 +151,10 @@ export const defaults = {
   started: false,
   samples: true,
 };
-export type Workspace = typeof defaults & { favorites?: number[] };
+export type Workspace = typeof defaults & {
+  favorites?: number[];
+  rateCards?: import("./resources/data").RateCard[];
+};
 export function readWorkspace(): Workspace {
   const raw = localStorage.getItem(storageKey);
   if (!raw) return defaults;
@@ -167,6 +172,7 @@ export function readWorkspace(): Workspace {
     (data.favorites !== undefined &&
       (!Array.isArray(data.favorites) ||
         data.favorites.some((i) => !Number.isInteger(i) || !templates[i]))) ||
+    (data.rateCards !== undefined && !validCards(data.rateCards)) ||
     typeof data.business !== "string" ||
     typeof data.industry !== "string" ||
     typeof data.samples !== "boolean" ||

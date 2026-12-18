@@ -98,6 +98,7 @@ export function Dashboard({
   const nav = (
     <>
       <Brand />
+      <a href="/resources">Device resources</a>
       <a href="/workspaces" className="workspace">
         <span className="tile">
           <Building2 />
