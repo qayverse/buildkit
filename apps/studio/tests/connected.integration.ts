@@ -159,3 +159,95 @@ test("Connected template library persists favorites and the complete tool lifecy
     page.getByRole("heading", { name: "Renamed quote (Copy)", exact: true }),
   ).toBeVisible();
 });
+
+test("Canonical builder autosaves, restores checkpoints and protects stale drafts", async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("Builder workspace");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/workspace=/);
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  const created = await page.request.post(
+    "/api/workspaces/" + workspace + "/widgets",
+    {
+      headers: { Origin: "http://127.0.0.1:3097" },
+      data: {
+        source: "template",
+        templateId: "printing-quote",
+        name: "Builder quote",
+        slug: "builder-" + crypto.randomUUID(),
+      },
+    },
+  );
+  expect(created.status()).toBe(201);
+  const tool = await created.json();
+  await page.goto(
+    "/workspaces/builder?workspace=" + workspace + "&tool=" + tool.id,
+  );
+  await page
+    .getByRole("button", { name: "Quantity (copies)", exact: true })
+    .click();
+  await page
+    .getByLabel("Question label", { exact: true })
+    .fill("Print quantity");
+  await expect(page.getByRole("status")).toHaveText("All changes saved");
+  await page
+    .getByRole("button", { name: "Save checkpoint", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toHaveText("Checkpoint saved");
+  await page
+    .getByRole("combobox", { name: "Editor section", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Rules", exact: true }).click();
+  await page
+    .locator("summary")
+    .filter({ hasText: /^pricing$/ })
+    .click();
+  await page.getByLabel("Unit Rate", { exact: true }).fill("2");
+  await expect(page.getByRole("status")).toHaveText("All changes saved");
+
+  await page
+    .getByRole("combobox", { name: "Editor section", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Sample customer", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Calculate sample", exact: true })
+    .click();
+  await expect(page.locator("output")).toHaveText("$210.00");
+  const url = "/api/workspaces/" + workspace + "/widgets/" + tool.id;
+  const latest = await (await page.request.get(url)).json();
+  const concurrent = await page.request.patch(url + "/draft", {
+    headers: {
+      Origin: "http://127.0.0.1:3097",
+      "If-Match": '"' + latest.revision + '"',
+    },
+    data: { ...latest.config, currency: "EUR" },
+  });
+  expect(concurrent.status()).toBe(200);
+  await page
+    .getByRole("combobox", { name: "Editor section", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Appearance", exact: true }).click();
+  await page.getByLabel("Currency", { exact: true }).fill("GBP");
+  await expect(
+    page.getByRole("heading", { name: "A newer draft exists", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Load latest saved version", exact: true })
+    .click();
+  await expect(page.getByLabel("Currency", { exact: true })).toHaveValue("EUR");
+  await page
+    .getByRole("combobox", { name: "Editor section", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Versions", exact: true }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Restore version 1", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toHaveText("Checkpoint restored");
+});

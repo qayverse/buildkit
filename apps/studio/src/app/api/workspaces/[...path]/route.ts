@@ -17,11 +17,22 @@ async function forward(
         (uuid.test(id) &&
           ((path.length === 3 && ["GET", "DELETE"].includes(method)) ||
             (path.length === 4 &&
-              ((["simulate", "duplicate", "archive", "restore"].includes(
-                action,
-              ) &&
+              (([
+                "simulate",
+                "duplicate",
+                "archive",
+                "restore",
+                "checkpoints",
+                "validate-rules",
+              ].includes(action) &&
                 method === "POST") ||
-                (action === "rename" && method === "PATCH"))))))) ||
+                (["rename", "draft"].includes(action) &&
+                  method === "PATCH"))) ||
+            (path.length === 6 &&
+              action === "checkpoints" &&
+              /^[1-9]\d{0,5}$/.test(path[4]) &&
+              path[5] === "restore" &&
+              method === "POST"))))) ||
       (resource === "templates" &&
         ((path.length === 3 && id === "favorites" && method === "GET") ||
           (path.length === 4 &&
@@ -47,7 +58,8 @@ async function forward(
       (resource === "discovery-sessions" && id) ||
       (resource === "widgets" &&
         id &&
-        !["simulate", "duplicate"].includes(action ?? ""))
+        !["simulate", "duplicate", "validate-rules"].includes(action ?? "") &&
+        !(action === "checkpoints" && path.length === 4))
     ) {
       const revision = headers.get("if-match");
       if (!revision || !/^"[1-9]\d*"$/.test(revision)) return reply({}, 428);
@@ -85,7 +97,7 @@ async function forward(
       return reply({}, 502);
     if (
       resource === "widgets" &&
-      action !== "simulate" &&
+      !["simulate", "validate-rules", "checkpoints"].includes(action) &&
       method !== "DELETE" &&
       !(payload.items ?? [payload]).every(
         (item: { workspaceId?: string }) => item.workspaceId === workspace,
