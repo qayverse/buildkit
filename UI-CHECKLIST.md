@@ -301,29 +301,34 @@ My tools links to Leads and Analytics. The local widget records one view, start,
 
 Test role changes, last owner, tenant isolation, overrides, secret handling and deletion. Profile changes require review before repricing.
 
-- [ ] Business name
-- [ ] Central business profile (FR-22)
-- [ ] Logo and branding
-- [ ] Business contacts
-- [ ] Business addresses
-- [ ] Currency and tax preferences
-- [ ] Reusable business facts
-- [ ] Multiple workspaces
-- [ ] Team invitations
-- [ ] Roles and permissions
-- [ ] Member management
-- [ ] Workspace activity logs
-- [ ] Personal profile
-- [ ] Password and security
-- [ ] Notification preferences
-- [ ] Language preferences
-- [ ] Appearance preferences
-- [ ] WhatsApp integration
-- [ ] Email configuration
-- [ ] Webhooks
-- [ ] Data export
-- [ ] Account deletion
-- [ ] Phase verification and handoff
+- [x] Business name
+- [x] Central business profile (FR-22)
+- [x] Logo and branding
+- [x] Business contacts
+- [x] Business addresses
+- [x] Currency and tax preferences
+- [x] Reusable business facts
+- [x] Multiple workspaces
+- [x] Local team invitation preparation
+- [x] Local role configuration and last-owner protection
+- [x] Member management
+- [x] Local configuration activity log
+- [x] Personal profile
+- [x] Password and security
+- [x] Notification preferences
+- [x] Language preferences
+- [x] Appearance preferences
+- [x] WhatsApp connection configuration
+- [x] Email sender configuration
+- [x] Webhook URL configuration
+- [x] Data export
+- [x] Account deletion confirmation and unavailable-service feedback
+- [x] Local UI verification and handoff
+
+- [ ] Hosted invitations, membership authorization, delivery and account deletion
+- [ ] Server audit records, webhook signatures and tenant isolation verification
+
+Workspace settings is available from the dashboard at /settings. The device profile stores business details, logo, branding, reusable facts and preferences. Profile changes do not reprice existing drafts. Team changes configure the local workspace only, with last-active-owner checks and duplicate invitation prevention. Account recovery links reuse the authentication flow. Multiple authenticated workspaces use the existing directory. Dark appearance and RTL preferences apply to this settings screen. Integration details remain unverified until APIs are connected. JSON exports contain the local workspace configuration and should be handled as private data.
 
 ## UI-13 · Subscriptions, billing and paywalls
 

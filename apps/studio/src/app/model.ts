@@ -153,6 +153,7 @@ export const defaults = {
   samples: true,
 };
 export type Workspace = typeof defaults & {
+  configuration?: import("./settings/configuration").Configuration;
   favorites?: number[];
   rateCards?: import("./resources/data").RateCard[];
 };
