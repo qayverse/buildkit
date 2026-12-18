@@ -1,3 +1,4 @@
+import { Client } from "pg";
 import "reflect-metadata";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -27,7 +28,11 @@ async function main(): Promise<void> {
     alg: "ES256",
     use: "sig",
   };
-  const users = ["owner@example.test", "other@example.test"].map((email) => ({
+  const users = [
+    "owner@example.test",
+    "other@example.test",
+    "admin@example.test",
+  ].map((email) => ({
     id: randomUUID(),
     email,
     aud: "authenticated",
@@ -61,9 +66,45 @@ async function main(): Promise<void> {
             : undefined;
         if (!user)
           return reply({ message: "Invalid fixture credentials" }, 400);
+        if (user.email === "admin@example.test") {
+          const admin = new Client({
+            connectionString: process.env.DIRECT_URL,
+          });
+          await admin.connect();
+          try {
+            await admin.query("BEGIN");
+            await admin.query(
+              "INSERT INTO users(id,email,updated_at) VALUES($1,$2,now()) ON CONFLICT(id) DO NOTHING",
+              [user.id, user.email],
+            );
+            await admin.query(
+              "INSERT INTO buildkit_private.platform_admins(user_id,role) VALUES($1,'operator') ON CONFLICT(user_id) DO NOTHING",
+              [user.id],
+            );
+            await admin.query(
+              "UPDATE buildkit_private.support_grants SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
+              [user.id],
+            );
+            const scope = await admin.query<{ id: string }>(
+              "SELECT id FROM workspaces WHERE created_by_user_id=$1 ORDER BY created_at DESC LIMIT 1",
+              [users[0].id],
+            );
+            await admin.query(
+              "INSERT INTO buildkit_private.support_grants(id,user_id,workspace_ids,reason,expires_at) VALUES($1,$2,$3,'Isolated signed-auth browser verification',now()+interval '1 hour')",
+              [randomUUID(), user.id, scope.rows.map((row) => row.id)],
+            );
+            await admin.query("COMMIT");
+          } catch (error) {
+            await admin.query("ROLLBACK");
+            throw error;
+          } finally {
+            await admin.end();
+          }
+        }
         const token = await new SignJWT({
           email: user.email,
           role: "authenticated",
+          aal: user.email === "admin@example.test" ? "aal2" : "aal1",
         })
           .setProtectedHeader({ alg: "ES256", kid: "local-only" })
           .setSubject(user.id)

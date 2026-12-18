@@ -1,6 +1,46 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/admin": {
+      "get": {
+        "operationId": "AdminController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_post",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "AuthController_getSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/data/export": {
       "get": {
         "operationId": "WorkspaceDataController_export",
@@ -952,20 +992,6 @@
         },
         "tags": [
           "Unsubscribe"
-        ]
-      }
-    },
-    "/api/v1/auth/session": {
-      "get": {
-        "operationId": "AuthController_getSession",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Auth"
         ]
       }
     },

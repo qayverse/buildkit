@@ -327,15 +327,27 @@ model DocumentUploadJob {
   @@map("document_upload_jobs")
 }
 
+model SystemTemplatePublication {
+  id        String   @id
+  enabled   Boolean  @default(true)
+  revision  Int      @default(1)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_template_publications")
+}
+
 model AiUsageEvent {
-  id          String   @id @db.Uuid
-  workspaceId String   @map("workspace_id") @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
-  action      String
-  creditsUsed Int      @default(1) @map("credits_used")
-  model       String
-  status      String   @default("succeeded")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  inputTokens         Int?     @map("input_tokens")
+  outputTokens        Int?     @map("output_tokens")
+  estimatedCostMicros BigInt?  @map("estimated_cost_micros")
+  id                  String   @id @db.Uuid
+  workspaceId         String   @map("workspace_id") @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  action              String
+  creditsUsed         Int      @default(1) @map("credits_used")
+  model               String
+  status              String   @default("succeeded")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 

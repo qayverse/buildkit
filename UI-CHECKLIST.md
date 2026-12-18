@@ -428,3 +428,14 @@ BE-14 is not started. Final combined development evidence is recorded in BACKEND
 
 
 BE-13 combined development acceptance passed on `6537f5c` with backend `602be1b` and frontend `2726ca4`: production builds and connected billing browser test (1 passed, 18.8 seconds). Hosted payment verification and existing manual/hosted deferrals remain pending. BE-14 is not started.
+
+
+## UI-14 connected BE-14 follow-up
+
+- [x] Existing premium administration screens connect to real scoped admin APIs with server-verified MFA, DB platform roles and expiring support grants.
+- [x] Inspect users/workspaces/subscriptions, suspend/restore within scope, activate/retire system templates, view recorded usage/estimated costs, audit history and live queue/system status. Subscription inspection stays read-only.
+- [x] Same-origin BFF, enrolled TOTP challenge, bounded requests, loading/denied/error/success states and automatic expiry hiding are implemented. Shared controls/tokens/styles are reused; long IDs and tables remain contained on mobile.
+- [x] Source production browser acceptance passed (1 test, 39.4 seconds); all 3 existing UI-14 regressions passed (7.2 seconds), including axe and 320px accessibility/responsiveness. The connected journey covers 390px layout, denial, actual scope/role, suspend/restore, template changes, audit and CSRF denial.
+- [ ] Hosted Supabase MFA enrollment/challenge and prior hosted/manual screen-reader deferrals remain pending. No hosted readiness claim.
+
+Final combined development verification follows in BACKEND-CHECKLIST.md. BE-15 is not started.

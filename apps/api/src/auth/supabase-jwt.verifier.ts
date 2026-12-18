@@ -81,6 +81,7 @@ export class SupabaseJwtVerifier {
           : null;
 
       return {
+        assuranceLevel: payload.aal === "aal2" ? "aal2" : "aal1",
         userId: subResult.data,
         email,
         expiresAt: new Date(payload.exp * 1000).toISOString(),
