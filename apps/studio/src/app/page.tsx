@@ -117,7 +117,10 @@ export default function Dashboard() {
       : data.started
         ? Math.min(data.draft.step, 2)
         : 0;
-  const items = [...data.tools, ...(data.samples ? examples : [])];
+  const items = [
+    ...data.tools.filter((t) => !t.archived),
+    ...(data.samples ? examples : []),
+  ];
   const visible = items.filter(
     (t) =>
       t.name.toLowerCase().includes(query.trim().toLowerCase()) &&
@@ -278,7 +281,11 @@ export default function Dashboard() {
           ) : (
             <div className="heading">
               <h1>{sections[section]}</h1>
-              {section === 1 && action}
+              {section === 1 && (
+                <Link className="primary" href="/tools">
+                  Manage tools
+                </Link>
+              )}
             </div>
           )}
           {(section === 0 || section === 2) && <Insights rows={activity} />}
@@ -476,6 +483,11 @@ export default function Dashboard() {
                 Browse templates <ArrowRight />
               </button>
             </section>
+          )}
+          {section === 4 && (
+            <Link className="primary" href="/library">
+              Open template library
+            </Link>
           )}
           {section === 4 && (
             <div className="choices">

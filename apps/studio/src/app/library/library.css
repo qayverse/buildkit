@@ -1,0 +1,80 @@
+.lib {
+  max-width: 1120px;
+  margin: auto;
+  padding: clamp(18px, 4vw, 54px);
+  min-height: 100dvh;
+}
+.lib nav,
+.lib-filters,
+.lib-head,
+.lib-actions {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block: 20px;
+}
+.lib nav a,
+.lib-card button:not(.primary) {
+  color: var(--purple);
+}
+.lib-head {
+  background: linear-gradient(115deg, #eeeaff, #f6f5ff);
+  border: 1px solid var(--border);
+  padding: clamp(20px, 4vw, 42px);
+  border-radius: 20px;
+  justify-content: space-between;
+}
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+.lib-card {
+  padding: 22px;
+  margin-block: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lib-card p,
+.lib-head p {
+  margin-block: 8px 16px;
+  color: var(--muted);
+}
+.lib-card i {
+  background: var(--soft);
+  color: var(--purple);
+  border-radius: 12px;
+  padding: 10px;
+}
+.lib-card small {
+  color: var(--muted);
+}
+.lib button[aria-pressed="true"] {
+  color: var(--purple);
+  background: var(--soft);
+}
+.lib label {
+  display: grid;
+  gap: 4px;
+}
+.lib label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.lib input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.lib-list {
+  display: grid;
+  gap: 8px;
+}
+.lib .heading {
+  flex-wrap: wrap;
+}
+.lib button:focus-visible,
+.lib a:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
