@@ -214,7 +214,7 @@ Provide minimum internal admin controls, observability and abuse/suspension tool
 - [x] Global template catalogue management (publish/deprecate system templates)
 - [x] AI usage, token cost and provider health monitoring endpoints
 - [x] Queue depth, dead-letter job inspection and system health endpoints
-- [ ] Phase verification and handoff
+- [x] Local phase verification and handoff (hosted MFA/provider verification remains pending)
 
 ---
 
@@ -299,3 +299,11 @@ The owner approved Polar.sh plus a provider-neutral, explicitly local signed-eve
 Owner authorized local BE-14 and frontend wiring, with no BE-15 work. Separate support/operator identities require verified signed aal2 and an explicit expiring DB grant; owner membership never grants administration. Scoped workspace/user suspension and safe restoration, template activation/retirement, audit/idempotency/revision protection, AI token metadata/optional configured-rate cost estimates and three-queue health/failure inspection are implemented. See [BE14-LOCAL.md](apps/api/BE14-LOCAL.md) for contracts, boundaries, limits, local setup/env, migrations and rollback.
 
 Backend full local suite: 96 tests / 24 files passed (317.33 seconds); final focused admin/Redis/provider-telemetry suite: 11 tests / 3 files passed (54.28 seconds). Signed MFA, absent/expired/revoked grants, foreign workspace denial, normal tenant isolation, private-table denial, concurrent replay, stale revisions, user/workspace recovery, template preservation and separate admin 429 limits are covered. All 22 migrations passed isolated rollback rehearsal. API lint/types/build and OpenAPI export passed. Final combined handoff remains pending until the production browser/build checks complete.
+
+
+### BE-14 / INT-10 local closure
+
+- Backend `ba00963` and frontend `1f134d2` are merged into development (`16912a3`). Merged Prisma generation, API build and Studio production build passed. The merged signed-auth administration journey passed (1 test, 16.2 seconds), including real scoped suspension/restore, template retirement/reactivation, audit, same-origin denial and a 390px viewport.
+- Backend evidence: 96 tests / 24 files passed; final focused checks: 11 tests / 3 files passed. Source browser acceptance passed; all 3 existing UI-14 regressions passed, including axe and 320px layout. Actual mobile overflow found during acceptance was fixed and retested without weakening assertions or increasing timeouts. All 22 migrations passed the isolated rollback rehearsal. Changed-file credential-pattern scan and final diff checks passed.
+- Local API health returned 200 and the restricted delivery worker was restored. Existing premium components/styles were reused; no dependencies or infrastructure providers were added. Snapshot/query/job bounds and connection cleanup are documented; no production latency or bundle-budget claim is made.
+- Hosted Supabase MFA enrollment/challenge, actual hosted provider verification and prior hosted/manual screen-reader deferrals remain pending. Local signed fixtures are not hosted MFA verification. BE-15 is not started; no push was made.

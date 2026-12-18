@@ -439,3 +439,6 @@ BE-13 combined development acceptance passed on `6537f5c` with backend `602be1b`
 - [ ] Hosted Supabase MFA enrollment/challenge and prior hosted/manual screen-reader deferrals remain pending. No hosted readiness claim.
 
 Final combined development verification follows in BACKEND-CHECKLIST.md. BE-15 is not started.
+
+
+BE-14 combined development acceptance passed on `16912a3`: backend `ba00963`, frontend `1f134d2`, merged production builds and connected admin browser journey (1 passed, 16.2 seconds). Existing admin UI tests include axe and responsive checks; long real IDs/health tables are contained at 390px. Hosted MFA/provider and prior manual checks remain pending. BE-15 is not started.
