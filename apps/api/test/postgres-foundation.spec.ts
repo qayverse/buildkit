@@ -3,9 +3,11 @@ import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { Client } from "pg";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../src/app.module";
 import { SupabaseJwtVerifier } from "../src/auth/supabase-jwt.verifier";
+import { AiProviderAdapter } from "../src/authoring/ai-provider.adapter";
+import { UniversalWidgetConfigSchema } from "../src/widgets/universal-widget.schema";
 import { configureApp } from "../src/main";
 
 describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
@@ -65,7 +67,12 @@ describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
         })
         .compile();
       app = configureApp(module.createNestApplication());
-      await app.init();
+      process.env.DOCUMENT_WORKER_ENABLED = "true";
+      try {
+        await app.init();
+      } finally {
+        process.env.DOCUMENT_WORKER_ENABLED = "false";
+      }
     }, 30000);
     afterAll(async () => {
       await app?.close();
@@ -205,6 +212,134 @@ describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
       );
       expect(results.map((r) => r.status)).toEqual([201, 201]);
       expect(results.map((r) => r.body.versionNumber).sort()).toEqual([2, 3]);
+    });
+    it("uploads and asynchronously extracts real private CSV bytes through Redis", async () => {
+      const root = "/api/v1/workspaces/" + workspaceB + "/rate-cards";
+      const bytes = Buffer.from('item,unit,rate\n"Printed, sheet",copy,2.50');
+      const requested = await request(app.getHttpServer())
+        .post(root + "/upload-url")
+        .set("Authorization", "Bearer " + userB)
+        .send({
+          filename: "actual.csv",
+          mimeType: "text/csv",
+          sizeBytes: bytes.length,
+        });
+      expect(requested.status).toBe(201);
+      expect(requested.body.uploadUrl).not.toContain("storage.buildkit.local");
+      const path = root + "/jobs/" + requested.body.jobId;
+      expect(
+        (
+          await request(app.getHttpServer())
+            .put(path + "/content")
+            .set("Authorization", "Bearer " + userA)
+            .set("Content-Type", "application/octet-stream")
+            .send(bytes)
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await request(app.getHttpServer())
+            .put(path + "/content")
+            .set("Authorization", "Bearer " + userB)
+            .set("Content-Type", "application/octet-stream")
+            .send(bytes)
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await request(app.getHttpServer())
+            .post(path + "/process")
+            .set("Authorization", "Bearer " + userB)
+            .send({})
+        ).status,
+      ).toBe(200);
+      let result;
+      const until = Date.now() + 15000;
+      do {
+        result = await request(app.getHttpServer())
+          .get(path)
+          .set("Authorization", "Bearer " + userB);
+        if (
+          result.body.status === "extracted" ||
+          result.body.status === "failed"
+        )
+          break;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      } while (Date.now() < until);
+      expect(result?.body.status).toBe("extracted");
+      expect(result?.body.extractedVersion.extractedRates[0].rate).toBe(2.5);
+      const repeated = await request(app.getHttpServer())
+        .post(path + "/process")
+        .set("Authorization", "Bearer " + userB)
+        .send({});
+      expect(repeated.body.extractedVersion.id).toBe(
+        result?.body.extractedVersion.id,
+      );
+    }, 20000);
+    it("reserves the final AI credit atomically and releases failed provider attempts", async () => {
+      const root = "/api/v1/workspaces";
+      const created = await request(app.getHttpServer())
+        .post(root)
+        .set("Authorization", "Bearer " + userB)
+        .send({ name: "Quota test", slug: "quota-" + randomUUID() });
+      expect(created.status).toBe(201);
+      const id = created.body.id;
+      const previous = process.env.AI_API_KEY;
+      delete process.env.AI_API_KEY;
+      try {
+        const failed = await request(app.getHttpServer())
+          .post(root + "/" + id + "/ai/generate-draft")
+          .set("Authorization", "Bearer " + userB)
+          .send({
+            prompt: "Use my confirmed pricing",
+            currency: "USD",
+            answers: {},
+          });
+        expect(failed.status).toBe(503);
+      } finally {
+        if (previous !== undefined) process.env.AI_API_KEY = previous;
+      }
+      const failures = await admin.query(
+        "SELECT status,credits_used FROM ai_usage_events WHERE workspace_id=$1",
+        [id],
+      );
+      expect(failures.rows).toEqual([{ status: "failed", credits_used: 0 }]);
+      await admin.query(
+        "INSERT INTO ai_usage_events(id,workspace_id,user_id,action,credits_used,model,status) VALUES($1,$2,$3,'generate_draft',9,'test-fixture','succeeded')",
+        [randomUUID(), id, userB],
+      );
+      const fixture = vi
+        .spyOn(app.get(AiProviderAdapter), "generateDraft")
+        .mockImplementation(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return {
+            model: "test-fixture",
+            clarificationQuestions: [],
+            recommendedTitle: "Reviewed draft",
+            recommendedSlug: "reviewed-draft",
+            draftConfig: UniversalWidgetConfigSchema.parse({}),
+          };
+        });
+      try {
+        const results = await Promise.all(
+          [0, 1].map(() =>
+            request(app.getHttpServer())
+              .post(root + "/" + id + "/ai/generate-draft")
+              .set("Authorization", "Bearer " + userB)
+              .send({
+                prompt: "Use my confirmed pricing",
+                currency: "USD",
+                answers: {},
+              }),
+          ),
+        );
+        expect(results.map((result) => result.status).sort()).toEqual([
+          200, 429,
+        ]);
+        expect(fixture).toHaveBeenCalledTimes(1);
+      } finally {
+        fixture.mockRestore();
+      }
     });
     it("keeps favorites personal even between members of the same workspace", async () => {
       await admin.query(

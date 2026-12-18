@@ -381,6 +381,19 @@ export class InMemoryPrismaService {
 
       return items;
     },
+    updateMany: async (args: {
+      where: { id: string };
+      data: Partial<WorkspaceRow>;
+    }) => {
+      const row = this.workspaces.get(args.where.id);
+      if (!row) return { count: 0 };
+      this.workspaces.set(row.id, {
+        ...row,
+        ...args.data,
+        updatedAt: this.nextTimestamp(),
+      });
+      return { count: 1 };
+    },
     create: async (args: {
       data: {
         id: string;
@@ -1494,6 +1507,20 @@ export class InMemoryPrismaService {
       };
       this.aiUsageEvents.set(created.id, created);
       return created;
+    },
+    updateMany: async (args: {
+      where: { id: string; workspaceId: string; status?: string };
+      data: { status?: string; model?: string; creditsUsed?: number };
+    }) => {
+      const row = this.aiUsageEvents.get(args.where.id);
+      if (
+        !row ||
+        row.workspaceId !== args.where.workspaceId ||
+        (args.where.status && row.status !== args.where.status)
+      )
+        return { count: 0 };
+      this.aiUsageEvents.set(row.id, { ...row, ...args.data });
+      return { count: 1 };
     },
     aggregate: async (args: {
       where: {

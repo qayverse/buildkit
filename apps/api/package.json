@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -18,34 +18,42 @@
     "openapi:export": "tsx scripts/export-openapi.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.125",
+    "@ai-sdk/google": "4.0.145",
+    "@ai-sdk/groq": "4.0.99",
+    "@ai-sdk/openai": "4.0.140",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
     "@nestjs/swagger": "11.4.8",
     "@prisma/client": "^6.6.0",
+    "ai": "7.1.14",
     "bullmq": "6.7.16",
+    "csv-parse": "7.0.3",
+    "exceljs": "4.4.0",
+    "express": "5.2.1",
     "helmet": "8.1.0",
     "ioredis": "6.2.0",
     "jose": "^6.0.10",
+    "pdfjs-dist": "6.5.438",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "zod": "4.6.7",
-    "express": "5.2.1"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.24.0",
     "@nestjs/testing": "^11.1.0",
     "@types/express": "^5.0.3",
     "@types/node": "^22.13.10",
+    "@types/pg": "8.15.5",
     "@types/supertest": "^6.0.3",
     "eslint": "^9.24.0",
+    "pg": "8.23.1",
     "prisma": "^6.6.0",
     "supertest": "^7.1.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.29.0",
-    "vitest": "4.1.12",
-    "pg": "8.23.1",
-    "@types/pg": "8.15.5"
+    "vitest": "4.1.12"
   }
 }

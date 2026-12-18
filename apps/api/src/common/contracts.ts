@@ -560,6 +560,7 @@ export type ProposeEditInput = z.infer<typeof ProposeEditSchema>;
 
 export interface ProposeEditResponseDto {
   widgetId: string;
+  sourceRevision:number;
   requiresReview: true;
   autoPublished: false;
   diffSummary: string[];

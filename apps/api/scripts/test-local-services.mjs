@@ -15,6 +15,7 @@ const result = spawnSync(
     env: {
       ...process.env,
       FOUNDATION_DB_TESTS: "true",
+      DOCUMENT_WORKER_ENABLED: "false",
       FOUNDATION_REDIS_TESTS: "true",
     },
   },

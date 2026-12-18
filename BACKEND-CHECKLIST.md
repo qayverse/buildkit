@@ -253,3 +253,10 @@ Completed backend and frontend integration stages are to be merged into `develop
 ### INT-01 local integration follow-up
 
 Studio has a production browser journey against signed local auth, real NestJS and PostgreSQL. It covers onboarding, saved tools, server price parity and foreign-tenant denial. The API now preserves all seven Studio templates and stores the initial canonical version. Connected tools queries are bounded at the database. Hosted Supabase and remaining UI lifecycle integration are still open.
+
+### INT-02 through INT-04 local progress
+
+- Connected tools/templates and canonical builder are committed on their owning branches and merged into development.
+- Local document ingestion now processes real CSV/XLSX/text-PDF bytes using private uploads, Redis/BullMQ and resource-limited worker threads. Confirmed rates persist across reloads.
+- Production AI no longer returns canned configurations. Four official provider adapters validate structured results. Local SDK HTTP tests cover valid/invalid output; hosted credentials remain deferred.
+- 62 backend tests pass, including final-credit concurrency and failed-provider refunds. Connected production browser tests cover reviewed uploads. Version-to-widget rate binding remains open and no full BE-08 completion is claimed.
