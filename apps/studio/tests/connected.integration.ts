@@ -1,0 +1,86 @@
+import { test, expect, type Page } from "@playwright/test";
+
+async function login(page: Page, email = "owner@example.test") {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email address").fill(email);
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("Local-only-test-123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByText("Open workspaces").click();
+  await page.getByLabel("New workspace name").waitFor();
+}
+
+test("Studio completes onboarding through signed auth, NestJS and real PostgreSQL", async ({
+  page,
+  browser,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("Connected print shop");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  await page.getByRole("button", { name: "Get started", exact: true }).click();
+  await page.getByRole("combobox", { name: "Industry", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Printing & packaging", exact: true })
+    .click();
+  const next = () =>
+    page.getByRole("button", { name: "Continue", exact: true }).click();
+  await next();
+  await page.getByText("Give an instant quote", { exact: true }).click();
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  await next();
+  await page.locator(".ob-pick").first().click();
+  await next();
+  await page.getByLabel("Tool name").fill("Connected quote");
+  await next();
+  await page.getByLabel(/Rate per unit/).fill("2.50");
+  await next();
+  await expect(page.locator("output")).toHaveText("$250.00");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Workspace dashboard" }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".db-grid section").first().getByText("Connected quote"),
+  ).toBeVisible();
+  const id = new URL(page.url()).searchParams.get("workspace") || workspace;
+  expect(id).toBeTruthy();
+  const sessions = await page.request.get(
+    "/api/workspaces/" + id + "/discovery-sessions",
+  );
+  expect(sessions.status()).toBe(200);
+  expect(
+    (await sessions.json()).items.some(
+      (item: { status: string }) => item.status === "completed",
+    ),
+  ).toBe(true);
+  await page
+    .getByRole("link", { name: "Open saved tools", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Test Connected quote", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Calculate on server", exact: true })
+    .click();
+  await expect(page.locator("output")).toHaveText("$250.00");
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:3097",
+  });
+  try {
+    const other = await context.newPage();
+    await login(other, "other@example.test");
+    const denied = await other.request.get(
+      "/api/workspaces/" + id + "/profile",
+    );
+    expect(denied.status()).toBe(404);
+    await other.goto("/workspaces?workspace=" + id);
+    await expect(other.locator("main [role=alert]")).toBeVisible();
+    await expect(other.getByText("Connected quote")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});

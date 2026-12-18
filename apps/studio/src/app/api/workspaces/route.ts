@@ -1,5 +1,6 @@
 import { uncached } from "../../auth/server";
 import { reply, resolveAccessToken } from "./session";
+import { readWorkspaceBody, withUpstreamHeaders } from "./transport";
 export async function GET(request: Request) {
   const session = await resolveAccessToken();
   if ("error" in session) return session.error;
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     const body = await res
       .json()
       .catch(() => ({ message: "Unexpected API response." }));
-    return reply(body, res.status);
+    return withUpstreamHeaders(reply(body, res.status), res);
   } catch {
     return reply({ message: "Workspace service unavailable." }, 503);
   }
@@ -42,13 +43,9 @@ export async function POST(request: Request) {
   if (request.headers.get("origin") !== session.config.studio) {
     return reply({ message: "Invalid origin." }, 403);
   }
-  if (!request.headers.get("content-type")?.includes("application/json")) {
-    return reply({ message: "Expected JSON." }, 415);
-  }
-  const payload = await request.json().catch(() => null);
-  if (!payload || typeof payload !== "object") {
-    return reply({ message: "Invalid request payload." }, 400);
-  }
+  const input = await readWorkspaceBody(request);
+  if ("error" in input) return input.error;
+  const payload = input.value;
 
   try {
     const res = await uncached(`${session.config.api}/api/v1/workspaces`, {
@@ -69,7 +66,7 @@ export async function POST(request: Request) {
     const body = await res
       .json()
       .catch(() => ({ message: "Unexpected API response." }));
-    return reply(body, res.status);
+    return withUpstreamHeaders(reply(body, res.status), res);
   } catch {
     return reply({ message: "Workspace service unavailable." }, 503);
   }

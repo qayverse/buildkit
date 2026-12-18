@@ -123,6 +123,9 @@ export function Dashboard({
         })}
       </nav>
       <div className="bottom">
+        <a href={"/workspaces/tools?workspace=" + workspace}>
+          Open saved tools
+        </a>
         <a href="/workspaces">All workspaces</a>
         <a href="/sign-in?step=account">
           <UserRound />

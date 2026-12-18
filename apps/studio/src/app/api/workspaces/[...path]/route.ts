@@ -1,5 +1,6 @@
 import { uncached } from "../../../auth/server";
 import { resolveAccessToken, reply } from "../session";
+import { readWorkspaceBody, withUpstreamHeaders } from "../transport";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 async function forward(
@@ -11,7 +12,14 @@ async function forward(
   const { method, headers } = request;
   const allowed =
     uuid.test(workspace) &&
-    ((resource === "profile" && path.length === 2 && method === "GET") ||
+    ((resource === "widgets" &&
+      ((path.length === 2 && method === "GET") ||
+        (uuid.test(id) &&
+          ((path.length === 3 && method === "GET") ||
+            (path.length === 4 &&
+              action === "simulate" &&
+              method === "POST"))))) ||
+      (resource === "profile" && path.length === 2 && method === "GET") ||
       (resource === "discovery-sessions" &&
         ((path.length === 2 && ["GET", "POST"].includes(method)) ||
           (uuid.test(id) &&
@@ -26,28 +34,32 @@ async function forward(
   let body: string | undefined;
   if (method !== "GET") {
     if (headers.get("origin") !== auth.config.studio) return reply({}, 403);
-    if (headers.get("content-type") !== "application/json")
-      return reply({}, 415);
-    const length = Number(headers.get("content-length"));
-    if (!length || length > 32768) return reply({}, 413);
-    if (id) {
+    if (id && action !== "simulate") {
       const revision = headers.get("if-match");
       if (!revision || !/^"[1-9]\d*"$/.test(revision)) return reply({}, 428);
       outbound.set("If-Match", revision);
     }
-    const input = await request.json().catch(() => null);
-    if (!input || typeof input !== "object" || Array.isArray(input))
-      return reply({}, 400);
-    body = JSON.stringify(input);
+    const input = await readWorkspaceBody(request);
+    if ("error" in input) return input.error;
+    body = JSON.stringify(input.value);
     outbound.set("Content-Type", "application/json");
   }
   try {
+    const query = new URLSearchParams();
+    const params = new URL(request.url).searchParams;
+    if (resource === "widgets" && path.length === 2)
+      for (const key of ["q", "status", "sort", "cursor", "limit"]) {
+        const value = params.get(key);
+        if (value) query.set(key, value);
+      }
+    const suffix = query.size ? "?" + query.toString() : "";
     const result = await uncached(
-      auth.config.api + "/api/v1/workspaces/" + path.join("/"),
+      auth.config.api + "/api/v1/workspaces/" + path.join("/") + suffix,
       { method, headers: outbound, body },
     );
     if (result.status === 401) auth.clear();
-    if (!result.ok) return reply({}, result.status);
+    if (!result.ok)
+      return withUpstreamHeaders(reply({}, result.status), result);
     const payload = await result.json();
     if (
       (resource === "discovery-sessions" &&
@@ -57,10 +69,21 @@ async function forward(
       (payload.widget && payload.widget.workspaceId !== workspace)
     )
       return reply({}, 502);
+    if (
+      resource === "widgets" &&
+      action !== "simulate" &&
+      !(payload.items ?? [payload]).every(
+        (item: { workspaceId?: string }) => item.workspaceId === workspace,
+      )
+    )
+      return reply({}, 502);
+    if (
+      action === "simulate" &&
+      (payload.isSample !== true || payload.sideEffectsRecorded !== false)
+    )
+      return reply({}, 502);
     const response = reply(payload, result.status);
-    const tag = result.headers.get("etag");
-    if (tag) response.headers.set("etag", tag);
-    return response;
+    return withUpstreamHeaders(response, result);
   } catch {
     return reply({}, 503);
   }

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import axe from "axe-core";
+import { readWorkspaceBody } from "../src/app/api/workspaces/transport";
 const email = "member@example.test",
   password = "Local-test-only-123";
 const user = { id: "member", email };
@@ -428,4 +429,40 @@ test("discovery proxy protects sessions, workspace paths and revisions", async (
     ).status(),
   ).toBe(404);
   expect(calls.length).toBe(previous);
+});
+
+test("workspace JSON boundary handles streamed bodies and enforces the byte limit", async () => {
+  const stream = (value: string) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(value));
+        controller.close();
+      },
+    });
+  const validInput = {
+    method: "POST",
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+    body: stream('{"name":"Studio"}'),
+    duplex: "half",
+  };
+  const accepted = await readWorkspaceBody(
+    new Request("http://127.0.0.1/workspaces", validInput),
+  );
+  expect("value" in accepted && accepted.value.name).toBe("Studio");
+  const largeInput = {
+    ...validInput,
+    body: stream(JSON.stringify({ value: "x".repeat(33000) })),
+  };
+  const denied = await readWorkspaceBody(
+    new Request("http://127.0.0.1/workspaces", largeInput),
+  );
+  expect("error" in denied && denied.error.status).toBe(413);
+  const invalid = await readWorkspaceBody(
+    new Request("http://127.0.0.1/workspaces", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "[]",
+    }),
+  );
+  expect("error" in invalid && invalid.error.status).toBe(400);
 });

@@ -398,3 +398,9 @@ Record commands, environment, fixtures, actual results and unresolved blockers. 
 ### UI-15 local release evidence
 
 See UI-RELEASE-VERIFICATION.md for actual commands, fixtures, timing and blockers. Chrome passed 42 frontend journeys, auth fixtures passed 13 checks, Firefox passed 7 critical checks and WebKit passed 7. Lint and TypeScript passed. Production audit reported zero vulnerabilities in 289 dependencies. The application build was already verified against the unchanged UI-14 application commit. No hosted release readiness is claimed. APIs remain deferred by the owner. Manual Narrator listening and complete language review remain pending.
+
+## API integration progress
+
+INT-00 local services are configured on the backend branch. INT-01 is verified through a production Studio browser, local signed-auth fixture, real NestJS and PostgreSQL. The journey creates a workspace, finishes onboarding, loads the stored tool, obtains the same server-calculated price and denies a second tenant. Hosted Supabase remains deferred. Workspace BFF bodies are bounded while reading streams and forward safe retry/request/version headers.
+
+Connected saved tools are available from the authenticated workspace sidebar. Their listing and simulation use the API. Other local tools screens continue to await their lifecycle/template integration in INT-02.
