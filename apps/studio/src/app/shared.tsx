@@ -1,4 +1,7 @@
 "use client";
+import { Preview } from "./builder/preview";
+import { initialDocument } from "./builder/document";
+import type { Tool } from "./model";
 import { useEffect, useState } from "react";
 import { Button, State, Skeleton, Field } from "./controls";
 import Link from "next/link";
@@ -69,7 +72,21 @@ export function useWorkspace() {
   );
   return { data, save, error, fallback };
 }
-export function Test({ draft }: { draft: Draft }) {
+export function Test({
+  draft,
+}: {
+  draft: Draft & Partial<Pick<Tool, "rules" | "builder">>;
+}) {
+  if (draft.rules)
+    return (
+      <Preview
+        doc={draft.builder ?? initialDocument(draft.name)}
+        tool={{ ...draft, id: "simulation", live: false, views: 0, leads: 0 }}
+      />
+    );
+  return <BasicTest draft={draft} />;
+}
+function BasicTest({ draft }: { draft: Draft }) {
   const [qty, set] = useState("100");
   return (
     <section className="test">

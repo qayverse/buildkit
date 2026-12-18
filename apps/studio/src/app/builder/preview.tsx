@@ -1,3 +1,4 @@
+import { evaluate, visible } from "../rules/engine";
 import { useState } from "react";
 import { result, type Tool } from "../model";
 import type { Document } from "./document";
@@ -19,7 +20,11 @@ export function Preview({ doc, tool }: { doc: Document; tool: Tool }) {
       {finished ? (
         <>
           <h3>{doc.resultTitle || "Your result"}</h3>
-          <output>{result(tool, values[quantity.id] ?? "")}</output>
+          <output>
+            {tool.rules
+              ? evaluate(tool.rules, doc, values, tool.currency ?? "USD")
+              : result(tool, values[quantity.id] ?? "")}
+          </output>
           <button
             type="button"
             onClick={() => {
@@ -39,7 +44,11 @@ export function Preview({ doc, tool }: { doc: Document; tool: Tool }) {
             </small>
           )}
           {doc.fields
-            .filter((f) => f.step === step)
+            .filter(
+              (f) =>
+                f.step === step &&
+                (!tool.rules || visible(f.id, tool.rules, values)),
+            )
             .map((f) => {
               const props = {
                 value: values[f.id] ?? "",

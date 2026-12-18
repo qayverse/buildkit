@@ -1,4 +1,5 @@
 "use client";
+import { validate } from "../rules/engine";
 import { useState } from "react";
 import Link from "next/link";
 import { Undo2, Redo2, GripVertical, Layers } from "lucide-react";
@@ -59,7 +60,11 @@ function Editor({
     [device, size] = useState("Desktop"),
     [preview, simulate] = useState(false);
   const current = d.fields.find((f) => f.id === selected && f.step === step);
+  const [warning, warn] = useState("");
   function write(next: Document) {
+    const error = tool.rules ? validate(tool.rules, next) : "";
+    warn(error);
+    if (error) return false;
     return (
       validDocument(next) && persist({ ...next, revision: d.revision + 1 })
     );
@@ -104,6 +109,7 @@ function Editor({
   }
   return (
     <main className="lib vb">
+      {warning && <p role="alert">{warning}</p>}
       <Brand />
       <nav>
         <Link href={"/tools/detail?id=" + encodeURIComponent(tool.id)}>

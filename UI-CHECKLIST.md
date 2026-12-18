@@ -176,14 +176,19 @@ Open My tools, select an active draft and choose Visual builder. Each edit saves
 
 Run independent golden and boundary fixtures, reject cycles, invalid types and unsafe expressions.
 
-- [ ] Conditional visibility
-- [ ] Formula builder
-- [ ] Pricing rules editor
-- [ ] Decision logic builder
-- [ ] Lookup tables and matrices
-- [ ] Validation rules
-- [ ] Deterministic decimal evaluation and server agreement
-- [ ] Phase verification and handoff
+- [x] Conditional visibility
+- [x] Formula builder
+- [x] Pricing rules editor
+- [x] Decision logic builder
+- [x] Lookup tables and matrices
+- [x] Validation rules
+- [x] Deterministic local decimal evaluation
+- [ ] Server agreement deferred with API integration
+- [x] Local phase verification and handoff
+
+The formula editor configures quantity × unit rate + fixed fee. It supports bounded non-negative two-decimal values with half-up cent rounding. Conditional price rows use first-match precedence and one or two equality conditions. Decision rules return one of two labels. Visibility rules reject cycles, duplicate targets, quantity hiding and later-step dependencies. Builder edits preserve rule references. Rules are saved on the device and run in both builder and tool-detail simulation. API integration and shared persistence are deferred by the owner.
+
+UI-06 follow-up rejects malformed field entries and prevents builder changes that invalidate saved rule dependencies. Build, lint, UI-06 recovery and simulation regressions, and UI-07 decimal and saved-pricing journeys are the local gates.
 
 ## UI-08 · AI, documents and rates
 
