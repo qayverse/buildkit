@@ -57,3 +57,7 @@ Cards and chart buckets use inclusive UTC days and each record’s most recent u
 [Typeform performance](https://help.typeform.com/hc/en-us/articles/360029614691-Understanding-your-Form-performance) informed period filtering. [Typeform Insights](https://help.typeform.com/hc/en-us/articles/52675884198164-How-to-analyze-your-Research-Flow-results-Insights) informed metric drill-down. BuildKit shows the records behind a selected interval.
 
 Run the Studio production build then the Playwright UI-04 suite to cover a dated workspace, keyboard search, date boundaries, empty RTL layout, accessibility and mismatched tenant data. Verify the authenticated handoff against a local BE-03 API separately. The optional savedAt timestamp is backward compatible. Rollback needs no database change.
+
+## Connected local onboarding verification
+
+Build Studio, configure the backend local services using its FOUNDATION-LOCAL.md, then run `pnpm --filter studio exec playwright test --config playwright.connected.config.ts`. For separate worktrees set BUILDKIT_BACKEND_PATH to the backend apps/api directory. This starts an explicitly opted-in loopback auth fixture and real NestJS API on ports 3096 and 3095, with Studio on 3097. The fixture uses short-lived signed JWTs and the restricted local PostgreSQL role. Hosted credentials are not used. The browser test verifies workspace creation, onboarding, the stored tool, authoritative pricing and tenant denial. Servers stop with the test runner.

@@ -44,6 +44,10 @@ export function reason(e: unknown) {
     if ([409, 412].includes(e.status))
       return "A newer version exists. Reload the saved version before editing.";
     if (e.status === 400) return "Check the details and try again.";
+    if (e.status === 429)
+      return "Too many changes in a short time. Wait a minute, then reload the saved setup.";
+    if (e.status === 503)
+      return "The workspace service is temporarily unavailable. Your saved setup will be available when the service recovers.";
   }
   return "Couldn’t access setup. Check your connection or browser storage and try again.";
 }
