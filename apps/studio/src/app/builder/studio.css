@@ -1,0 +1,75 @@
+.vb {
+  max-width: 1440px;
+}
+.vb-layout {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.7fr) minmax(230px, 1.8fr) minmax(
+      230px,
+      1fr
+    );
+  gap: 14px;
+  align-items: start;
+}
+.vb aside button,
+.vb label,
+.vb details,
+.vb hr {
+  margin-block: 10px;
+}
+.vb-canvas {
+  min-height: 300px;
+  background: linear-gradient(155deg, #faf9ff, white);
+}
+.vb-row {
+  display: flex;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 12px 0;
+  background: white;
+}
+.vb-row button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vb-row svg {
+  width: 15px;
+  flex: none;
+}
+.vb-preview {
+  margin: 24px auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: clamp(16px, 4vw, 42px);
+}
+.vb-form {
+  max-width: 580px;
+  margin: auto;
+}
+.vb-form output {
+  font-size: 28px;
+  font-weight: 650;
+}
+.vb label input,
+.vb label select {
+  min-width: 0;
+}
+.vb input[type="color"] {
+  padding: 2px;
+  width: 100%;
+  height: 36px;
+}
+.vb summary {
+  cursor: pointer;
+}
+@media (max-width: 850px) {
+  .vb-layout {
+    grid-template-columns: 1fr;
+  }
+  .vb-canvas {
+    min-height: 160px;
+  }
+}

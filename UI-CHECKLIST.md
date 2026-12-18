@@ -156,19 +156,21 @@ Checked items cover device-local drafts and templates. Shared workspace lifecycl
 
 Verify the same versioned draft survives edits, conflicts and reload. Simulation produces no production side effects.
 
-- [ ] Visual workspace
-- [ ] Component library
-- [ ] Drag-and-drop with keyboard alternative
-- [ ] Field configuration
-- [ ] Multi-step forms
-- [ ] Results configuration
-- [ ] Theme and branding editor
-- [ ] Desktop, tablet and mobile previews
-- [ ] Live sample customer mode (FR-16)
-- [ ] Undo and redo
-- [ ] Autosave and recovery
-- [ ] Advanced settings
-- [ ] Phase verification and handoff
+- [x] Visual workspace
+- [x] Component library
+- [x] Drag-and-drop with keyboard alternative
+- [x] Field configuration
+- [x] Multi-step forms
+- [x] Results configuration
+- [x] Theme and branding editor
+- [x] Desktop, tablet and mobile previews
+- [x] Live sample customer mode (FR-16)
+- [x] Undo and redo
+- [x] Autosave and recovery
+- [x] Advanced settings
+- [x] Local UI verification and handoff
+
+Open My tools, select an active draft and choose Visual builder. Each edit saves a versioned document on the device. Undo and redo retain up to 40 edits during the current editing session. The quantity field drives the existing pricing calculation. Other fields collect sample responses. Device previews use the same form and calculations. Local Chrome tests verified reordering, undo/redo, two-step simulation, reload, missing drafts, stale tabs and unchanged storage after simulation. Shared workspace persistence and server evaluation belong to BE-06 and are deferred.
 
 ## UI-07 · Rules and pricing
 
