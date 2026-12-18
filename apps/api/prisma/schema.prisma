@@ -65,26 +65,29 @@ model User {
 }
 
 model Workspace {
-  id                  String              @id @db.Uuid
-  createdByUserId     String?             @map("created_by_user_id") @db.Uuid
-  name                String
-  slug                String              @unique
-  status              WorkspaceStatus     @default(active)
-  planTier            PlanTier            @default(free) @map("plan_tier")
-  deletionRequestedAt DateTime?           @map("deletion_requested_at") @db.Timestamptz(6)
-  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  memberships         Membership[]
-  businessProfile     BusinessProfile?
-  discoverySessions   DiscoverySession[]
-  widgets             Widget[]
-  events              WorkspaceEvent[]
-  analyticsEvents     AnalyticsEvent[]
-  leads               Lead[]
-  templateFavorites   TemplateFavorite[]
-  rateCards           RateCard[]
-  documentUploadJobs  DocumentUploadJob[]
-  aiUsageEvents       AiUsageEvent[]
+  id                      String                   @id @db.Uuid
+  createdByUserId         String?                  @map("created_by_user_id") @db.Uuid
+  name                    String
+  slug                    String                   @unique
+  status                  WorkspaceStatus          @default(active)
+  planTier                PlanTier                 @default(free) @map("plan_tier")
+  deletionRequestedAt     DateTime?                @map("deletion_requested_at") @db.Timestamptz(6)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships             Membership[]
+  businessProfile         BusinessProfile?
+  discoverySessions       DiscoverySession[]
+  widgets                 Widget[]
+  events                  WorkspaceEvent[]
+  analyticsEvents         AnalyticsEvent[]
+  leads                   Lead[]
+  leadNotes               LeadNote[]
+  notificationPreferences NotificationPreference[]
+  notificationOutbox      NotificationOutbox[]
+  templateFavorites       TemplateFavorite[]
+  rateCards               RateCard[]
+  documentUploadJobs      DocumentUploadJob[]
+  aiUsageEvents           AiUsageEvent[]
 
   @@map("workspaces")
 }
@@ -344,45 +347,110 @@ model WorkspaceEvent {
 }
 
 model AnalyticsEvent {
-  id          String             @id @db.Uuid
-  workspaceId String             @map("workspace_id") @db.Uuid
-  widgetId    String             @map("widget_id") @db.Uuid
-  eventType   AnalyticsEventType @map("event_type")
-  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String             @id @db.Uuid
+  workspaceId   String             @map("workspace_id") @db.Uuid
+  widgetId      String             @map("widget_id") @db.Uuid
+  eventType     AnalyticsEventType @map("event_type")
+  clientEventId String?            @map("client_event_id") @db.Uuid
+  sessionKey    String?            @map("session_key")
+  source        String             @default("direct")
+  device        String             @default("unknown")
+  country       String             @default("unknown")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
+  @@unique([widgetId, eventType, clientEventId], map: "analytics_event_dedup")
   @@index([workspaceId, eventType, createdAt])
   @@index([workspaceId, widgetId, createdAt])
   @@map("analytics_events")
 }
 
 model Lead {
-  id               String   @id @db.Uuid
-  workspaceId      String   @map("workspace_id") @db.Uuid
-  widgetId         String   @map("widget_id") @db.Uuid
-  versionId        String?  @map("version_id") @db.Uuid
-  versionChecksum  String?  @map("version_checksum")
-  idempotencyKey   String?  @map("idempotency_key")
+  id               String    @id @db.Uuid
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  widgetId         String    @map("widget_id") @db.Uuid
+  versionId        String?   @map("version_id") @db.Uuid
+  versionChecksum  String?   @map("version_checksum")
+  idempotencyKey   String?   @map("idempotency_key")
   name             String
   contact          String
-  status           String   @default("new")
-  inputs           Json     @default("{}")
-  quoteTotal       Float    @default(0) @map("quote_total")
-  currency         String   @default("USD")
-  locale           String   @default("en")
-  breakdown        Json     @default("[]")
-  acceptedAddonIds Json     @default("[]") @map("accepted_addon_ids")
-  declinedAddonIds Json     @default("[]") @map("declined_addon_ids")
-  consentVersion   String   @default("2026-12-v1") @map("consent_version")
-  consentedAt      DateTime @default(now()) @map("consented_at") @db.Timestamptz(6)
-  receiptCode      String?  @unique @map("receipt_code")
+  status           String    @default("new")
+  inputs           Json      @default("{}")
+  quoteTotal       Float     @default(0) @map("quote_total")
+  currency         String    @default("USD")
+  locale           String    @default("en")
+  breakdown        Json      @default("[]")
+  acceptedAddonIds Json      @default("[]") @map("accepted_addon_ids")
+  declinedAddonIds Json      @default("[]") @map("declined_addon_ids")
+  consentVersion   String    @default("2026-12-v1") @map("consent_version")
+  consentedAt      DateTime  @default(now()) @map("consented_at") @db.Timestamptz(6)
+  receiptCode      String?   @unique @map("receipt_code")
+  revision         Int       @default(1)
+  followUpAt       DateTime? @map("follow_up_at") @db.Timestamptz(6)
+  anonymizedAt     DateTime? @map("anonymized_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   notes            String?
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  staffNotes         LeadNote[]
+  notificationOutbox NotificationOutbox[]
 
   @@unique([workspaceId, idempotencyKey])
   @@index([workspaceId, createdAt])
   @@map("leads")
+}
+
+model LeadNote {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  leadId      String    @map("lead_id") @db.Uuid
+  actorUserId String    @map("actor_user_id") @db.Uuid
+  body        String
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: NoAction)
+
+  @@index([workspaceId, leadId, createdAt], map: "lead_notes_workspace")
+  @@map("lead_notes")
+}
+
+model NotificationPreference {
+  id           String               @id @db.Uuid
+  workspaceId  String               @map("workspace_id") @db.Uuid
+  userId       String               @map("user_id") @db.Uuid
+  email        String
+  enabled      Boolean              @default(false)
+  tokenVersion Int                  @default(1) @map("token_version")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspace    Workspace            @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
+  outbox       NotificationOutbox[]
+
+  @@unique([workspaceId, userId])
+  @@map("notification_preferences")
+}
+
+model NotificationOutbox {
+  id             String                 @id @db.Uuid
+  workspaceId    String                 @map("workspace_id") @db.Uuid
+  leadId         String                 @map("lead_id") @db.Uuid
+  preferenceId   String                 @map("preference_id") @db.Uuid
+  status         String                 @default("pending")
+  attempts       Int                    @default(0)
+  leaseToken     String?                @map("lease_token") @db.Uuid
+  leaseExpiresAt DateTime?              @map("lease_expires_at") @db.Timestamptz(6)
+  nextAttemptAt  DateTime               @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  deliveredAt    DateTime?              @map("delivered_at") @db.Timestamptz(6)
+  errorCode      String?                @map("error_code")
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  workspace      Workspace              @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
+  lead           Lead                   @relation(fields: [leadId], references: [id], onDelete: NoAction)
+  preference     NotificationPreference @relation(fields: [preferenceId], references: [id], onDelete: NoAction)
+
+  @@unique([leadId, preferenceId])
+  @@index([status, nextAttemptAt], map: "notification_outbox_due")
+  @@map("notification_outbox")
 }

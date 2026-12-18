@@ -1,6 +1,170 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/workspaces/{workspaceId}/leads": {
+      "get": {
+        "operationId": "CrmController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/export": {
+      "get": {
+        "operationId": "CrmController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}": {
+      "get": {
+        "operationId": "CrmController_detail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      },
+      "patch": {
+        "operationId": "CrmController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/notes": {
+      "post": {
+        "operationId": "CrmController_note",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/personal-data": {
+      "delete": {
+        "operationId": "CrmController_anonymize",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/analytics": {
+      "get": {
+        "operationId": "CrmController_analytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/public/widgets/{slug}/events": {
+      "post": {
+        "operationId": "PublicAnalyticsController_ingest",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicAnalytics"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/notifications/preferences": {
+      "get": {
+        "operationId": "NotificationsController_preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      },
+      "put": {
+        "operationId": "NotificationsController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/notifications/deliveries": {
+      "get": {
+        "operationId": "NotificationsController_deliveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/public/notifications/unsubscribe": {
+      "post": {
+        "operationId": "UnsubscribeController_unsubscribe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Unsubscribe"
+        ]
+      }
+    },
     "/api/v1/auth/session": {
       "get": {
         "operationId": "AuthController_getSession",
@@ -49,6 +213,34 @@
         "parameters": [],
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/jobs/{jobId}/content": {
+      "put": {
+        "operationId": "AuthoringController_uploadContent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/jobs/{jobId}/cancel": {
+      "post": {
+        "operationId": "AuthoringController_cancelJob",
+        "parameters": [],
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -460,6 +652,20 @@
     "/api/v1/templates/recommend": {
       "post": {
         "operationId": "DiscoveryController_recommendTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/templates/{templateId}/simulate": {
+      "post": {
+        "operationId": "DiscoveryController_simulateTemplate",
         "parameters": [],
         "responses": {
           "200": {

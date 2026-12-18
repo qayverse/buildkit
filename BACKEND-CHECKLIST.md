@@ -164,18 +164,17 @@ Serve public widgets, recalculate prices on the server and capture consented sub
 
 ## BE-11 · Leads CRM, WhatsApp, notifications and analytics (Aligns with UI-11)
 
-Store and manage qualified leads, dispatch WhatsApp/email inquiries and aggregate analytics accurately.
-
-- [ ] `leads` Prisma model, migrations, RLS and qualification/status workflow (`new`, `qualified`, `contacted`, `won`, `archived`)
-- [ ] Leads inbox, detail, search/filter, notes and follow-up endpoints with PII role restrictions
-- [ ] Safe CSV export (formula/CSV-injection neutralization) and PII deletion/anonymization endpoint
-- [ ] WhatsApp inquiry integration (validated pre-filled click-to-chat summary + optional provider API webhook & retry)
-- [ ] Email notification worker (BullMQ) with delivery retries, idempotency and unsubscribe/consent checks
-- [ ] Analytics event ingestion (`view`, `start`, `calculate`, `submit`) with deduplication and privacy/retention rules
-- [ ] Time-series, conversion funnel, abandonment, source, device and geo aggregation endpoints
-- [ ] Phase verification and handoff
-
----
+- [x] Persistent lead workflow, optimistic revisions, follow-up dates, private notes, migrations and tenant/role restrictions.
+- [x] Connected leads inbox/detail/search/filter, actual server persistence and responsive local browser journey.
+- [x] CSV export with spreadsheet formula neutralization and bounded 5000-row exports; owner/admin personal-data erasure removes contact, answers, notes and related audit content.
+- [x] Validated WhatsApp click-to-chat follow-up and public quotation inquiry links. Optional WhatsApp provider messaging remains deferred.
+- [x] Transactional notification outbox, restricted PostgreSQL worker role, BullMQ delivery, bounded retries/intake, idempotency, consent preferences and signed unsubscribe. Local delivery captures actual email artifacts; live Resend delivery requires hosted configuration.
+- [x] Deduplicated consented view/start ingestion; authoritative calculate/submit events; simulation writes no production events. Anonymous public inserts preserve RLS without granting analytics SELECT.
+- [x] Bounded UTC time-series, funnel, abandonment, source/device/country aggregation and analyst-safe counts without PII. Country is explicitly unknown until a trusted source is configured.
+- [ ] Approve and implement a physical analytics-retention policy. No automatic deletion duration has been authorized; reporting windows are bounded at 90 days.
+- [ ] Approve trusted country-metadata ingestion if geo attribution is required now. No untrusted browser country claim is accepted.
+- [x] Local core verification — 66 backend tests, actual PostgreSQL/Redis, notification failure/retry/capture, RLS/PII/tenant denial, browser CRM journey, types/lint/build and migration rollback.
+- [ ] Full planned phase closure — the two policy/configuration gates above remain open. BE-12 has not started.
 
 ## BE-12 · Business profile, teams, invitations and webhooks (Aligns with UI-12)
 
@@ -260,3 +259,11 @@ Studio has a production browser journey against signed local auth, real NestJS a
 - Local document ingestion now processes real CSV/XLSX/text-PDF bytes using private uploads, Redis/BullMQ and resource-limited worker threads. Confirmed rates persist across reloads.
 - Production AI no longer returns canned configurations. Four official provider adapters validate structured results. Local SDK HTTP tests cover valid/invalid output; hosted credentials remain deferred.
 - 62 backend tests pass, including final-credit concurrency and failed-provider refunds. Connected production browser tests cover reviewed uploads. Version-to-widget rate binding remains open and no full BE-08 completion is claimed.
+
+### BE-11 core handoff
+
+Backend CRM and notification delivery plus connected Studio screens are locally verified. Follow-ups, notes, exports, reporting, consent changes and erasure use authenticated API data. Local notification delivery is labelled as capture rather than external email delivery. Hosted Supabase/Resend verification remains deferred by the owner.
+
+Automatic approval review rejected the proposed analytics deletion endpoint and trusted-edge secret path as additions beyond the current instruction to finish existing wiring/tests. Those changes were not executed. A deletion period and explicit approval are required before adding them. No FORCE RLS control was removed; a rejected earlier design was replaced by scoped recipient-context helpers, and the real database test verifies FORCE remains enabled.
+
+Owner instruction is to stop after BE-11 and report its state. Do not begin BE-12 or combine the remaining backend phases into one run. Keep implementation simple, reuse existing code and run focused checks without repeating successful suites unless a subsequent change requires it.

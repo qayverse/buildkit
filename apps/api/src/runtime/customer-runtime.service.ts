@@ -6,9 +6,9 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { randomBytes, randomUUID } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+} from "@nestjs/common";
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import {
   type AddonOfferDto,
   type CustomerReceiptDto,
@@ -16,17 +16,17 @@ import {
   type PublicEvaluationResponseDto,
   type PublicSubmissionInput,
   type WidgetLocale,
-} from '../common/contracts';
-import { PrismaService } from '../prisma/prisma.service';
-import { addMoney, roundDecimal } from '../rules/decimal';
+} from "../common/contracts";
+import { PrismaService } from "../prisma/prisma.service";
+import { addMoney, roundDecimal } from "../rules/decimal";
 import {
   evaluateWidgetRules,
   type RulesWidgetConfig,
-} from '../rules/rules-engine';
-import { getLocaleContract } from './locale-contract';
+} from "../rules/rules-engine";
+import { getLocaleContract } from "./locale-contract";
 
 function toRecord(value: unknown): Record<string, unknown> {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
   return {};
@@ -34,7 +34,7 @@ function toRecord(value: unknown): Record<string, unknown> {
 
 function toStringArray(value: unknown): string[] {
   return Array.isArray(value)
-    ? value.filter((v): v is string => typeof v === 'string')
+    ? value.filter((v): v is string => typeof v === "string")
     : [];
 }
 
@@ -65,8 +65,8 @@ export class CustomerRuntimeService {
     if (history.length >= maxRequests) {
       throw new HttpException(
         {
-          code: 'RATE_LIMIT_EXCEEDED',
-          message: 'Too many submissions. Please wait a minute and try again.',
+          code: "RATE_LIMIT_EXCEEDED",
+          message: "Too many submissions. Please wait a minute and try again.",
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );
@@ -77,12 +77,12 @@ export class CustomerRuntimeService {
 
   private async loadPublishedWidgetAndVersion(slug: string) {
     const widget = await this.prisma.widget.findFirst({
-      where: { slug, status: 'published', deletedAt: null },
+      where: { slug, status: "published", deletedAt: null },
     });
     if (!widget || !widget.publishedVersionId) {
       throw new NotFoundException({
-        code: 'PUBLIC_WIDGET_NOT_FOUND',
-        message: 'Published widget not found',
+        code: "PUBLIC_WIDGET_NOT_FOUND",
+        message: "Published widget not found",
       });
     }
 
@@ -95,8 +95,8 @@ export class CustomerRuntimeService {
     });
     if (!version) {
       throw new NotFoundException({
-        code: 'PUBLIC_WIDGET_NOT_FOUND',
-        message: 'Published widget version not found',
+        code: "PUBLIC_WIDGET_NOT_FOUND",
+        message: "Published widget version not found",
       });
     }
 
@@ -112,7 +112,7 @@ export class CustomerRuntimeService {
     const rulesConfig = params.config as unknown as RulesWidgetConfig;
     const baseEval = evaluateWidgetRules(rulesConfig, params.inputs);
     const decimals = rulesConfig.pricing?.decimals ?? 2;
-    const rounding = rulesConfig.pricing?.roundingMode ?? 'half_up';
+    const rounding = rulesConfig.pricing?.roundingMode ?? "half_up";
 
     const acceptedSet = new Set(params.acceptedAddonIds);
     const declinedSet = new Set(params.declinedAddonIds);
@@ -123,7 +123,7 @@ export class CustomerRuntimeService {
     const addonOffers: AddonOfferDto[] = [];
 
     for (const d of baseEval.decisions) {
-      if (d.outcomeType !== 'addon') continue;
+      if (d.outcomeType !== "addon") continue;
       const accepted = acceptedSet.has(d.id) && !declinedSet.has(d.id);
       const declined = declinedSet.has(d.id);
 
@@ -165,8 +165,9 @@ export class CustomerRuntimeService {
 
     if (input.versionChecksum && input.versionChecksum !== version.checksum) {
       throw new ConflictException({
-        code: 'STALE_WIDGET_VERSION',
-        message: 'Widget pricing has changed. Refresh to load the latest version.',
+        code: "STALE_WIDGET_VERSION",
+        message:
+          "Widget pricing has changed. Refresh to load the latest version.",
         currentVersionNumber: version.versionNumber,
         currentVersionChecksum: version.checksum,
       });
@@ -175,7 +176,9 @@ export class CustomerRuntimeService {
     const config = toRecord(version.config);
     const locale =
       input.locale ??
-      (typeof config.locale === 'string' ? (config.locale as WidgetLocale) : 'en');
+      (typeof config.locale === "string"
+        ? (config.locale as WidgetLocale)
+        : "en");
     const localeContract = getLocaleContract(locale);
 
     const evaluated = this.evaluateWithAddons({
@@ -185,13 +188,15 @@ export class CustomerRuntimeService {
       declinedAddonIds: input.declinedAddonIds,
     });
 
-    await this.prisma.analyticsEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: widget.workspaceId,
-        widgetId: widget.id,
-        eventType: 'calculate',
-      },
+    await this.prisma.analyticsEvent.createMany({
+      data: [
+        {
+          id: randomUUID(),
+          workspaceId: widget.workspaceId,
+          widgetId: widget.id,
+          eventType: "calculate",
+        },
+      ],
     });
 
     return {
@@ -224,14 +229,11 @@ export class CustomerRuntimeService {
     const leadCapture = toRecord(params.config.leadCapture);
     const channel = leadCapture.channel;
     const rawNumber =
-      typeof leadCapture.whatsappNumber === 'string'
-        ? leadCapture.whatsappNumber.replace(/[^0-9]/g, '')
-        : '';
+      typeof leadCapture.whatsappNumber === "string"
+        ? leadCapture.whatsappNumber.replace(/[^0-9]/g, "")
+        : "";
 
-    if (
-      !rawNumber ||
-      (channel !== 'whatsapp' && channel !== 'both')
-    ) {
+    if (!rawNumber || (channel !== "whatsapp" && channel !== "both")) {
       return null;
     }
 
@@ -247,8 +249,8 @@ export class CustomerRuntimeService {
   ): Promise<CustomerReceiptDto> {
     if (input.honeypot && input.honeypot.trim().length > 0) {
       throw new BadRequestException({
-        code: 'SPAM_DETECTED',
-        message: 'Submission could not be processed',
+        code: "SPAM_DETECTED",
+        message: "Submission could not be processed",
       });
     }
 
@@ -258,8 +260,9 @@ export class CustomerRuntimeService {
 
     if (input.versionChecksum !== version.checksum) {
       throw new ConflictException({
-        code: 'STALE_WIDGET_VERSION',
-        message: 'Widget pricing has changed since your last calculation. Please recalculate before submitting.',
+        code: "STALE_WIDGET_VERSION",
+        message:
+          "Widget pricing has changed since your last calculation. Please recalculate before submitting.",
         currentVersionNumber: version.versionNumber,
         currentVersionChecksum: version.checksum,
       });
@@ -268,7 +271,9 @@ export class CustomerRuntimeService {
     const config = toRecord(version.config);
     const locale =
       input.locale ??
-      (typeof config.locale === 'string' ? (config.locale as WidgetLocale) : 'en');
+      (typeof config.locale === "string"
+        ? (config.locale as WidgetLocale)
+        : "en");
     const localeContract = getLocaleContract(locale);
 
     // Idempotent replay check
@@ -280,7 +285,8 @@ export class CustomerRuntimeService {
         },
       });
       if (existing) {
-        const receiptCode = existing.receiptCode ?? `BK-${existing.id.slice(0, 8).toUpperCase()}`;
+        const receiptCode =
+          existing.receiptCode ?? `BK-${existing.id.slice(0, 8).toUpperCase()}`;
         return {
           submissionId: existing.id,
           receiptCode,
@@ -318,14 +324,14 @@ export class CustomerRuntimeService {
 
     if (evaluated.validationErrors.length > 0) {
       throw new BadRequestException({
-        code: 'INVALID_WIDGET_INPUTS',
-        message: evaluated.validationErrors[0]?.message ?? 'Invalid inputs',
+        code: "INVALID_WIDGET_INPUTS",
+        message: evaluated.validationErrors[0]?.message ?? "Invalid inputs",
         details: evaluated.validationErrors,
       });
     }
 
     const submissionId = randomUUID();
-    const receiptCode = `BK-${randomBytes(4).toString('hex').toUpperCase()}`;
+    const receiptCode = `BK-${randomBytes(4).toString("hex").toUpperCase()}`;
     const consentedAt = new Date();
 
     await this.prisma.$transaction(async (tx) => {
@@ -339,14 +345,16 @@ export class CustomerRuntimeService {
           idempotencyKey: idempotencyKey?.trim() || null,
           name: input.name,
           contact: input.contact,
-          status: 'new',
+          status: "new",
           inputs: input.inputs as Prisma.InputJsonValue,
           quoteTotal: evaluated.total,
           currency: evaluated.currency,
           locale: localeContract.locale,
           breakdown: evaluated.breakdown as unknown as Prisma.InputJsonValue,
-          acceptedAddonIds: input.acceptedAddonIds as unknown as Prisma.InputJsonValue,
-          declinedAddonIds: input.declinedAddonIds as unknown as Prisma.InputJsonValue,
+          acceptedAddonIds:
+            input.acceptedAddonIds as unknown as Prisma.InputJsonValue,
+          declinedAddonIds:
+            input.declinedAddonIds as unknown as Prisma.InputJsonValue,
           consentVersion: input.consentVersion,
           consentedAt,
           receiptCode,
@@ -354,30 +362,34 @@ export class CustomerRuntimeService {
         },
       });
 
-      await tx.analyticsEvent.create({
-        data: {
-          id: randomUUID(),
-          workspaceId: widget.workspaceId,
-          widgetId: widget.id,
-          eventType: 'submit',
-        },
+      await tx.analyticsEvent.createMany({
+        data: [
+          {
+            id: randomUUID(),
+            workspaceId: widget.workspaceId,
+            widgetId: widget.id,
+            eventType: "submit",
+          },
+        ],
       });
 
-      await tx.workspaceEvent.create({
-        data: {
-          id: randomUUID(),
-          workspaceId: widget.workspaceId,
-          actorUserId: null,
-          action: 'lead.captured',
-          entityType: 'lead',
-          entityId: submissionId,
-          summary: `New quote submission (${receiptCode}) from ${input.name}`,
-          metadata: {
-            widgetId: widget.id,
-            total: evaluated.total,
-            currency: evaluated.currency,
+      await tx.workspaceEvent.createMany({
+        data: [
+          {
+            id: randomUUID(),
+            workspaceId: widget.workspaceId,
+            actorUserId: null,
+            action: "lead.captured",
+            entityType: "lead",
+            entityId: submissionId,
+            summary: `New quote submission (${receiptCode})`,
+            metadata: {
+              widgetId: widget.id,
+              total: evaluated.total,
+              currency: evaluated.currency,
+            },
           },
-        },
+        ],
       });
     });
 
