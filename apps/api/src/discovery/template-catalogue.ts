@@ -39,7 +39,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     id: "printing-quote",
     version: "1.0.0",
     title: "Printing quote",
-    description: "Charge by copy, paper type, and setup costs.",
+    description: "Charge by copy with a fixed setup fee.",
     goal: "quote",
     industryIds: ["printing", "design", "agency"],
     unit: "copies",
@@ -54,12 +54,6 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           type: "number",
           min: 1,
           defaultValue: 100,
-        },
-        {
-          id: "setupFee",
-          label: "Include express setup",
-          type: "boolean",
-          defaultValue: false,
         },
       ],
       pricing: {
@@ -110,7 +104,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     id: "event-budget",
     version: "1.0.0",
     title: "Event & marquee budget",
-    description: "Price each guest and include venue or menu packages.",
+    description: "Price each guest with a fixed venue fee.",
     goal: "quote",
     industryIds: ["events", "catering", "hospitality"],
     unit: "guests",
@@ -125,12 +119,6 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           type: "number",
           min: 10,
           defaultValue: 200,
-        },
-        {
-          id: "includeVenue",
-          label: "Include marquee hall",
-          type: "boolean",
-          defaultValue: true,
         },
       ],
       pricing: {
@@ -191,6 +179,24 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           defaultValue: 100,
         },
       ],
+      decisionRules: [
+        {
+          id: "matching",
+          condition: "budget >= 100",
+          outcomeType: "recommend",
+          label: "Premium option",
+          explanation:
+            "Meets the template threshold. Review this rule before publishing.",
+        },
+        {
+          id: "otherwise",
+          condition: "budget < 100",
+          outcomeType: "recommend",
+          label: "Essential option",
+          explanation:
+            "Below the template threshold. Review this rule before publishing.",
+        },
+      ],
       pricing: {
         mode: "package",
         unitFieldId: "budget",
@@ -218,6 +224,24 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           type: "number",
           min: 1,
           defaultValue: 10,
+        },
+      ],
+      decisionRules: [
+        {
+          id: "matching",
+          condition: "items >= 10",
+          outcomeType: "eligible",
+          label: "Eligible",
+          explanation:
+            "Meets the template threshold. Review this rule before publishing.",
+        },
+        {
+          id: "otherwise",
+          condition: "items < 10",
+          outcomeType: "ineligible",
+          label: "Below minimum",
+          explanation:
+            "Below the template threshold. Review this rule before publishing.",
         },
       ],
       pricing: {

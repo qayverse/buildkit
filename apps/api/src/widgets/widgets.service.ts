@@ -436,6 +436,7 @@ export class WidgetsService {
   async archiveWidget(
     tenant: TenantContext,
     widgetId: string,
+    ifMatch?: string,
   ): Promise<WidgetDetailDto> {
     const existing = await this.prisma.widget.findFirst({
       where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
@@ -447,22 +448,33 @@ export class WidgetsService {
       });
     }
 
-    await this.prisma.widget.updateMany({
-      where: { id: widgetId, workspaceId: tenant.workspaceId },
-      data: { status: "archived", revision: { increment: 1 } },
-    });
-
-    await this.prisma.workspaceEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: tenant.workspaceId,
-        actorUserId: tenant.userId,
-        action: "widget.archived",
-        entityType: "widget",
-        entityId: widgetId,
-        summary: `Archived widget "${existing.name}"`,
-        metadata: {},
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.widget.updateMany({
+        where: {
+          id: widgetId,
+          workspaceId: tenant.workspaceId,
+          revision: ifMatch ? parseIfMatchRevision(ifMatch) : existing.revision,
+          deletedAt: null,
+        },
+        data: { status: "archived", revision: { increment: 1 } },
+      });
+      if (!updated.count)
+        throw new ConflictException({
+          code: "REVISION_CONFLICT",
+          message: "Tool changed. Reload before archiving.",
+        });
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          actorUserId: tenant.userId,
+          action: "widget.archived",
+          entityType: "widget",
+          entityId: widgetId,
+          summary: `Archived widget "${existing.name}"`,
+          metadata: {},
+        },
+      });
     });
 
     return this.getWidget(tenant, widgetId);
@@ -471,6 +483,7 @@ export class WidgetsService {
   async restoreWidget(
     tenant: TenantContext,
     widgetId: string,
+    ifMatch?: string,
   ): Promise<WidgetDetailDto> {
     const existing = await this.prisma.widget.findFirst({
       where: { id: widgetId, workspaceId: tenant.workspaceId },
@@ -482,22 +495,32 @@ export class WidgetsService {
       });
     }
 
-    await this.prisma.widget.updateMany({
-      where: { id: widgetId, workspaceId: tenant.workspaceId },
-      data: { status: "draft", deletedAt: null, revision: { increment: 1 } },
-    });
-
-    await this.prisma.workspaceEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: tenant.workspaceId,
-        actorUserId: tenant.userId,
-        action: "widget.restored",
-        entityType: "widget",
-        entityId: widgetId,
-        summary: `Restored widget "${existing.name}"`,
-        metadata: {},
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.widget.updateMany({
+        where: {
+          id: widgetId,
+          workspaceId: tenant.workspaceId,
+          revision: ifMatch ? parseIfMatchRevision(ifMatch) : existing.revision,
+        },
+        data: { status: "draft", deletedAt: null, revision: { increment: 1 } },
+      });
+      if (!updated.count)
+        throw new ConflictException({
+          code: "REVISION_CONFLICT",
+          message: "Tool changed. Reload before restoring.",
+        });
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          actorUserId: tenant.userId,
+          action: "widget.restored",
+          entityType: "widget",
+          entityId: widgetId,
+          summary: `Restored widget "${existing.name}"`,
+          metadata: {},
+        },
+      });
     });
 
     return this.getWidget(tenant, widgetId);
@@ -506,6 +529,7 @@ export class WidgetsService {
   async softDeleteWidget(
     tenant: TenantContext,
     widgetId: string,
+    ifMatch?: string,
   ): Promise<{ deleted: true; id: string }> {
     const existing = await this.prisma.widget.findFirst({
       where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
@@ -517,22 +541,37 @@ export class WidgetsService {
       });
     }
 
-    await this.prisma.widget.updateMany({
-      where: { id: widgetId, workspaceId: tenant.workspaceId },
-      data: { deletedAt: new Date(), revision: { increment: 1 } },
-    });
-
-    await this.prisma.workspaceEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: tenant.workspaceId,
-        actorUserId: tenant.userId,
-        action: "widget.deleted",
-        entityType: "widget",
-        entityId: widgetId,
-        summary: `Deleted widget "${existing.name}"`,
-        metadata: {},
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.widget.updateMany({
+        where: {
+          id: widgetId,
+          workspaceId: tenant.workspaceId,
+          revision: ifMatch ? parseIfMatchRevision(ifMatch) : existing.revision,
+          deletedAt: null,
+        },
+        data: {
+          deletedAt: new Date(),
+          status: "archived",
+          revision: { increment: 1 },
+        },
+      });
+      if (!updated.count)
+        throw new ConflictException({
+          code: "REVISION_CONFLICT",
+          message: "Tool changed. Reload before deleting.",
+        });
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          actorUserId: tenant.userId,
+          action: "widget.deleted",
+          entityType: "widget",
+          entityId: widgetId,
+          summary: `Deleted widget "${existing.name}"`,
+          metadata: {},
+        },
+      });
     });
 
     return { deleted: true, id: widgetId };
