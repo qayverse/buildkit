@@ -46,6 +46,8 @@ export class NotificationsController {
         (process.env.NODE_ENV === "production" ? "resend" : "capture"),
       canViewDeliveries: ["owner", "admin"].includes(tenant.role),
       enabled: preference?.enabled ?? false,
+      weeklyDigest: preference?.digestEnabled ?? false,
+      nextDigestAt: preference?.nextDigestAt ?? null,
       email: preference?.email ?? null,
     };
   }
@@ -55,12 +57,28 @@ export class NotificationsController {
     @Body() body: unknown,
   ) {
     const input = parseWithZod(
-      z.object({ enabled: z.boolean() }).strict(),
+      z
+        .object({
+          enabled: z.boolean().optional(),
+          weeklyDigest: z.boolean().optional(),
+        })
+        .strict()
+        .refine(
+          (value) =>
+            value.enabled !== undefined || value.weeklyDigest !== undefined,
+        ),
       body,
     );
     const email = z.email().safeParse(req.auth?.email);
     if (!email.success)
       throw new BadRequestException("A signed-in email address is required");
+    const nextDigest = new Date();
+    nextDigest.setUTCHours(9, 0, 0, 0);
+    nextDigest.setUTCDate(
+      nextDigest.getUTCDate() + ((8 - nextDigest.getUTCDay()) % 7),
+    );
+    if (nextDigest <= new Date())
+      nextDigest.setUTCDate(nextDigest.getUTCDate() + 7);
     return this.prisma.$transaction(async (tx) => {
       const preference = await tx.notificationPreference.upsert({
         where: {
@@ -74,19 +92,33 @@ export class NotificationsController {
           workspaceId: tenant.workspaceId,
           userId: tenant.userId,
           email: email.data,
-          enabled: input.enabled,
+          enabled: input.enabled ?? false,
+          digestEnabled: input.weeklyDigest ?? false,
+          nextDigestAt: input.weeklyDigest ? nextDigest : null,
         },
         update: {
           email: email.data,
-          enabled: input.enabled,
+          ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+          ...(input.weeklyDigest === undefined
+            ? {}
+            : {
+                digestEnabled: input.weeklyDigest,
+                nextDigestAt: input.weeklyDigest ? nextDigest : null,
+              }),
           tokenVersion: { increment: 1 },
         },
       });
-      if (!input.enabled)
+      if (input.enabled === false || input.weeklyDigest === false)
         await tx.notificationOutbox.updateMany({
           where: {
             workspaceId: tenant.workspaceId,
             preferenceId: preference.id,
+            kind: {
+              in: [
+                ...(input.enabled === false ? ["lead"] : []),
+                ...(input.weeklyDigest === false ? ["weekly_digest"] : []),
+              ],
+            },
             status: { in: ["pending", "retry", "queued"] },
           },
           data: { status: "cancelled" },
@@ -98,9 +130,11 @@ export class NotificationsController {
           actorUserId: tenant.userId,
           action: "notification.preference_updated",
           entityType: "notification",
-          summary: input.enabled
-            ? "Enabled lead email notifications"
-            : "Disabled lead email notifications",
+          summary: "Updated email notification preferences",
+          metadata: {
+            leadEnabled: preference.enabled,
+            weeklyDigest: preference.digestEnabled,
+          },
         },
       });
       return {
@@ -109,6 +143,8 @@ export class NotificationsController {
           (process.env.NODE_ENV === "production" ? "resend" : "capture"),
         canViewDeliveries: ["owner", "admin"].includes(tenant.role),
         enabled: preference.enabled,
+        weeklyDigest: preference.digestEnabled,
+        nextDigestAt: preference.nextDigestAt,
         email: preference.email,
       };
     });
@@ -122,6 +158,7 @@ export class NotificationsController {
         select: {
           id: true,
           leadId: true,
+          kind: true,
           status: true,
           attempts: true,
           createdAt: true,
@@ -151,7 +188,7 @@ export class UnsubscribeController {
     }
     const result = await this.prisma.$transaction((tx) =>
       tx.$queryRaw<{ unsubscribed: boolean }[]>(
-        Prisma.sql`SELECT buildkit_private.unsubscribe_notification(${token.id}::uuid,${token.version}::integer) AS unsubscribed`,
+        Prisma.sql`SELECT buildkit_private.unsubscribe_channel(${token.id}::uuid,${token.version}::integer,${token.channel}::text) AS unsubscribed`,
       ),
     );
     if (!result[0]?.unsubscribed)

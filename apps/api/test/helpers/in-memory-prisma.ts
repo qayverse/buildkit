@@ -10,6 +10,9 @@ import type {
 
 export interface UserRow {
   id: string;
+  email?: string | null;
+  preferences?: Record<string, unknown>;
+  revision?: number;
   displayName: string | null;
   disabledAt: Date | null;
   createdAt: Date;
@@ -515,6 +518,55 @@ export class InMemoryPrismaService {
     },
   };
 
+  readonly businessProfileVersions = new Map<
+    string,
+    {
+      id: string;
+      workspaceId: string;
+      revision: number;
+      snapshot: unknown;
+      actorUserId: string;
+    }
+  >();
+  readonly businessProfileVersion = {
+    upsert: async (args: {
+      where: {
+        workspaceId_revision: { workspaceId: string; revision: number };
+      };
+      create: {
+        id: string;
+        workspaceId: string;
+        revision: number;
+        snapshot: unknown;
+        actorUserId: string;
+      };
+      update: object;
+    }) => {
+      const key =
+        args.where.workspaceId_revision.workspaceId +
+        ":" +
+        args.where.workspaceId_revision.revision;
+      const existing = this.businessProfileVersions.get(key);
+      if (existing) return existing;
+      this.businessProfileVersions.set(key, args.create);
+      return args.create;
+    },
+    create: async (args: {
+      data: {
+        id: string;
+        workspaceId: string;
+        revision: number;
+        snapshot: unknown;
+        actorUserId: string;
+      };
+    }) => {
+      const key = args.data.workspaceId + ":" + args.data.revision;
+      if (this.businessProfileVersions.has(key))
+        throw Error("Unique profile revision");
+      this.businessProfileVersions.set(key, args.data);
+      return args.data;
+    },
+  };
   readonly businessProfile = {
     findUnique: async (args: {
       where: { workspaceId: string };

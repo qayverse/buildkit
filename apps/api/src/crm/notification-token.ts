@@ -4,6 +4,7 @@ const Payload = z
   .object({
     id: z.uuid(),
     version: z.number().int().positive(),
+    channel: z.enum(["lead", "weekly_digest"]).default("lead"),
     expires: z.number().int().positive(),
   })
   .strict();
@@ -13,11 +14,16 @@ function secret() {
     throw Error("Notification signing key is not configured");
   return value;
 }
-export function unsubscribeToken(id: string, version: number) {
+export function unsubscribeToken(
+  id: string,
+  version: number,
+  channel: "lead" | "weekly_digest" = "lead",
+) {
   const payload = Buffer.from(
     JSON.stringify({
       id,
       version,
+      channel,
       expires: Math.floor(Date.now() / 1000) + 90 * 86400,
     }),
   ).toString("base64url");

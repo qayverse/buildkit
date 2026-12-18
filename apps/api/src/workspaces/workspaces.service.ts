@@ -18,6 +18,7 @@ import {
   UuidSchema,
   type WorkspaceDto,
 } from "../common/contracts";
+import { effectiveProfile, normalizeProfile, record } from "../business/facts";
 import { PrismaService } from "../prisma/prisma.service";
 import type { TenantContext } from "../tenancy/tenant-context";
 
@@ -288,7 +289,7 @@ export class WorkspacesService {
       industryId: profile.industryId,
       countryCode: profile.countryCode,
       timezone: profile.timezone,
-      profile: (profile.profile ?? {}) as Record<string, unknown>,
+      profile: effectiveProfile(profile.profile),
       revision: profile.revision,
       updatedAt: profile.updatedAt.toISOString(),
     };
@@ -301,40 +302,94 @@ export class WorkspacesService {
   ): Promise<BusinessProfileDto> {
     const expectedRevision = parseIfMatchRevision(ifMatchHeader);
 
-    const updatedCount = await this.prisma.businessProfile.updateMany({
-      where: {
-        workspaceId: tenant.workspaceId,
-        revision: expectedRevision,
-      },
-      data: {
-        legalName: input.legalName,
-        industryId: input.industryId ?? null,
-        countryCode: input.countryCode ?? null,
-        timezone: input.timezone,
-        profile: input.profile as Prisma.InputJsonValue,
-        revision: { increment: 1 },
-      },
-    });
-
-    if (updatedCount.count === 0) {
-      const current = await this.prisma.businessProfile.findUnique({
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.businessProfile.findUnique({
         where: { workspaceId: tenant.workspaceId },
-        select: { revision: true },
+      });
+      if (!current) throw new NotFoundException("Business profile not found");
+      await tx.businessProfileVersion.upsert({
+        where: {
+          workspaceId_revision: {
+            workspaceId: tenant.workspaceId,
+            revision: current.revision,
+          },
+        },
+        create: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          revision: current.revision,
+          snapshot: {
+            legalName: current.legalName,
+            industryId: current.industryId,
+            countryCode: current.countryCode,
+            timezone: current.timezone,
+            profile: record(current.profile),
+          } as Prisma.InputJsonValue,
+          actorUserId: tenant.userId,
+        },
+        update: {},
+      });
+      const updatedCount = await tx.businessProfile.updateMany({
+        where: {
+          workspaceId: tenant.workspaceId,
+          revision: expectedRevision,
+        },
+        data: {
+          legalName: input.legalName,
+          industryId: input.industryId ?? null,
+          countryCode: input.countryCode ?? null,
+          timezone: input.timezone,
+          profile: normalizeProfile(
+            input.profile,
+            current.profile,
+            tenant.userId,
+          ) as Prisma.InputJsonValue,
+          revision: { increment: 1 },
+        },
       });
 
-      if (!current) {
-        throw new NotFoundException({
-          code: "PROFILE_NOT_FOUND",
-          message: "Business profile not found",
+      if (updatedCount.count === 0) {
+        const current = await tx.businessProfile.findUnique({
+          where: { workspaceId: tenant.workspaceId },
+          select: { revision: true },
+        });
+
+        if (!current) {
+          throw new NotFoundException({
+            code: "PROFILE_NOT_FOUND",
+            message: "Business profile not found",
+          });
+        }
+
+        throw new ConflictException({
+          code: "REVISION_CONFLICT",
+          message: `Profile revision mismatch; current revision is ${current.revision}`,
         });
       }
 
-      throw new ConflictException({
-        code: "REVISION_CONFLICT",
-        message: `Profile revision mismatch; current revision is ${current.revision}`,
+      const saved = await this.getBusinessProfile(tenant);
+      await tx.businessProfileVersion.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          revision: saved.revision,
+          snapshot: saved as unknown as Prisma.InputJsonValue,
+          actorUserId: tenant.userId,
+        },
       });
-    }
-
-    return this.getBusinessProfile(tenant);
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          actorUserId: tenant.userId,
+          action: "profile.updated",
+          entityType: "business_profile",
+          entityId: saved.id,
+          summary: "Updated business profile",
+          metadata: { revision: saved.revision },
+        },
+      });
+      return saved;
+    });
   }
 }

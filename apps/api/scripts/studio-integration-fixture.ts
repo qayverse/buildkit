@@ -13,6 +13,7 @@ async function main(): Promise<void> {
   if (db.hostname !== "127.0.0.1" || db.pathname !== "/buildkit_local")
     throw Error("Fixture requires the isolated local database");
   const issuer = "http://127.0.0.1:3096/auth/v1";
+  process.env.ALLOW_LOCAL_WEBHOOKS = "true";
   process.env.SUPABASE_URL = "http://127.0.0.1:3096";
   process.env.SUPABASE_JWT_ISSUER = issuer;
   process.env.SUPABASE_JWKS_URI = issuer + "/.well-known/jwks.json";

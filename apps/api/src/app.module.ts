@@ -1,4 +1,5 @@
 import { CrmModule } from "./crm/crm.module";
+import { BusinessModule } from "./business/business.module";
 import { Module } from "@nestjs/common";
 import { AuthModule } from "./auth/auth.module";
 import { AuthoringModule } from "./authoring/authoring.module";
@@ -14,6 +15,7 @@ import { InfrastructureModule } from "./infrastructure/infrastructure.module";
 
 @Module({
   imports: [
+    BusinessModule,
     CrmModule,
     InfrastructureModule,
     PrismaModule,

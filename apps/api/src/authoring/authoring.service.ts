@@ -362,6 +362,13 @@ export class AuthoringService {
       );
     verifyMagicBytes(job.mimeType, bytes);
     await this.uploads.put(job.storageKey, bytes);
+    const current = await this.prisma.documentUploadJob.findFirst({
+      where: { id: jobId, workspaceId: tenant.workspaceId },
+    });
+    if (!current) {
+      await this.uploads.removeLocal(job.storageKey);
+      throw new NotFoundException("Upload job is no longer available");
+    }
     return this.getDocumentJob(tenant, jobId);
   }
   async cancelDocumentJob(

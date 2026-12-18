@@ -3,7 +3,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm, stat } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 const MAX_BYTES = 10 * 1024 * 1024;
 @Injectable()
@@ -150,6 +150,61 @@ export class PrivateUploadStore {
       reader.releaseLock();
     }
     return Buffer.concat(chunks);
+  }
+  async exists(key: string): Promise<boolean> {
+    this.local(key);
+    if (this.driver() === "local") {
+      try {
+        return (await stat(this.local(key))).isFile();
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+        throw error;
+      }
+    }
+    const config = this.config();
+    const response = await fetch(
+      config.base +
+        "/storage/v1/object/authenticated/" +
+        config.bucket +
+        "/" +
+        key,
+      {
+        method: "HEAD",
+        headers: { Authorization: "Bearer " + config.key },
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
+      },
+    );
+    if (response.status === 404) return false;
+    if (!response.ok)
+      throw new ServiceUnavailableException("Private storage is unavailable");
+    return true;
+  }
+  async remove(key: string) {
+    this.local(key);
+    if (this.driver() === "local") {
+      await rm(this.local(key), { force: true });
+      return;
+    }
+    const config = this.config();
+    const response = await fetch(
+      config.base + "/storage/v1/object/" + config.bucket,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer " + config.key,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prefixes: [key] }),
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
+      },
+    );
+    await response.body?.cancel();
+    if (!response.ok)
+      throw new ServiceUnavailableException(
+        "Private storage cleanup is unavailable",
+      );
   }
   async removeLocal(key: string) {
     if (this.driver() === "local") await rm(this.local(key), { force: true });
