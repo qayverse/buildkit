@@ -1,12 +1,21 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-export const WorkspaceStatusSchema = z.enum(['active', 'suspended', 'deleting']);
+export const WorkspaceStatusSchema = z.enum([
+  "active",
+  "suspended",
+  "deleting",
+]);
 export type WorkspaceStatus = z.infer<typeof WorkspaceStatusSchema>;
 
-export const MembershipRoleSchema = z.enum(['owner', 'admin', 'editor', 'analyst']);
+export const MembershipRoleSchema = z.enum([
+  "owner",
+  "admin",
+  "editor",
+  "analyst",
+]);
 export type MembershipRole = z.infer<typeof MembershipRoleSchema>;
 
-export const MembershipStatusSchema = z.enum(['active', 'disabled']);
+export const MembershipStatusSchema = z.enum(["active", "disabled"]);
 export type MembershipStatus = z.infer<typeof MembershipStatusSchema>;
 
 export interface WorkspaceDto {
@@ -74,8 +83,8 @@ export interface ErrorEnvelopeDto {
 }
 
 export interface HealthDto {
-  status: 'ok';
-  service: 'api';
+  status: "ok";
+  service: "api";
   timestamp: string;
 }
 
@@ -86,7 +95,10 @@ export const SlugSchema = z
   .trim()
   .min(2)
   .max(63)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase alphanumeric with hyphens');
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    "Slug must be lowercase alphanumeric with hyphens",
+  );
 
 export const CreateWorkspaceSchema = z
   .object({
@@ -112,15 +124,17 @@ export const UpdateBusinessProfileSchema = z
     countryCode: z
       .string()
       .trim()
-      .regex(/^[A-Z]{2}$/, 'countryCode must be ISO 3166-1 alpha-2')
+      .regex(/^[A-Z]{2}$/, "countryCode must be ISO 3166-1 alpha-2")
       .nullable()
       .optional(),
-    timezone: z.string().trim().min(1).max(64).default('UTC'),
+    timezone: z.string().trim().min(1).max(64).default("UTC"),
     profile: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
 
-export type UpdateBusinessProfileInput = z.infer<typeof UpdateBusinessProfileSchema>;
+export type UpdateBusinessProfileInput = z.infer<
+  typeof UpdateBusinessProfileSchema
+>;
 
 export const PaginationQuerySchema = z
   .object({
@@ -132,22 +146,22 @@ export const PaginationQuerySchema = z
 export type PaginationQueryInput = z.infer<typeof PaginationQuerySchema>;
 
 export const DiscoverySessionStatusSchema = z.enum([
-  'in_progress',
-  'completed',
-  'abandoned',
+  "in_progress",
+  "completed",
+  "abandoned",
 ]);
 export type DiscoverySessionStatus = z.infer<
   typeof DiscoverySessionStatusSchema
 >;
 
-export const WidgetStatusSchema = z.enum(['draft', 'published', 'archived']);
+export const WidgetStatusSchema = z.enum(["draft", "published", "archived"]);
 export type WidgetStatus = z.infer<typeof WidgetStatusSchema>;
 
 export const TemplateGoalSchema = z.enum([
-  'quote',
-  'estimate',
-  'recommend',
-  'eligibility',
+  "quote",
+  "estimate",
+  "recommend",
+  "eligibility",
 ]);
 export type TemplateGoal = z.infer<typeof TemplateGoalSchema>;
 
@@ -175,7 +189,7 @@ export interface TemplateRecommendationDto {
 export interface AdaptiveQuestionDto {
   id: string;
   prompt: string;
-  type: 'select' | 'boolean' | 'text' | 'number';
+  type: "select" | "boolean" | "text" | "number";
   options?: { value: string; label: string }[];
   required: boolean;
   unit?: string;
@@ -250,9 +264,15 @@ export const UpdateDiscoverySessionSchema = z
   .object({
     industryId: z.string().trim().min(1).max(80).nullable().optional(),
     answers: z.record(z.string(), z.unknown()).default({}),
-    recommendedTemplateId: z.string().trim().min(1).max(80).nullable().optional(),
+    recommendedTemplateId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .nullable()
+      .optional(),
     rateCardUploadRequested: z.boolean().optional(),
-    status: z.enum(['in_progress', 'abandoned']).optional(),
+    status: z.enum(["in_progress", "abandoned"]).optional(),
   })
   .strict();
 export type UpdateDiscoverySessionInput = z.infer<
@@ -263,7 +283,7 @@ export const RecommendTemplatesSchema = z
   .object({
     industryId: z.string().trim().min(1).max(80).nullable().optional(),
     goal: TemplateGoalSchema.optional(),
-    pricingModel: z.enum(['per_unit', 'tiered', 'package']).optional(),
+    pricingModel: z.enum(["per_unit", "tiered", "package"]).optional(),
     hasRateCard: z.boolean().optional(),
   })
   .strict();
@@ -279,30 +299,34 @@ export const CompleteOnboardingSchema = z
     countryCode: z
       .string()
       .trim()
-      .regex(/^[A-Z]{2}$/, 'countryCode must be ISO 3166-1 alpha-2')
+      .regex(/^[A-Z]{2}$/, "countryCode must be ISO 3166-1 alpha-2")
       .nullable()
       .optional(),
     timezone: z.string().trim().min(1).max(64).optional(),
-    currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
     whatsappNumber: z.string().trim().min(6).max(24).optional(),
   })
   .strict();
 export type CompleteOnboardingInput = z.infer<typeof CompleteOnboardingSchema>;
 
 export const PlanTierSchema = z.enum([
-  'free',
-  'creator',
-  'business',
-  'agency',
-  'white_label',
+  "free",
+  "creator",
+  "business",
+  "agency",
+  "white_label",
 ]);
 export type PlanTier = z.infer<typeof PlanTierSchema>;
 
 export const AnalyticsEventTypeSchema = z.enum([
-  'view',
-  'start',
-  'calculate',
-  'submit',
+  "view",
+  "start",
+  "calculate",
+  "submit",
 ]);
 export type AnalyticsEventType = z.infer<typeof AnalyticsEventTypeSchema>;
 
@@ -347,7 +371,7 @@ export interface RecentToolSummaryDto {
 }
 
 export interface ChecklistStepDto {
-  id: 'business_profile' | 'choose_template' | 'save_draft' | 'publish_widget';
+  id: "business_profile" | "choose_template" | "save_draft" | "publish_widget";
   label: string;
   completed: boolean;
 }
@@ -440,7 +464,7 @@ export interface WidgetDetailDto extends WidgetDraftDto {
 }
 
 export interface TemplateDetailDto extends TemplateSummaryDto {
-  pricingModels: ('per_unit' | 'tiered' | 'package')[];
+  pricingModels: ("per_unit" | "tiered" | "package")[];
   defaultConfig: Record<string, unknown>;
 }
 
@@ -448,7 +472,9 @@ export const ListWidgetsQuerySchema = z
   .object({
     q: z.string().trim().min(1).max(120).optional(),
     status: WidgetStatusSchema.optional(),
-    sort: z.enum(['updated_desc', 'updated_asc', 'name_asc']).default('updated_desc'),
+    sort: z
+      .enum(["updated_desc", "updated_asc", "name_asc"])
+      .default("updated_desc"),
     includeDeleted: z.coerce.boolean().default(false),
     cursor: z.string().trim().min(1).max(256).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -458,7 +484,7 @@ export type ListWidgetsQueryInput = z.infer<typeof ListWidgetsQuerySchema>;
 
 export const CreateWidgetSchema = z
   .object({
-    source: z.enum(['template', 'prompt', 'blank']).default('template'),
+    source: z.enum(["template", "prompt", "blank"]).default("template"),
     name: z.string().trim().min(1).max(120),
     slug: SlugSchema,
     templateId: z.string().trim().min(1).max(80).optional(),
@@ -505,7 +531,7 @@ export interface SampleSimulationDto {
   derivedValues: Record<string, number | string | boolean>;
   decisions: {
     id: string;
-    outcomeType: 'recommend' | 'eligible' | 'ineligible' | 'addon';
+    outcomeType: "recommend" | "eligible" | "ineligible" | "addon";
     label: string;
     explanation: string;
     priceDelta: number;
@@ -521,11 +547,11 @@ export const RateItemSchema = z
   .object({
     id: z.string().trim().min(1).max(64),
     label: z.string().trim().min(1).max(160),
-    unit: z.string().trim().min(1).max(40).default('unit'),
+    unit: z.string().trim().min(1).max(40).default("unit"),
     rate: z.number().nonnegative(),
     minQty: z.number().nonnegative().optional(),
     maxQty: z.number().positive().optional(),
-    confidence: z.enum(['high', 'medium', 'low']).default('high'),
+    confidence: z.enum(["high", "medium", "low"]).default("high"),
     sourceRef: z.string().trim().max(120).optional(),
   })
   .strict();
@@ -535,7 +561,11 @@ export const GenerateDraftSchema = z
   .object({
     prompt: z.string().trim().min(5).max(2000),
     industryId: z.string().trim().min(1).max(80).optional(),
-    currency: z.string().trim().regex(/^[A-Z]{3}$/).default('USD'),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .default("USD"),
     answers: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
@@ -560,7 +590,7 @@ export type ProposeEditInput = z.infer<typeof ProposeEditSchema>;
 
 export interface ProposeEditResponseDto {
   widgetId: string;
-  sourceRevision:number;
+  sourceRevision: number;
   requiresReview: true;
   autoPublished: false;
   diffSummary: string[];
@@ -573,11 +603,15 @@ export const RequestUploadUrlSchema = z
   .object({
     filename: z.string().trim().min(1).max(200),
     mimeType: z.enum([
-      'text/csv',
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      "text/csv",
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ]),
-    sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024),
+    sizeBytes: z
+      .number()
+      .int()
+      .min(1)
+      .max(10 * 1024 * 1024),
     rateCardId: UuidSchema.optional(),
     rateCardName: z.string().trim().min(1).max(120).optional(),
   })
@@ -595,8 +629,14 @@ export interface UploadUrlResponseDto {
 
 export const ProcessDocumentSchema = z
   .object({
-    contentBase64: z.string().max(15 * 1024 * 1024).optional(),
-    csvText: z.string().max(2 * 1024 * 1024).optional(),
+    contentBase64: z
+      .string()
+      .max(15 * 1024 * 1024)
+      .optional(),
+    csvText: z
+      .string()
+      .max(2 * 1024 * 1024)
+      .optional(),
     rows: z.array(RateItemSchema).max(500).optional(),
   })
   .strict();
@@ -612,7 +652,11 @@ export interface RateCardVersionDto {
   sizeBytes: number;
   checksum: string;
   extractedRates: RateItemDto[];
-  confidenceFlags: { itemId: string; level: 'medium' | 'low'; reason: string }[];
+  confidenceFlags: {
+    itemId: string;
+    level: "medium" | "low";
+    reason: string;
+  }[];
   confirmedByUserId: string | null;
   confirmedAt: string | null;
   createdAt: string;
@@ -676,7 +720,28 @@ export interface ConfirmRatesResponseDto {
 export const PublishWidgetSchema = z
   .object({
     versionId: UuidSchema,
-    allowedEmbedOrigins: z.array(z.string().url().max(200)).max(20).optional(),
+    allowedEmbedOrigins: z
+      .array(
+        z
+          .string()
+          .url()
+          .max(200)
+          .refine((value) => {
+            try {
+              const url = new URL(value);
+              return (
+                url.origin === value &&
+                (url.protocol === "https:" ||
+                  (url.protocol === "http:" &&
+                    ["127.0.0.1", "localhost"].includes(url.hostname)))
+              );
+            } catch {
+              return false;
+            }
+          }, "Use an exact HTTPS origin without a path"),
+      )
+      .max(20)
+      .optional(),
   })
   .strict();
 export type PublishWidgetInput = z.infer<typeof PublishWidgetSchema>;
@@ -700,21 +765,25 @@ export const CreateClientApprovalSchema = z
   .object({
     versionId: UuidSchema,
     invitedEmail: z.string().trim().email().max(254),
-    termsVersion: z.string().trim().min(1).max(40).default('2026-12-v1'),
+    termsVersion: z.string().trim().min(1).max(40).default("2026-12-v1"),
     expiresInHours: z.coerce.number().int().min(1).max(720).default(168),
   })
   .strict();
-export type CreateClientApprovalInput = z.infer<typeof CreateClientApprovalSchema>;
+export type CreateClientApprovalInput = z.infer<
+  typeof CreateClientApprovalSchema
+>;
 
 export const SubmitClientApprovalSchema = z
   .object({
     email: z.string().trim().email().max(254),
-    decision: z.enum(['approved', 'declined']),
+    decision: z.enum(["approved", "declined"]),
     termsAccepted: z.literal(true),
     notes: z.string().trim().max(500).optional(),
   })
   .strict();
-export type SubmitClientApprovalInput = z.infer<typeof SubmitClientApprovalSchema>;
+export type SubmitClientApprovalInput = z.infer<
+  typeof SubmitClientApprovalSchema
+>;
 
 export interface DistributionConfigDto {
   widgetId: string;
@@ -767,14 +836,14 @@ export interface ClientApprovalCreatedDto extends ClientApprovalPublicDto {
   approvalUrl: string;
 }
 
-export const WidgetLocaleSchema = z.enum(['en', 'ur', 'es', 'nl', 'ar']);
+export const WidgetLocaleSchema = z.enum(["en", "ur", "es", "nl", "ar"]);
 export type WidgetLocale = z.infer<typeof WidgetLocaleSchema>;
 
 export interface LocaleContractDto {
   locale: WidgetLocale;
   bcp47: string;
-  direction: 'ltr' | 'rtl';
-  fallback: 'en';
+  direction: "ltr" | "rtl";
+  fallback: "en";
   messages: {
     estimateTitle: string;
     totalLabel: string;
@@ -790,11 +859,18 @@ export interface LocaleContractDto {
 
 export const PublicEvaluateSchema = z
   .object({
+    recordAnalytics: z.boolean().default(true),
     inputs: z.record(z.string(), z.unknown()).default({}),
     versionChecksum: z.string().trim().min(1).max(128).optional(),
     locale: WidgetLocaleSchema.optional(),
-    acceptedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
-    declinedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+    acceptedAddonIds: z
+      .array(z.string().trim().min(1).max(64))
+      .max(20)
+      .default([]),
+    declinedAddonIds: z
+      .array(z.string().trim().min(1).max(64))
+      .max(20)
+      .default([]),
   })
   .strict();
 export type PublicEvaluateInput = z.infer<typeof PublicEvaluateSchema>;
@@ -824,7 +900,7 @@ export interface PublicEvaluationResponseDto {
   visibleSectionIds: string[];
   decisions: {
     id: string;
-    outcomeType: 'recommend' | 'eligible' | 'ineligible' | 'addon';
+    outcomeType: "recommend" | "eligible" | "ineligible" | "addon";
     label: string;
     explanation: string;
     priceDelta: number;
@@ -839,10 +915,16 @@ export const PublicSubmissionSchema = z
     inputs: z.record(z.string(), z.unknown()).default({}),
     versionChecksum: z.string().trim().min(1).max(128),
     locale: WidgetLocaleSchema.optional(),
-    acceptedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
-    declinedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+    acceptedAddonIds: z
+      .array(z.string().trim().min(1).max(64))
+      .max(20)
+      .default([]),
+    declinedAddonIds: z
+      .array(z.string().trim().min(1).max(64))
+      .max(20)
+      .default([]),
     termsAccepted: z.literal(true),
-    consentVersion: z.string().trim().min(1).max(40).default('2026-12-v1'),
+    consentVersion: z.string().trim().min(1).max(40).default("2026-12-v1"),
     notes: z.string().trim().max(500).optional(),
     honeypot: z.string().max(200).optional(),
   })

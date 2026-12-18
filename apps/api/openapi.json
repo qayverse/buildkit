@@ -1481,6 +1481,20 @@
         ]
       }
     },
+    "/api/v1/public/previews/{token}/evaluate": {
+      "post": {
+        "operationId": "PublicWidgetsController_evaluatePreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicWidgets"
+        ]
+      }
+    },
     "/api/v1/public/client-approvals/{token}": {
       "get": {
         "operationId": "PublicWidgetsController_getClientApproval",

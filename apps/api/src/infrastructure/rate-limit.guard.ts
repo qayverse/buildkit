@@ -27,23 +27,33 @@ export class DistributedRateGuard implements CanActivate {
     const billingWebhook = req.path.startsWith("/api/v1/webhooks/billing/");
     const billingAction =
       sensitive && /\/workspaces\/[^/]+\/billing(?:\/|$)/.test(req.path);
+    const publicSubmission =
+      sensitive &&
+      /^\/api\/v1\/public\/widgets\/[^/]+\/submissions$/.test(req.path);
+    const publicEvaluation =
+      sensitive &&
+      /^\/api\/v1\/public\/(widgets|previews)\/[^/]+\/evaluate$/.test(req.path);
     const adminAction = req.path === "/api/v1/admin";
-    const limit = adminAction
-      ? sensitive
-        ? 10
-        : 30
-      : billingWebhook
-        ? 120
-        : billingAction
-          ? 10
-          : sensitive
-            ? 30
-            : 120;
+    const limit = publicEvaluation
+      ? 60
+      : publicSubmission
+        ? 15
+        : adminAction
+          ? sensitive
+            ? 10
+            : 30
+          : billingWebhook
+            ? 120
+            : billingAction
+              ? 10
+              : sensitive
+                ? 30
+                : 120;
     const identity = createHash("sha256")
       .update(req.ip ?? req.socket.remoteAddress ?? "unknown")
       .digest("hex");
     const window = 60000;
-    const key = `buildkit:limit:${adminAction ? (sensitive ? "admin-write" : "admin-read") : billingWebhook ? "billing-webhook" : billingAction ? "billing-action" : sensitive ? "write" : "read"}:${identity}`;
+    const key = `buildkit:limit:${publicEvaluation ? "public-evaluation" : publicSubmission ? "public-submission" : adminAction ? (sensitive ? "admin-write" : "admin-read") : billingWebhook ? "billing-webhook" : billingAction ? "billing-action" : sensitive ? "write" : "read"}:${identity}`;
     try {
       const client = await this.redis.ready();
       const [count, ttl] = (await client.eval(SCRIPT, 1, key, window)) as [

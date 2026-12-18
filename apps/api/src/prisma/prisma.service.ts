@@ -6,14 +6,19 @@ import { databaseIdentity, emptyIdentity } from "./database-context";
 
 @Injectable()
 export class PrismaService
-  extends PrismaClient
+  extends PrismaClient<Prisma.PrismaClientOptions, "query">
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly transactions =
     new AsyncLocalStorage<Prisma.TransactionClient>();
 
   constructor() {
-    super();
+    super({
+      log:
+        process.env.PRISMA_QUERY_METRICS === "true"
+          ? [{ emit: "event", level: "query" }]
+          : [],
+    });
     const delegates = new Map<string, unknown>();
     return new Proxy(this, {
       get: (target, property) => {

@@ -9,7 +9,7 @@ if (
   throw Error("Service tests require isolated local PostgreSQL and Redis");
 const result = spawnSync(
   process.execPath,
-  ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2"],
+  ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=1", "--no-file-parallelism"],
   {
     stdio: "inherit",
     env: {
