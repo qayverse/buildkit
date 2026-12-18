@@ -1,0 +1,124 @@
+.billing {
+  max-width: 1260px;
+}
+.billing-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 20px;
+}
+.billing-grid .lib-card > small {
+  display: block;
+  margin-top: 16px;
+}
+.billing-grid h2 {
+  font-size: 28px;
+}
+.billing-cycle {
+  display: flex;
+  background: #eeeaf9;
+  border-radius: 12px;
+  padding: 5px;
+  width: fit-content;
+  margin: 24px auto;
+  gap: 6px;
+}
+.billing-cycle button {
+  padding: 10px 22px;
+  border-radius: 9px;
+}
+.billing-cycle button[aria-pressed="true"] {
+  background: white;
+  color: var(--purple);
+  box-shadow: 0 2px 6px #30205212;
+}
+.billing-plan {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+}
+.billing-current {
+  border-color: #8e79e1;
+  background: linear-gradient(155deg, #f3efff, white);
+}
+.billing-plan ul {
+  flex: 1;
+  margin: 20px 0;
+}
+.billing-plan li {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  margin: 12px 0;
+}
+.billing-plan li svg {
+  width: 16px;
+  color: var(--purple);
+  flex: none;
+}
+.billing-price {
+  font-size: 36px;
+  letter-spacing: -1px;
+}
+.billing-usage {
+  margin: 22px 0;
+}
+.billing-usage span {
+  float: inline-end;
+}
+.billing-usage progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin: 9px 0;
+  accent-color: var(--purple);
+}
+.billing-alert {
+  background: #fff5df;
+  border: 1px solid #e9c985;
+  padding: 18px;
+  border-radius: 12px;
+  margin-block: 18px;
+}
+.billing-alert button {
+  margin-top: 10px;
+  color: #65421a;
+}
+.billing-table {
+  overflow: auto;
+}
+.billing table {
+  width: 100%;
+  min-width: 450px;
+}
+.billing td,
+.billing th {
+  padding: 12px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+}
+.billing .lib-card > button {
+  margin-block: 12px;
+}
+.billing .billing-check {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0;
+}
+.billing-check input {
+  width: 18px;
+}
+.billing > div > button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--purple);
+}
+@media (max-width: 720px) {
+  .billing-grid {
+    grid-template-columns: 1fr;
+  }
+  .billing-price {
+    font-size: 30px;
+  }
+  .billing .lib-head > svg {
+    display: none;
+  }
+}
