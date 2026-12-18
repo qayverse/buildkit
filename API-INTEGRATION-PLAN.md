@@ -127,3 +127,6 @@ INT-08 local acceptance is complete: backend `ddc2776` and frontend `b858edd` we
 ### INT-09 / BE-13 local billing
 
 Owner-authorized Polar billing uses shared server plans, atomic allocation quotas, owner-only checkout/portal sessions, signed durable webhook reconciliation, explicit local sandbox transitions and env-controlled catalogue configuration. The existing premium billing UI now uses workspace APIs, actual usage, consent, invoices, cancellation/resume and scheduled downgrade. Dashboard quota constants have been replaced by the common entitlement source. See [BE13-LOCAL.md](apps/api/BE13-LOCAL.md). Hosted Polar verification requires credentials/product configuration and remains separate; never silently replace a real payment with local success. Stop after BE-13 before INT-10 / BE-14.
+
+
+INT-09 local acceptance is complete: backend `602be1b` and frontend `2726ca4` are merged into development (`6537f5c`). Combined Prisma generation/API build/Studio production build and the billing production browser journey passed (1 test, 18.8 seconds). Backend evidence: 89 service tests, final 12 payment-focused checks, 20-migration rollback rehearsal; UI evidence: three existing billing regressions. Hosted Polar configuration and live verification remain pending. Stop here: BE-14 / INT-10 has not started; owner handles pushes.

@@ -425,3 +425,6 @@ BE-12 local scope is closed. BE-13 has not started; the owner handles pushes.
 - [ ] Hosted Polar credentials/product setup and live payment/webhook verification remain pending. Existing hosted Supabase and manual screen-reader deferrals are unchanged.
 
 BE-14 is not started. Final combined development evidence is recorded in BACKEND-CHECKLIST.md.
+
+
+BE-13 combined development acceptance passed on `6537f5c` with backend `602be1b` and frontend `2726ca4`: production builds and connected billing browser test (1 passed, 18.8 seconds). Hosted payment verification and existing manual/hosted deferrals remain pending. BE-14 is not started.
