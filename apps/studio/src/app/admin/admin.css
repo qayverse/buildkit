@@ -1,0 +1,133 @@
+.admin {
+  max-width: 1400px;
+}
+.admin-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #e7f5ef;
+  color: #216247;
+  border-radius: 12px;
+  padding: 14px;
+  margin-block: 20px;
+}
+.admin-scope svg {
+  width: 18px;
+}
+.admin-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 20px;
+}
+.admin-nav {
+  padding: 12px;
+  height: fit-content;
+  position: sticky;
+  top: 18px;
+}
+.admin-nav button {
+  padding: 12px;
+  width: 100%;
+  border-radius: 9px;
+}
+.admin-nav button[aria-current="page"] {
+  background: var(--soft);
+  color: var(--purple);
+}
+.admin-nav svg {
+  width: 18px;
+  flex: none;
+}
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.admin-metrics strong {
+  display: block;
+  font-size: 30px;
+  margin-block: 7px;
+}
+.admin-alert {
+  background: #fff3df;
+  border: 1px solid #e8c88e;
+  padding: 18px;
+  border-radius: 12px;
+  margin-block: 16px;
+}
+.admin-alert button {
+  margin-top: 12px;
+}
+.admin-table {
+  overflow: auto;
+}
+.admin table {
+  width: 100%;
+  min-width: 500px;
+}
+.admin th,
+.admin td {
+  padding: 14px 10px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+}
+.admin-state {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 12px;
+}
+.admin-state.active {
+  background: #e1f4eb;
+  color: #17573d;
+}
+.admin-state.suspended,
+.admin-state.degraded {
+  background: #fff0dd;
+  color: #82500b;
+}
+.admin-audit {
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+}
+.admin label {
+  display: grid;
+  gap: 6px;
+  margin-block: 16px;
+}
+.admin textarea {
+  min-height: 100px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.admin dd {
+  overflow-wrap: anywhere;
+  margin-bottom: 14px;
+}
+.admin dt {
+  font-weight: 700;
+}
+.admin .lib-card > svg {
+  color: var(--purple);
+}
+@media (max-width: 760px) {
+  .admin-layout {
+    grid-template-columns: 1fr;
+  }
+  .admin-nav {
+    position: static;
+    display: flex;
+    overflow: auto;
+  }
+  .admin-nav button {
+    width: auto;
+    flex: none;
+  }
+  .admin-metrics {
+    grid-template-columns: 1fr;
+  }
+  .admin .lib-head > svg {
+    display: none;
+  }
+}
