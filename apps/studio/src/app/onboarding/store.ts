@@ -35,6 +35,8 @@ export class Failure extends Error {
 }
 export function reason(e: unknown) {
   if (e instanceof Failure) {
+    if (e.status === 402)
+      return "Your current plan capacity has been reached. Review usage and upgrade options in workspace billing.";
     if (e.status === 401)
       return "Your session expired. Sign in again to continue.";
     if ([403, 404].includes(e.status))
