@@ -156,6 +156,33 @@ describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
       expect(result.status).toBe(201);
       expect(result.body.name).toBe("New workspace");
     });
+    it("paginates connected tools within the tenant", async () => {
+      const ids = [randomUUID(), randomUUID()];
+      for (const [index, id] of ids.entries())
+        await admin.query(
+          "INSERT INTO widgets(id,workspace_id,created_by_user_id,name,slug,template_id,template_version,updated_at) VALUES($1,$2,$3,$4,$5,'printing-quote','1.0.0',now())",
+          [id, workspaceB, userB, "Page fixture " + index, "page-" + id],
+        );
+      const path = "/api/v1/workspaces/" + workspaceB + "/widgets";
+      const first = await request(app.getHttpServer())
+        .get(path)
+        .query({ q: "Page fixture", limit: 1, sort: "name_asc" })
+        .set("Authorization", "Bearer " + userB);
+      expect(first.status).toBe(200);
+      expect(first.body.items[0].id).toBe(ids[0]);
+      const second = await request(app.getHttpServer())
+        .get(path)
+        .query({
+          q: "Page fixture",
+          limit: 1,
+          sort: "name_asc",
+          cursor: first.body.nextCursor,
+        })
+        .set("Authorization", "Bearer " + userB);
+      expect(second.status).toBe(200);
+      expect(second.body.items[0].id).toBe(ids[1]);
+      expect(second.body.nextCursor).toBeNull();
+    });
     it("rejects suspended workspaces against current database state", async () => {
       await admin.query(
         "UPDATE workspaces SET status='suspended' WHERE id=$1",

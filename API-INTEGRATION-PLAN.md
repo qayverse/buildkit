@@ -77,3 +77,10 @@ Basic BE-04 tools/activity can be wired after INT-02. Final visitor metrics and 
 ## External decisions and services
 
 PostgreSQL/Supabase and Redis are required for live foundation gates. AI provider credentials, private upload storage, binary extraction/OCR, email/WhatsApp delivery and billing provider/eligible region decisions are required for their respective live stages. Provider-specific configuration can be added when its stage begins. These dependencies do not prevent implementing and testing the remaining local backend modules.
+
+## Local implementation progress
+
+- INT-00 local foundation completed in backend commit 6070f4b. Real PostgreSQL migrations/RLS and Redis/BullMQ tests pass. Hosted Supabase remains deferred by the owner.
+- INT-01 now verifies Studio sign-in with local signed JWT fixtures, workspace creation, onboarding completion, saved draft retrieval and server pricing through real NestJS/PostgreSQL. A second identity is denied tenant access. This does not claim hosted Supabase verification.
+- Onboarding now converts all seven Studio template/rate selections to canonical server configurations and creates the initial widget version. Invalid stored configurations fail explicitly instead of evaluating default zero prices.
+- INT-02 has begun with connected saved-tools listing/filtering/cursor pagination and authoritative simulation. The remaining lifecycle, editing and template-library wiring remains open.

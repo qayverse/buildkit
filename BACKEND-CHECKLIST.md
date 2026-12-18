@@ -249,3 +249,7 @@ Completed backend and frontend integration stages are to be merged into `develop
 - Local configuration files were generated with different random app/migration passwords and are Git-ignored. Hosted Supabase credentials remain blank by owner instruction.
 - Typecheck, lint, build, Prisma validation and all 49 local backend tests passed. Production dependency audit reported no findings. The combined suite includes real-service tests and existing in-memory regressions.
 - Runtime rejects owner, superuser and BYPASSRLS database connections. Narrow migration-owned policy functions do not grant those privileges to the application.
+
+### INT-01 local integration follow-up
+
+Studio has a production browser journey against signed local auth, real NestJS and PostgreSQL. It covers onboarding, saved tools, server price parity and foreign-tenant denial. The API now preserves all seven Studio templates and stores the initial canonical version. Connected tools queries are bounded at the database. Hosted Supabase and remaining UI lifecycle integration are still open.

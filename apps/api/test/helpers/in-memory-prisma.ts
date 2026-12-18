@@ -6,7 +6,7 @@ import type {
   PlanTier,
   WidgetStatus,
   WorkspaceStatus,
-} from '../../src/common/contracts';
+} from "../../src/common/contracts";
 
 export interface UserRow {
   id: string;
@@ -282,7 +282,11 @@ export class InMemoryPrismaService {
     },
     upsert: async (args: {
       where: { id: string };
-      create: { id: string; displayName?: string | null; disabledAt?: Date | null };
+      create: {
+        id: string;
+        displayName?: string | null;
+        disabledAt?: Date | null;
+      };
       update: Partial<UserRow>;
     }): Promise<UserRow> => {
       const existing = this.users.get(args.where.id);
@@ -371,7 +375,7 @@ export class InMemoryPrismaService {
         }
       }
 
-      if (typeof args.take === 'number') {
+      if (typeof args.take === "number") {
         items = items.slice(0, args.take);
       }
 
@@ -387,7 +391,7 @@ export class InMemoryPrismaService {
     }): Promise<WorkspaceRow> => {
       for (const ws of this.workspaces.values()) {
         if (ws.slug === args.data.slug) {
-          throw new Error('Unique constraint failed on slug');
+          throw new Error("Unique constraint failed on slug");
         }
       }
       const now = this.nextTimestamp();
@@ -396,7 +400,7 @@ export class InMemoryPrismaService {
         name: args.data.name,
         slug: args.data.slug,
         status: args.data.status,
-        planTier: 'free',
+        planTier: "free",
         deletionRequestedAt: null,
         createdAt: now,
         updatedAt: now,
@@ -410,7 +414,8 @@ export class InMemoryPrismaService {
     findUnique: async (args: {
       where: { workspaceId_userId: { workspaceId: string; userId: string } };
     }): Promise<
-      (MembershipRow & { workspace: Pick<WorkspaceRow, 'id' | 'status'> }) | null
+      | (MembershipRow & { workspace: Pick<WorkspaceRow, "id" | "status"> })
+      | null
     > => {
       const { workspaceId, userId } = args.where.workspaceId_userId;
       for (const m of this.memberships.values()) {
@@ -434,13 +439,13 @@ export class InMemoryPrismaService {
     }): Promise<
       Array<
         MembershipRow & {
-          workspace: Pick<WorkspaceRow, 'name' | 'slug' | 'status'>;
+          workspace: Pick<WorkspaceRow, "name" | "slug" | "status">;
         }
       >
     > => {
       const results: Array<
         MembershipRow & {
-          workspace: Pick<WorkspaceRow, 'name' | 'slug' | 'status'>;
+          workspace: Pick<WorkspaceRow, "name" | "slug" | "status">;
         }
       > = [];
 
@@ -483,7 +488,7 @@ export class InMemoryPrismaService {
           m.workspaceId === args.data.workspaceId &&
           m.userId === args.data.userId
         ) {
-          throw new Error('Unique constraint failed on (workspaceId, userId)');
+          throw new Error("Unique constraint failed on (workspaceId, userId)");
         }
       }
       const now = this.nextTimestamp();
@@ -520,7 +525,7 @@ export class InMemoryPrismaService {
     }): Promise<BusinessProfileRow> => {
       for (const p of this.businessProfiles.values()) {
         if (p.workspaceId === args.data.workspaceId) {
-          throw new Error('Unique constraint failed on workspaceId');
+          throw new Error("Unique constraint failed on workspaceId");
         }
       }
       const now = this.nextTimestamp();
@@ -596,7 +601,7 @@ export class InMemoryPrismaService {
       return row;
     },
     create: async (args: {
-      data: Omit<DiscoverySessionRow, 'createdAt' | 'updatedAt'>;
+      data: Omit<DiscoverySessionRow, "createdAt" | "updatedAt">;
     }): Promise<DiscoverySessionRow> => {
       const now = this.nextTimestamp();
       const created: DiscoverySessionRow = {
@@ -685,7 +690,8 @@ export class InMemoryPrismaService {
       };
     }): Promise<WidgetRow | null> => {
       for (const w of this.widgets.values()) {
-        if (args.where.workspaceId && w.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.workspaceId && w.workspaceId !== args.where.workspaceId)
+          continue;
         if (args.where.slug && w.slug !== args.where.slug) continue;
         if (args.where.id && w.id !== args.where.id) continue;
         if (args.where.status && w.status !== args.where.status) continue;
@@ -697,11 +703,11 @@ export class InMemoryPrismaService {
     create: async (args: {
       data: Omit<
         WidgetRow,
-        | 'createdAt'
-        | 'updatedAt'
-        | 'deletedAt'
-        | 'publishedVersionId'
-        | 'allowedEmbedOrigins'
+        | "createdAt"
+        | "updatedAt"
+        | "deletedAt"
+        | "publishedVersionId"
+        | "allowedEmbedOrigins"
       > & {
         deletedAt?: Date | null;
         publishedVersionId?: string | null;
@@ -713,7 +719,7 @@ export class InMemoryPrismaService {
           w.workspaceId === args.data.workspaceId &&
           w.slug === args.data.slug
         ) {
-          throw new Error('Unique constraint failed on (workspaceId, slug)');
+          throw new Error("Unique constraint failed on (workspaceId, slug)");
         }
       }
       const now = this.nextTimestamp();
@@ -744,7 +750,8 @@ export class InMemoryPrismaService {
       if (
         !row ||
         row.workspaceId !== args.where.workspaceId ||
-        (args.where.revision !== undefined && row.revision !== args.where.revision)
+        (args.where.revision !== undefined &&
+          row.revision !== args.where.revision)
       ) {
         return { count: 0 };
       }
@@ -775,10 +782,15 @@ export class InMemoryPrismaService {
         status?: WidgetStatus;
         deletedAt?: null;
         name?: { contains: string; mode?: string };
-        OR?: Array<{ name?: { contains: string }; slug?: { contains: string } }>;
+        OR?: Array<{
+          name?: { contains: string };
+          slug?: { contains: string };
+        }>;
       };
-      orderBy?: Array<Record<string, 'asc' | 'desc'>>;
+      orderBy?: Array<Record<string, "asc" | "desc">>;
       take?: number;
+      cursor?: { id: string };
+      skip?: number;
     }): Promise<WidgetRow[]> => {
       let rows = Array.from(this.widgets.values()).filter(
         (w) => w.workspaceId === args.where.workspaceId,
@@ -802,12 +814,26 @@ export class InMemoryPrismaService {
         );
       }
       const primaryOrder = args.orderBy?.[0];
-      if (primaryOrder?.name === 'asc') {
-        rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-      } else if (primaryOrder?.updatedAt === 'asc') {
-        rows.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || a.id.localeCompare(b.id));
+      if (primaryOrder?.name === "asc") {
+        rows.sort(
+          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+        );
+      } else if (primaryOrder?.updatedAt === "asc") {
+        rows.sort(
+          (a, b) =>
+            a.updatedAt.getTime() - b.updatedAt.getTime() ||
+            a.id.localeCompare(b.id),
+        );
       } else {
-        rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.id.localeCompare(a.id));
+        rows.sort(
+          (a, b) =>
+            b.updatedAt.getTime() - a.updatedAt.getTime() ||
+            b.id.localeCompare(a.id),
+        );
+      }
+      if (args.cursor) {
+        const index = rows.findIndex((row) => row.id === args.cursor?.id);
+        rows = index < 0 ? [] : rows.slice(index + (args.skip ?? 0));
       }
       return args.take ? rows.slice(0, args.take) : rows;
     },
@@ -829,7 +855,7 @@ export class InMemoryPrismaService {
     create: async (args: {
       data: Omit<
         WidgetVersionRow,
-        'createdAt' | 'approvedByUserId' | 'approvedAt' | 'publishedAt'
+        "createdAt" | "approvedByUserId" | "approvedAt" | "publishedAt"
       > & {
         approvedByUserId?: string | null;
         approvedAt?: Date | null;
@@ -851,8 +877,10 @@ export class InMemoryPrismaService {
     }): Promise<WidgetVersionRow | null> => {
       const v = this.widgetVersions.get(args.where.id);
       if (!v) return null;
-      if (args.where.workspaceId && v.workspaceId !== args.where.workspaceId) return null;
-      if (args.where.widgetId && v.widgetId !== args.where.widgetId) return null;
+      if (args.where.workspaceId && v.workspaceId !== args.where.workspaceId)
+        return null;
+      if (args.where.widgetId && v.widgetId !== args.where.widgetId)
+        return null;
       return v;
     },
     findMany: async (args: {
@@ -911,7 +939,7 @@ export class InMemoryPrismaService {
 
   readonly previewToken = {
     create: async (args: {
-      data: Omit<PreviewTokenRow, 'createdAt'>;
+      data: Omit<PreviewTokenRow, "createdAt">;
     }): Promise<PreviewTokenRow> => {
       const created: PreviewTokenRow = {
         ...args.data,
@@ -941,7 +969,7 @@ export class InMemoryPrismaService {
 
   readonly clientApprovalRequest = {
     create: async (args: {
-      data: Omit<ClientApprovalRequestRow, 'createdAt'>;
+      data: Omit<ClientApprovalRequestRow, "createdAt">;
     }): Promise<ClientApprovalRequestRow> => {
       const created: ClientApprovalRequestRow = {
         ...args.data,
@@ -970,8 +998,10 @@ export class InMemoryPrismaService {
     }): Promise<{ count: number }> => {
       const req = this.clientApprovalRequests.get(args.where.id);
       if (!req) return { count: 0 };
-      if (args.where.workspaceId && req.workspaceId !== args.where.workspaceId) return { count: 0 };
-      if (args.where.status && req.status !== args.where.status) return { count: 0 };
+      if (args.where.workspaceId && req.workspaceId !== args.where.workspaceId)
+        return { count: 0 };
+      if (args.where.status && req.status !== args.where.status)
+        return { count: 0 };
       this.clientApprovalRequests.set(req.id, {
         ...req,
         status: args.data.status ?? req.status,
@@ -1011,7 +1041,7 @@ export class InMemoryPrismaService {
           templateId: string;
         };
       };
-      create: Omit<TemplateFavoriteRow, 'createdAt'>;
+      create: Omit<TemplateFavoriteRow, "createdAt">;
       update: Record<string, never>;
     }): Promise<TemplateFavoriteRow> => {
       const { workspaceId, userId, templateId } =
@@ -1052,7 +1082,7 @@ export class InMemoryPrismaService {
 
   readonly workspaceEvent = {
     create: async (args: {
-      data: Omit<WorkspaceEventRow, 'createdAt'> & { createdAt?: Date };
+      data: Omit<WorkspaceEventRow, "createdAt"> & { createdAt?: Date };
     }): Promise<WorkspaceEventRow> => {
       const created: WorkspaceEventRow = {
         ...args.data,
@@ -1098,7 +1128,7 @@ export class InMemoryPrismaService {
 
   readonly analyticsEvent = {
     create: async (args: {
-      data: Omit<AnalyticsEventRow, 'createdAt'> & { createdAt?: Date };
+      data: Omit<AnalyticsEventRow, "createdAt"> & { createdAt?: Date };
     }): Promise<AnalyticsEventRow> => {
       const created: AnalyticsEventRow = {
         ...args.data,
@@ -1118,8 +1148,10 @@ export class InMemoryPrismaService {
       let total = 0;
       for (const ev of this.analyticsEvents.values()) {
         if (ev.workspaceId !== args.where.workspaceId) continue;
-        if (args.where.widgetId && ev.widgetId !== args.where.widgetId) continue;
-        if (args.where.eventType && ev.eventType !== args.where.eventType) continue;
+        if (args.where.widgetId && ev.widgetId !== args.where.widgetId)
+          continue;
+        if (args.where.eventType && ev.eventType !== args.where.eventType)
+          continue;
         if (
           args.where.createdAt?.gte &&
           ev.createdAt.getTime() < args.where.createdAt.gte.getTime()
@@ -1170,7 +1202,9 @@ export class InMemoryPrismaService {
             existing.workspaceId === args.data.workspaceId &&
             existing.idempotencyKey === args.data.idempotencyKey
           ) {
-            throw new Error('Unique constraint failed on (workspaceId, idempotencyKey)');
+            throw new Error(
+              "Unique constraint failed on (workspaceId, idempotencyKey)",
+            );
           }
         }
       }
@@ -1183,15 +1217,15 @@ export class InMemoryPrismaService {
         idempotencyKey: args.data.idempotencyKey ?? null,
         name: args.data.name,
         contact: args.data.contact,
-        status: args.data.status ?? 'new',
+        status: args.data.status ?? "new",
         inputs: args.data.inputs ?? {},
         quoteTotal: args.data.quoteTotal ?? 0,
-        currency: args.data.currency ?? 'USD',
-        locale: args.data.locale ?? 'en',
+        currency: args.data.currency ?? "USD",
+        locale: args.data.locale ?? "en",
         breakdown: args.data.breakdown ?? [],
         acceptedAddonIds: args.data.acceptedAddonIds ?? [],
         declinedAddonIds: args.data.declinedAddonIds ?? [],
-        consentVersion: args.data.consentVersion ?? '2026-12-v1',
+        consentVersion: args.data.consentVersion ?? "2026-12-v1",
         consentedAt: args.data.consentedAt ?? new Date(),
         receiptCode: args.data.receiptCode ?? null,
         notes: args.data.notes ?? null,
@@ -1246,7 +1280,10 @@ export class InMemoryPrismaService {
     findMany: async (args: {
       where: {
         workspaceId: string;
-        OR?: Array<{ name?: { contains: string }; contact?: { contains: string } }>;
+        OR?: Array<{
+          name?: { contains: string };
+          contact?: { contains: string };
+        }>;
       };
       orderBy?: unknown;
       take?: number;
@@ -1258,7 +1295,7 @@ export class InMemoryPrismaService {
         const needle = (
           args.where.OR[0]?.name?.contains ??
           args.where.OR[1]?.contact?.contains ??
-          ''
+          ""
         ).toLowerCase();
         if (needle) {
           rows = rows.filter(
@@ -1290,7 +1327,7 @@ export class InMemoryPrismaService {
       return row;
     },
     create: async (args: {
-      data: Omit<RateCardRow, 'createdAt' | 'updatedAt'>;
+      data: Omit<RateCardRow, "createdAt" | "updatedAt">;
     }): Promise<RateCardRow> => {
       const now = this.nextTimestamp();
       const created: RateCardRow = {
@@ -1306,7 +1343,8 @@ export class InMemoryPrismaService {
       data: { currentVersion?: number; sourceType?: string };
     }): Promise<{ count: number }> => {
       const row = this.rateCards.get(args.where.id);
-      if (!row || row.workspaceId !== args.where.workspaceId) return { count: 0 };
+      if (!row || row.workspaceId !== args.where.workspaceId)
+        return { count: 0 };
       const updated: RateCardRow = {
         ...row,
         currentVersion: args.data.currentVersion ?? row.currentVersion,
@@ -1343,7 +1381,8 @@ export class InMemoryPrismaService {
       for (const v of this.rateCardVersions.values()) {
         if (v.workspaceId !== args.where.workspaceId) continue;
         if (args.where.id && v.id !== args.where.id) continue;
-        if (args.where.rateCardId && v.rateCardId !== args.where.rateCardId) continue;
+        if (args.where.rateCardId && v.rateCardId !== args.where.rateCardId)
+          continue;
         if (
           args.where.versionNumber !== undefined &&
           v.versionNumber !== args.where.versionNumber
@@ -1355,7 +1394,7 @@ export class InMemoryPrismaService {
       return null;
     },
     create: async (args: {
-      data: Omit<RateCardVersionRow, 'createdAt'>;
+      data: Omit<RateCardVersionRow, "createdAt">;
     }): Promise<RateCardVersionRow> => {
       const created: RateCardVersionRow = {
         ...args.data,
@@ -1375,7 +1414,8 @@ export class InMemoryPrismaService {
       };
     }): Promise<{ count: number }> => {
       const row = this.rateCardVersions.get(args.where.id);
-      if (!row || row.workspaceId !== args.where.workspaceId) return { count: 0 };
+      if (!row || row.workspaceId !== args.where.workspaceId)
+        return { count: 0 };
       const updated: RateCardVersionRow = {
         ...row,
         status: args.data.status ?? row.status,
@@ -1397,7 +1437,7 @@ export class InMemoryPrismaService {
 
   readonly documentUploadJob = {
     create: async (args: {
-      data: Omit<DocumentUploadJobRow, 'createdAt' | 'updatedAt'>;
+      data: Omit<DocumentUploadJobRow, "createdAt" | "updatedAt">;
     }): Promise<DocumentUploadJobRow> => {
       const now = this.nextTimestamp();
       const created: DocumentUploadJobRow = {
@@ -1424,7 +1464,8 @@ export class InMemoryPrismaService {
       };
     }): Promise<{ count: number }> => {
       const row = this.documentUploadJobs.get(args.where.id);
-      if (!row || row.workspaceId !== args.where.workspaceId) return { count: 0 };
+      if (!row || row.workspaceId !== args.where.workspaceId)
+        return { count: 0 };
       const updated: DocumentUploadJobRow = {
         ...row,
         status: args.data.status ?? row.status,
@@ -1445,7 +1486,7 @@ export class InMemoryPrismaService {
 
   readonly aiUsageEvent = {
     create: async (args: {
-      data: Omit<AiUsageEventRow, 'createdAt'> & { createdAt?: Date };
+      data: Omit<AiUsageEventRow, "createdAt"> & { createdAt?: Date };
     }): Promise<AiUsageEventRow> => {
       const created: AiUsageEventRow = {
         ...args.data,

@@ -1,9 +1,10 @@
-import { z } from 'zod';
+import { z } from "zod";
+import { RulesEngineError } from "../rules/expression";
 import {
   evaluateWidgetRules,
   type RulesEvaluationResult,
   type RulesWidgetConfig,
-} from '../rules/rules-engine';
+} from "../rules/rules-engine";
 
 export const WidgetFieldOptionSchema = z
   .object({
@@ -18,13 +19,13 @@ export const WidgetFieldSchema = z
     id: z.string().trim().min(1).max(64),
     label: z.string().trim().min(1).max(160),
     type: z.enum([
-      'number',
-      'range',
-      'select',
-      'radio',
-      'boolean',
-      'text',
-      'multi_select',
+      "number",
+      "range",
+      "select",
+      "radio",
+      "boolean",
+      "text",
+      "multi_select",
     ]),
     required: z.boolean().default(false),
     min: z.number().finite().optional(),
@@ -59,12 +60,12 @@ export const PricingTierSchema = z
 export const WidgetPricingSchema = z
   .object({
     mode: z
-      .enum(['per_unit', 'tiered', 'package', 'formula'])
-      .default('per_unit'),
-    tierMode: z.enum(['flat', 'progressive']).default('flat'),
+      .enum(["per_unit", "tiered", "package", "formula"])
+      .default("per_unit"),
+    tierMode: z.enum(["flat", "progressive"]).default("flat"),
     roundingMode: z
-      .enum(['half_up', 'half_even', 'ceil', 'floor'])
-      .default('half_up'),
+      .enum(["half_up", "half_even", "ceil", "floor"])
+      .default("half_up"),
     decimals: z.number().int().min(0).max(6).default(2),
     unitFieldId: z.string().trim().min(1).max(64).optional(),
     unitRate: z.number().nonnegative().default(0),
@@ -77,10 +78,10 @@ export const WidgetPricingSchema = z
 
 export const WidgetResultsSchema = z
   .object({
-    headline: z.string().trim().min(1).max(160).default('Estimated quote'),
+    headline: z.string().trim().min(1).max(160).default("Estimated quote"),
     showBreakdown: z.boolean().default(true),
     showRange: z.boolean().default(false),
-    ctaLabel: z.string().trim().min(1).max(80).default('Get my exact quote'),
+    ctaLabel: z.string().trim().min(1).max(80).default("Get my exact quote"),
   })
   .strict();
 
@@ -89,11 +90,11 @@ export const WidgetBrandingSchema = z
     primaryColor: z
       .string()
       .regex(/^#[0-9a-fA-F]{6}$/)
-      .default('#111827'),
+      .default("#111827"),
     accentColor: z
       .string()
       .regex(/^#[0-9a-fA-F]{6}$/)
-      .default('#2563EB'),
+      .default("#2563EB"),
     logoUrl: z.string().url().max(500).nullable().optional(),
     showPoweredBy: z.boolean().default(true),
   })
@@ -102,7 +103,7 @@ export const WidgetBrandingSchema = z
 export const WidgetLeadCaptureSchema = z
   .object({
     enabled: z.boolean().default(true),
-    channel: z.enum(['inbox', 'whatsapp', 'both']).default('inbox'),
+    channel: z.enum(["inbox", "whatsapp", "both"]).default("inbox"),
     whatsappNumber: z.string().trim().min(6).max(24).nullable().optional(),
     requireConsent: z.boolean().default(true),
     consentText: z
@@ -110,7 +111,7 @@ export const WidgetLeadCaptureSchema = z
       .trim()
       .min(1)
       .max(300)
-      .default('I agree to be contacted regarding this estimate.'),
+      .default("I agree to be contacted regarding this estimate."),
   })
   .strict();
 
@@ -123,7 +124,9 @@ export const DerivedVariableSchema = z
 
 export const LookupRowSchema = z
   .object({
-    match: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+    match: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+      .optional(),
     min: z.number().finite().optional(),
     max: z.number().finite().optional(),
     value: z.number().finite(),
@@ -134,7 +137,7 @@ export const LookupTableSchema = z
   .object({
     id: z.string().trim().min(1).max(64),
     keyFieldId: z.string().trim().min(1).max(64),
-    mode: z.enum(['exact', 'range']),
+    mode: z.enum(["exact", "range"]),
     rows: z.array(LookupRowSchema).max(100),
     defaultValue: z.number().finite().optional(),
   })
@@ -153,7 +156,7 @@ export const DecisionRuleSchema = z
   .object({
     id: z.string().trim().min(1).max(64),
     condition: z.string().trim().min(1).max(500),
-    outcomeType: z.enum(['recommend', 'eligible', 'ineligible', 'addon']),
+    outcomeType: z.enum(["recommend", "eligible", "ineligible", "addon"]),
     label: z.string().trim().min(1).max(160),
     explanation: z.string().trim().min(1).max(400),
     priceDelta: z.number().finite().optional(),
@@ -162,40 +165,40 @@ export const DecisionRuleSchema = z
 
 export const UniversalWidgetConfigSchema = z
   .object({
-    schemaVersion: z.literal('1.0').default('1.0'),
+    schemaVersion: z.literal("1.0").default("1.0"),
     currency: z
       .string()
       .trim()
       .regex(/^[A-Z]{3}$/)
-      .default('USD'),
-    locale: z.enum(['en', 'ur', 'es', 'nl', 'ar']).default('en'),
+      .default("USD"),
+    locale: z.enum(["en", "ur", "es", "nl", "ar"]).default("en"),
     sections: z.array(WidgetSectionSchema).max(20).default([]),
     fields: z.array(WidgetFieldSchema).max(100).default([]),
     pricing: WidgetPricingSchema.default({
-      mode: 'per_unit',
-      tierMode: 'flat',
-      roundingMode: 'half_up',
+      mode: "per_unit",
+      tierMode: "flat",
+      roundingMode: "half_up",
       decimals: 2,
       unitRate: 0,
       baseFee: 0,
       rangeSpreadPercent: 0,
     }),
     results: WidgetResultsSchema.default({
-      headline: 'Estimated quote',
+      headline: "Estimated quote",
       showBreakdown: true,
       showRange: false,
-      ctaLabel: 'Get my exact quote',
+      ctaLabel: "Get my exact quote",
     }),
     branding: WidgetBrandingSchema.default({
-      primaryColor: '#111827',
-      accentColor: '#2563EB',
+      primaryColor: "#111827",
+      accentColor: "#2563EB",
       showPoweredBy: true,
     }),
     leadCapture: WidgetLeadCaptureSchema.default({
       enabled: true,
-      channel: 'inbox',
+      channel: "inbox",
       requireConsent: true,
-      consentText: 'I agree to be contacted regarding this estimate.',
+      consentText: "I agree to be contacted regarding this estimate.",
     }),
     derivedVariables: z.array(DerivedVariableSchema).max(30).optional(),
     lookupTables: z.array(LookupTableSchema).max(20).optional(),
@@ -216,10 +219,18 @@ export function evaluateSampleWidget(
   rawConfig: Record<string, unknown>,
   inputs: Record<string, unknown>,
 ): SampleSimulationResult {
-  const parsed = UniversalWidgetConfigSchema.safeParse(rawConfig);
-  const config: UniversalWidgetConfig = parsed.success
-    ? parsed.data
-    : UniversalWidgetConfigSchema.parse({});
+  const candidate = Object.fromEntries(
+    Object.entries(rawConfig).filter(
+      ([key]) => !["onboardingAnswers", "whatsappNumber"].includes(key),
+    ),
+  );
+  const parsed = UniversalWidgetConfigSchema.safeParse(candidate);
+  if (!parsed.success)
+    throw new RulesEngineError(
+      "TYPE_MISMATCH",
+      "Saved widget configuration needs review before simulation",
+    );
+  const config: UniversalWidgetConfig = parsed.data;
 
   return evaluateWidgetRules(config as unknown as RulesWidgetConfig, inputs);
 }
