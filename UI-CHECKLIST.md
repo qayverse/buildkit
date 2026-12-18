@@ -404,3 +404,13 @@ See UI-RELEASE-VERIFICATION.md for actual commands, fixtures, timing and blocker
 INT-00 local services are configured on the backend branch. INT-01 is verified through a production Studio browser, local signed-auth fixture, real NestJS and PostgreSQL. The journey creates a workspace, finishes onboarding, loads the stored tool, obtains the same server-calculated price and denies a second tenant. Hosted Supabase remains deferred. Workspace BFF bodies are bounded while reading streams and forward safe retry/request/version headers.
 
 Connected saved tools are available from the authenticated workspace sidebar. Their listing and simulation use the API. Other local tools screens continue to await their lifecycle/template integration in INT-02.
+
+## UI-12 connected BE-12 follow-up
+
+- [x] Connected Settings uses real local APIs for business facts/history/tool bindings/impact review, team invitations/roles, personal profile and preferences, weekly digest opt-in, webhooks and data governance.
+- [x] A second signed-in recipient accepts an invitation. Server authorization and last-owner rules remain authoritative.
+- [x] Production browser acceptance passed on merged development: save/reload, fact binding and reviewed draft update, personal preferences/digest, invitation acceptance, webhook setup, full workspace download, confirmation gating and 390px layout.
+- [x] API/Studio builds and source lint/types passed. Existing controls, tokens, dropdowns and Settings styling were reused.
+- [ ] Hosted Supabase/Storage/Resend and previously postponed manual screen-reader listening remain pending by owner instruction. These are not reported as passed.
+
+BE-12 local scope is closed. BE-13 has not started; the owner handles pushes.

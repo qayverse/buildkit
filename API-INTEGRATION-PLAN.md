@@ -119,3 +119,6 @@ Verified core includes 66 backend tests, actual CSV/PII/tenant checks, retry-to-
 Connected Settings at `/workspaces/settings?workspace=<uuid>` uses the backend for business facts/history/impact review, explicit tool bindings, members/invitations, personal preferences, weekly digest opt-in, signed outbound webhooks and data export/deletion. Invitation acceptance uses the signed-in recipient account. Existing premium controls and styling are reused. The original browser-local Settings route remains separate for legacy local workspaces.
 
 Delivery reuses the restricted BE-11 worker and outbox capabilities. Digests schedule once per completed weekly period, invitation reissue invalidates old tokens, webhook HMAC retries are bounded, and confirmed cleanup removes scoped records/private files while retaining a durable receipt. See [BE12-LOCAL.md](apps/api/BE12-LOCAL.md) for endpoint behavior, resource bounds, key handling and migration/rollback notes. Hosted verification remains deferred. BE-13 is not started.
+
+
+INT-08 local acceptance is complete: backend `ddc2776` and frontend `b858edd` were merged into development; merged builds and the extended production browser Settings journey passed. Evidence is recorded in [BACKEND-CHECKLIST.md](BACKEND-CHECKLIST.md#be-12--int-08-local-closure). Hosted checks remain deferred. Stop here before INT-09 / BE-13.
