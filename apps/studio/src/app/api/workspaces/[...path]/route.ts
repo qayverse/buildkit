@@ -37,6 +37,20 @@ async function forward(
               /^[1-9]\d{0,5}$/.test(path[4]) &&
               path[5] === "restore" &&
               method === "POST"))))) ||
+      (resource === "leads" &&
+        ((path.length === 2 && method === "GET") ||
+          (path.length === 3 && id === "export" && method === "GET") ||
+          (uuid.test(id) &&
+            ((path.length === 3 && ["GET", "PATCH"].includes(method)) ||
+              (path.length === 4 && action === "notes" && method === "POST") ||
+              (path.length === 4 &&
+                action === "personal-data" &&
+                method === "DELETE"))))) ||
+      (resource === "analytics" && path.length === 2 && method === "GET") ||
+      (resource === "notifications" &&
+        path.length === 3 &&
+        ((id === "preferences" && ["GET", "PUT"].includes(method)) ||
+          (id === "deliveries" && method === "GET"))) ||
       (resource === "ai" &&
         path.length === 3 &&
         ["generate-draft", "propose-edit"].includes(id) &&
@@ -76,6 +90,9 @@ async function forward(
   if (method !== "GET") {
     if (headers.get("origin") !== auth.config.studio) return reply({}, 403);
     if (
+      (resource === "leads" &&
+        uuid.test(id) &&
+        ["PATCH", "DELETE"].includes(method)) ||
       (resource === "discovery-sessions" && id) ||
       (resource === "widgets" &&
         id &&
@@ -122,6 +139,16 @@ async function forward(
         const value = params.get(key);
         if (value) query.set(key, value);
       }
+    const keys =
+      resource === "leads"
+        ? ["q", "status", "widgetId", "cursor", "limit", "followUp"]
+        : resource === "analytics"
+          ? ["days", "widgetId"]
+          : [];
+    for (const key of keys) {
+      const value = params.get(key);
+      if (value) query.set(key, value);
+    }
     const suffix = query.size ? "?" + query.toString() : "";
     const result = await uncached(
       auth.config.api + "/api/v1/workspaces/" + path.join("/") + suffix,
@@ -138,6 +165,15 @@ async function forward(
     if (result.status === 401) auth.clear();
     if (!result.ok)
       return withUpstreamHeaders(reply({}, result.status), result);
+    if (resource === "leads" && id === "export")
+      return new Response(result.body, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": "attachment; filename=buildkit-leads.csv",
+          "Cache-Control": "no-store",
+        },
+      });
     const payload = await result.json();
     if (
       (resource === "discovery-sessions" &&

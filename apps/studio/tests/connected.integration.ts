@@ -303,3 +303,166 @@ test("Business resources upload actual files, review rates and preserve live too
   );
   expect((await tools.json()).items).toHaveLength(0);
 });
+
+test("Connected CRM manages a real customer lead, notes, reports, notifications and privacy", async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("Studio CRM workspace");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/workspace=/);
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  const signed = await page.request.post(
+    "http://127.0.0.1:3096/auth/v1/token?grant_type=password",
+    { data: { email: "owner@example.test", password: "Local-only-test-123" } },
+  );
+  expect(signed.status()).toBe(200);
+  const token = (await signed.json()).access_token;
+  const headers = { Authorization: "Bearer " + token };
+  const root = "http://127.0.0.1:3095/api/v1",
+    path = root + "/workspaces/" + workspace;
+  const created = await page.request.post(path + "/widgets", {
+    headers,
+    data: {
+      source: "template",
+      templateId: "printing-quote",
+      name: "Customer quote",
+      slug: "crm-browser-" + crypto.randomUUID(),
+    },
+  });
+  expect(created.status()).toBe(201);
+  const tool = await created.json();
+  const approved = await page.request.post(
+    path +
+      "/widgets/" +
+      tool.id +
+      "/versions/" +
+      tool.versions[0].id +
+      "/approve",
+    { headers },
+  );
+  expect(approved.status()).toBe(200);
+  const published = await page.request.post(
+    path + "/widgets/" + tool.id + "/publish",
+    {
+      headers: { ...headers, "If-Match": '"1"' },
+      data: { versionId: tool.versions[0].id },
+    },
+  );
+  expect(published.status()).toBe(200);
+  await page.goto("/workspaces/leads?workspace=" + workspace);
+  await page
+    .getByRole("button", { name: "Notifications", exact: true })
+    .click();
+  const preference = page.getByLabel(
+    "Email me when a customer submits a quote",
+    { exact: true },
+  );
+  await preference.check();
+  await expect(page.getByRole("status")).toHaveText(
+    "Lead email notifications enabled",
+  );
+  const sessionId = crypto.randomUUID();
+  for (const eventType of ["view", "start"]) {
+    const event = await page.request.post(
+      root + "/public/widgets/" + tool.slug + "/events",
+      {
+        data: {
+          eventId: crypto.randomUUID(),
+          sessionId,
+          eventType,
+          versionChecksum: tool.versions[0].checksum,
+          source: "link",
+          device: "desktop",
+          consent: true,
+        },
+      },
+    );
+    expect(event.status()).toBe(200);
+  }
+  const submission = await page.request.post(
+    root + "/public/widgets/" + tool.slug + "/submissions",
+    {
+      headers: { "Idempotency-Key": "browser-" + crypto.randomUUID() },
+      data: {
+        name: "Studio CRM customer",
+        contact: "+923001234567",
+        inputs: { quantity: 100 },
+        versionChecksum: tool.versions[0].checksum,
+        termsAccepted: true,
+        notes: "Please call tomorrow",
+      },
+    },
+  );
+  expect(submission.status()).toBe(201);
+  await page.getByRole("button", { name: "Inbox", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Studio CRM customer", exact: true })
+    .click();
+  await expect(
+    page.getByText("Please call tomorrow", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Customer status", exact: true })
+    .click();
+  await page.getByRole("option", { name: "qualified", exact: true }).click();
+  await page
+    .getByLabel("Follow-up date", { exact: true })
+    .fill("2027-01-05T10:30");
+  await page
+    .getByRole("button", { name: "Save lead changes", exact: true })
+    .click();
+  await expect(page.locator(".crm-status.qualified")).toBeVisible();
+  await page
+    .getByLabel("New private note", { exact: true })
+    .fill("Discuss premium paper options.");
+  await page
+    .getByRole("button", { name: "Add private note", exact: true })
+    .click();
+  await expect(
+    page.getByText("Discuss premium paper options.", { exact: true }),
+  ).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Export filtered leads", exact: true })
+    .click();
+  expect((await download).suggestedFilename()).toBe("buildkit-leads.csv");
+  await page.getByRole("button", { name: "Analytics", exact: true }).click();
+  await expect(
+    page
+      .locator(".crm-metrics article")
+      .filter({ hasText: "Submitted" })
+      .locator("strong"),
+  ).toHaveText("1");
+  await page
+    .getByRole("button", { name: "Notifications", exact: true })
+    .click();
+  await preference.uncheck();
+  await expect(page.getByRole("status")).toHaveText(
+    "Lead email notifications disabled",
+  );
+  await page.getByRole("button", { name: "Inbox", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Delete customer information", exact: true })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Permanently delete information",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Studio CRM customer", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Deleted customer", exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
