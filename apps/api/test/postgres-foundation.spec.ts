@@ -183,6 +183,45 @@ describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
       expect(second.body.items[0].id).toBe(ids[1]);
       expect(second.body.nextCursor).toBeNull();
     });
+    it("keeps favorites personal even between members of the same workspace", async () => {
+      await admin.query(
+        "INSERT INTO memberships(id,workspace_id,user_id,role,updated_at) VALUES($1,$2,$3,'analyst',now())",
+        [randomUUID(), workspaceB, userA],
+      );
+      const path = "/api/v1/workspaces/" + workspaceB + "/templates";
+      const own = await request(app.getHttpServer())
+        .post(path + "/printing-quote/favorite")
+        .set("Authorization", "Bearer " + userA)
+        .send({});
+      expect(own.status).toBe(200);
+      const other = await request(app.getHttpServer())
+        .get(path + "/favorites")
+        .set("Authorization", "Bearer " + userB);
+      expect(other.status).toBe(200);
+      expect(other.body.items).toHaveLength(0);
+      const runtime = new Client({
+        connectionString: process.env.DATABASE_URL,
+      });
+      await runtime.connect();
+      try {
+        await runtime.query("BEGIN");
+        await runtime.query(
+          "SELECT set_config('app.user_id',$1,true),set_config('app.workspace_id',$2,true)",
+          [userB, workspaceB],
+        );
+        expect(
+          (
+            await runtime.query(
+              "SELECT id FROM template_favorites WHERE workspace_id=$1",
+              [workspaceB],
+            )
+          ).rows,
+        ).toHaveLength(0);
+        await runtime.query("ROLLBACK");
+      } finally {
+        await runtime.end();
+      }
+    });
     it("rejects suspended workspaces against current database state", async () => {
       await admin.query(
         "UPDATE workspaces SET status='suspended' WHERE id=$1",

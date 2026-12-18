@@ -84,3 +84,9 @@ PostgreSQL/Supabase and Redis are required for live foundation gates. AI provide
 - INT-01 now verifies Studio sign-in with local signed JWT fixtures, workspace creation, onboarding completion, saved draft retrieval and server pricing through real NestJS/PostgreSQL. A second identity is denied tenant access. This does not claim hosted Supabase verification.
 - Onboarding now converts all seven Studio template/rate selections to canonical server configurations and creates the initial widget version. Invalid stored configurations fail explicitly instead of evaluating default zero prices.
 - INT-02 has begun with connected saved-tools listing/filtering/cursor pagination and authoritative simulation. The remaining lifecycle, editing and template-library wiring remains open.
+
+### INT-02 local tools and templates
+
+Connected Studio supports catalogue filtering/favorites, side-effect-free template simulation, blank/template creation, saved versions, rename, duplicate, archive, restore, delete, grid/list display and bounded bulk archive with partial-failure feedback. Lifecycle mutations use optimistic revisions. Personal favorites now have user-scoped RLS, including analyst access.
+
+Verification includes 53 backend tests with real PostgreSQL/Redis, two connected browser journeys, and Studio type/lint/build. Canonical builder wiring is next in INT-03. Hosted identity verification remains deferred.

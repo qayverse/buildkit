@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { Client } from "pg";
 
@@ -36,11 +36,12 @@ async function main(): Promise<void> {
     )
       throw Error("Rollback check database must be empty");
     await client.query("BEGIN");
-    for (const name of [
-      "0001_initial",
-      "0002_tenant_policies",
-      "0003_workspace_bootstrap",
-    ])
+    for (const name of readdirSync(resolve("prisma/migrations"), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort())
       await client.query(
         readFileSync(
           resolve("prisma/migrations", name, "migration.sql"),

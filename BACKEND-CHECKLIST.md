@@ -85,7 +85,7 @@ Manage widget lifecycle, drafts, versions, search/filtering and template library
 - [x] `GET /workspaces/:workspaceId/widgets/:widgetId` detail + version history
 - [x] Duplicate, rename (`If-Match`), archive, restore and soft-delete endpoints with role checks (`owner`/`admin`/`editor`)
 - [x] Template library endpoints (`GET /templates`, `GET /templates/:id`, category/industry filters, workspace favorites)
-- [ ] Phase verification and handoff (live PostgreSQL migration & Studio UI-05 integration pending)
+- [x] Local PostgreSQL migration and connected Studio tools/template lifecycle verification (INT-02). Hosted authentication verification remains deferred.
 
 ---
 
