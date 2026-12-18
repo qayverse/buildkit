@@ -37,6 +37,21 @@ enum WidgetStatus {
   archived
 }
 
+enum PlanTier {
+  free
+  creator
+  business
+  agency
+  white_label
+}
+
+enum AnalyticsEventType {
+  view
+  start
+  calculate
+  submit
+}
+
 model User {
   id          String       @id @db.Uuid
   displayName String?      @map("display_name")
@@ -49,17 +64,21 @@ model User {
 }
 
 model Workspace {
-  id                  String           @id @db.Uuid
+  id                  String             @id @db.Uuid
   name                String
-  slug                String           @unique
-  status              WorkspaceStatus  @default(active)
-  deletionRequestedAt DateTime?        @map("deletion_requested_at") @db.Timestamptz(6)
-  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  slug                String             @unique
+  status              WorkspaceStatus    @default(active)
+  planTier            PlanTier           @default(free) @map("plan_tier")
+  deletionRequestedAt DateTime?          @map("deletion_requested_at") @db.Timestamptz(6)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   memberships         Membership[]
   businessProfile     BusinessProfile?
   discoverySessions   DiscoverySession[]
   widgets             Widget[]
+  events              WorkspaceEvent[]
+  analyticsEvents     AnalyticsEvent[]
+  leads               Lead[]
 
   @@map("workspaces")
 }
@@ -145,4 +164,50 @@ model Widget {
   @@unique([workspaceId, slug])
   @@index([workspaceId, status])
   @@map("widgets")
+}
+
+model WorkspaceEvent {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  summary     String
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, createdAt])
+  @@map("workspace_events")
+}
+
+model AnalyticsEvent {
+  id          String             @id @db.Uuid
+  workspaceId String             @map("workspace_id") @db.Uuid
+  widgetId    String             @map("widget_id") @db.Uuid
+  eventType   AnalyticsEventType @map("event_type")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, eventType, createdAt])
+  @@index([workspaceId, widgetId, createdAt])
+  @@map("analytics_events")
+}
+
+model Lead {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  widgetId    String   @map("widget_id") @db.Uuid
+  name        String
+  contact     String
+  status      String   @default("new")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, createdAt])
+  @@map("leads")
 }

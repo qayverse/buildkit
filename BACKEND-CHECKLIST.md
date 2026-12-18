@@ -65,13 +65,13 @@ Power guided setup, adaptive questioning, template recommendations and persisten
 
 Serve authorized workspace metrics, recent tools, activity feed and usage quotas.
 
-- [ ] `GET /workspaces/:workspaceId/overview` (counts, views, leads, conversion, period comparison)
-- [ ] Recent tools query scoped by tenant and current membership
-- [ ] Workspace activity feed / audit events endpoint
-- [ ] Usage & subscription quota summary endpoint (widgets count, AI credits, submissions)
-- [ ] Global workspace search endpoint (tools, templates, leads)
-- [ ] Getting-started checklist progress derivation from real workspace state
-- [ ] Phase verification and handoff
+- [x] `GET /workspaces/:workspaceId/overview` (counts, views, leads, conversion, period comparison)
+- [x] Recent tools query scoped by tenant and current membership
+- [x] Workspace activity feed / audit events endpoint (`GET /workspaces/:workspaceId/activity`)
+- [x] Usage & subscription quota summary endpoint (`GET /workspaces/:workspaceId/usage`)
+- [x] Global workspace search endpoint (`GET /workspaces/:workspaceId/search` — tools, templates, leads)
+- [x] Getting-started checklist progress derivation from real workspace state
+- [ ] Phase verification and handoff (live PostgreSQL migration & Studio UI-04 integration pending)
 
 ---
 

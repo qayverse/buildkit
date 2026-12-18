@@ -1,7 +1,9 @@
 import type {
+  AnalyticsEventType,
   DiscoverySessionStatus,
   MembershipRole,
   MembershipStatus,
+  PlanTier,
   WidgetStatus,
   WorkspaceStatus,
 } from '../../src/common/contracts';
@@ -14,76 +16,13 @@ export interface UserRow {
   updatedAt: Date;
 }
 
-export interface DiscoverySessionRow {
-  id: string;
-  workspaceId: string;
-  createdByUserId: string;
-  status: DiscoverySessionStatus;
-  industryId: string | null;
-  graphVersion: string;
-  answers: Record<string, unknown>;
-  recommendedTemplateId: string | null;
-  rateCardUploadRequested: boolean;
-  completedWidgetId: string | null;
-  revision: number;
-  expiresAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface WidgetRow {
-  id: string;
-  workspaceId: string;
-  createdByUserId: string;
-  name: string;
-  slug: string;
-  templateId: string;
-  templateVersion: string;
-  status: WidgetStatus;
-  config: Record<string, unknown>;
-  revision: number;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
 export interface WorkspaceRow {
   id: string;
   name: string;
   slug: string;
   status: WorkspaceStatus;
+  planTier: PlanTier;
   deletionRequestedAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface DiscoverySessionRow {
-  id: string;
-  workspaceId: string;
-  createdByUserId: string;
-  status: DiscoverySessionStatus;
-  industryId: string | null;
-  graphVersion: string;
-  answers: Record<string, unknown>;
-  recommendedTemplateId: string | null;
-  rateCardUploadRequested: boolean;
-  completedWidgetId: string | null;
-  revision: number;
-  expiresAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface WidgetRow {
-  id: string;
-  workspaceId: string;
-  createdByUserId: string;
-  name: string;
-  slug: string;
-  templateId: string;
-  templateVersion: string;
-  status: WidgetStatus;
-  config: Record<string, unknown>;
-  revision: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -94,38 +33,6 @@ export interface MembershipRow {
   userId: string;
   role: MembershipRole;
   status: MembershipStatus;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface DiscoverySessionRow {
-  id: string;
-  workspaceId: string;
-  createdByUserId: string;
-  status: DiscoverySessionStatus;
-  industryId: string | null;
-  graphVersion: string;
-  answers: Record<string, unknown>;
-  recommendedTemplateId: string | null;
-  rateCardUploadRequested: boolean;
-  completedWidgetId: string | null;
-  revision: number;
-  expiresAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface WidgetRow {
-  id: string;
-  workspaceId: string;
-  createdByUserId: string;
-  name: string;
-  slug: string;
-  templateId: string;
-  templateVersion: string;
-  status: WidgetStatus;
-  config: Record<string, unknown>;
-  revision: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -175,6 +82,36 @@ export interface WidgetRow {
   updatedAt: Date;
 }
 
+export interface WorkspaceEventRow {
+  id: string;
+  workspaceId: string;
+  actorUserId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  metadata: Record<string, unknown>;
+  createdAt: Date;
+}
+
+export interface AnalyticsEventRow {
+  id: string;
+  workspaceId: string;
+  widgetId: string;
+  eventType: AnalyticsEventType;
+  createdAt: Date;
+}
+
+export interface LeadRow {
+  id: string;
+  workspaceId: string;
+  widgetId: string;
+  name: string;
+  contact: string;
+  status: string;
+  createdAt: Date;
+}
+
 /**
  * In-memory relational store matching the PrismaService subset used by apps/api.
  * Enforces unique constraints and revision CAS so tests exercise real service,
@@ -187,6 +124,9 @@ export class InMemoryPrismaService {
   readonly businessProfiles = new Map<string, BusinessProfileRow>();
   readonly discoverySessions = new Map<string, DiscoverySessionRow>();
   readonly widgets = new Map<string, WidgetRow>();
+  readonly workspaceEvents = new Map<string, WorkspaceEventRow>();
+  readonly analyticsEvents = new Map<string, AnalyticsEventRow>();
+  readonly leads = new Map<string, LeadRow>();
 
   private clockTick = 0;
 
@@ -322,6 +262,7 @@ export class InMemoryPrismaService {
         name: args.data.name,
         slug: args.data.slug,
         status: args.data.status,
+        planTier: 'free',
         deletionRequestedAt: null,
         createdAt: now,
         updatedAt: now,
@@ -576,6 +517,27 @@ export class InMemoryPrismaService {
       this.discoverySessions.set(row.id, updated);
       return { count: 1 };
     },
+    count: async (args: {
+      where: {
+        workspaceId: string;
+        status?: DiscoverySessionStatus;
+        expiresAt?: { gt: Date };
+      };
+    }): Promise<number> => {
+      let total = 0;
+      for (const s of this.discoverySessions.values()) {
+        if (s.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.status && s.status !== args.where.status) continue;
+        if (
+          args.where.expiresAt?.gt &&
+          s.expiresAt.getTime() <= args.where.expiresAt.gt.getTime()
+        ) {
+          continue;
+        }
+        total += 1;
+      }
+      return total;
+    },
   };
 
   readonly widget = {
@@ -609,6 +571,195 @@ export class InMemoryPrismaService {
       };
       this.widgets.set(created.id, created);
       return created;
+    },
+    findMany: async (args: {
+      where: {
+        workspaceId: string;
+        name?: { contains: string; mode?: string };
+      };
+      orderBy?: unknown;
+      take?: number;
+    }): Promise<WidgetRow[]> => {
+      let rows = Array.from(this.widgets.values()).filter(
+        (w) => w.workspaceId === args.where.workspaceId,
+      );
+      if (args.where.name?.contains) {
+        const needle = args.where.name.contains.toLowerCase();
+        rows = rows.filter(
+          (w) =>
+            w.name.toLowerCase().includes(needle) ||
+            w.slug.toLowerCase().includes(needle),
+        );
+      }
+      rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      return args.take ? rows.slice(0, args.take) : rows;
+    },
+    count: async (args: {
+      where: { workspaceId: string; status?: WidgetStatus };
+    }): Promise<number> => {
+      let count = 0;
+      for (const w of this.widgets.values()) {
+        if (w.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.status && w.status !== args.where.status) continue;
+        count += 1;
+      }
+      return count;
+    },
+  };
+
+  readonly workspaceEvent = {
+    create: async (args: {
+      data: Omit<WorkspaceEventRow, 'createdAt'> & { createdAt?: Date };
+    }): Promise<WorkspaceEventRow> => {
+      const created: WorkspaceEventRow = {
+        ...args.data,
+        createdAt: args.data.createdAt ?? this.nextTimestamp(),
+      };
+      this.workspaceEvents.set(created.id, created);
+      return created;
+    },
+    findMany: async (args: {
+      where: {
+        workspaceId: string;
+        OR?: Array<{
+          createdAt?: { lt: Date };
+          AND?: Array<{ createdAt?: Date; id?: { lt: string } }>;
+        }>;
+      };
+      orderBy?: unknown;
+      take?: number;
+    }): Promise<WorkspaceEventRow[]> => {
+      let rows = Array.from(this.workspaceEvents.values()).filter(
+        (e) => e.workspaceId === args.where.workspaceId,
+      );
+      rows.sort((a, b) => {
+        const diff = b.createdAt.getTime() - a.createdAt.getTime();
+        return diff !== 0 ? diff : b.id.localeCompare(a.id);
+      });
+      if (args.where.OR && args.where.OR.length === 2) {
+        const ltDate = args.where.OR[0]?.createdAt?.lt;
+        const eqDate = args.where.OR[1]?.AND?.[0]?.createdAt;
+        const ltId = args.where.OR[1]?.AND?.[1]?.id?.lt;
+        if (ltDate && eqDate && ltId) {
+          rows = rows.filter(
+            (e) =>
+              e.createdAt.getTime() < ltDate.getTime() ||
+              (e.createdAt.getTime() === eqDate.getTime() &&
+                e.id.localeCompare(ltId) < 0),
+          );
+        }
+      }
+      return args.take ? rows.slice(0, args.take) : rows;
+    },
+  };
+
+  readonly analyticsEvent = {
+    create: async (args: {
+      data: Omit<AnalyticsEventRow, 'createdAt'> & { createdAt?: Date };
+    }): Promise<AnalyticsEventRow> => {
+      const created: AnalyticsEventRow = {
+        ...args.data,
+        createdAt: args.data.createdAt ?? this.nextTimestamp(),
+      };
+      this.analyticsEvents.set(created.id, created);
+      return created;
+    },
+    count: async (args: {
+      where: {
+        workspaceId: string;
+        widgetId?: string;
+        eventType?: AnalyticsEventType;
+        createdAt?: { gte?: Date; lt?: Date };
+      };
+    }): Promise<number> => {
+      let total = 0;
+      for (const ev of this.analyticsEvents.values()) {
+        if (ev.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.widgetId && ev.widgetId !== args.where.widgetId) continue;
+        if (args.where.eventType && ev.eventType !== args.where.eventType) continue;
+        if (
+          args.where.createdAt?.gte &&
+          ev.createdAt.getTime() < args.where.createdAt.gte.getTime()
+        ) {
+          continue;
+        }
+        if (
+          args.where.createdAt?.lt &&
+          ev.createdAt.getTime() >= args.where.createdAt.lt.getTime()
+        ) {
+          continue;
+        }
+        total += 1;
+      }
+      return total;
+    },
+  };
+
+  readonly lead = {
+    create: async (args: {
+      data: Omit<LeadRow, 'createdAt'> & { createdAt?: Date };
+    }): Promise<LeadRow> => {
+      const created: LeadRow = {
+        ...args.data,
+        createdAt: args.data.createdAt ?? this.nextTimestamp(),
+      };
+      this.leads.set(created.id, created);
+      return created;
+    },
+    count: async (args: {
+      where: {
+        workspaceId: string;
+        widgetId?: string;
+        createdAt?: { gte?: Date; lt?: Date };
+      };
+    }): Promise<number> => {
+      let total = 0;
+      for (const l of this.leads.values()) {
+        if (l.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.widgetId && l.widgetId !== args.where.widgetId) continue;
+        if (
+          args.where.createdAt?.gte &&
+          l.createdAt.getTime() < args.where.createdAt.gte.getTime()
+        ) {
+          continue;
+        }
+        if (
+          args.where.createdAt?.lt &&
+          l.createdAt.getTime() >= args.where.createdAt.lt.getTime()
+        ) {
+          continue;
+        }
+        total += 1;
+      }
+      return total;
+    },
+    findMany: async (args: {
+      where: {
+        workspaceId: string;
+        OR?: Array<{ name?: { contains: string }; contact?: { contains: string } }>;
+      };
+      orderBy?: unknown;
+      take?: number;
+    }): Promise<LeadRow[]> => {
+      let rows = Array.from(this.leads.values()).filter(
+        (l) => l.workspaceId === args.where.workspaceId,
+      );
+      if (args.where.OR && args.where.OR.length > 0) {
+        const needle = (
+          args.where.OR[0]?.name?.contains ??
+          args.where.OR[1]?.contact?.contains ??
+          ''
+        ).toLowerCase();
+        if (needle) {
+          rows = rows.filter(
+            (l) =>
+              l.name.toLowerCase().includes(needle) ||
+              l.contact.toLowerCase().includes(needle),
+          );
+        }
+      }
+      rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      return args.take ? rows.slice(0, args.take) : rows;
     },
   };
 }

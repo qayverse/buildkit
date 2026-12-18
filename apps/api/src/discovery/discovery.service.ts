@@ -447,6 +447,19 @@ export class DiscoveryService {
           message: 'Discovery session was modified concurrently',
         });
       }
+
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          actorUserId: tenant.userId,
+          action: 'onboarding.completed',
+          entityType: 'widget',
+          entityId: widgetId,
+          summary: `Created draft "${input.widgetName}" from ${template.title}`,
+          metadata: { templateId: template.id, slug: input.widgetSlug },
+        },
+      });
     });
 
     const [updatedProfile, updatedSession, createdWidget] = await Promise.all([

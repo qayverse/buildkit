@@ -211,6 +211,19 @@ export class WorkspacesService {
         },
       });
 
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId,
+          actorUserId: userId,
+          action: 'workspace.created',
+          entityType: 'workspace',
+          entityId: workspaceId,
+          summary: `Created workspace "${input.name}"`,
+          metadata: { slug: input.slug },
+        },
+      });
+
       return workspace;
     });
 

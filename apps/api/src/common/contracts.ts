@@ -288,3 +288,137 @@ export const CompleteOnboardingSchema = z
   })
   .strict();
 export type CompleteOnboardingInput = z.infer<typeof CompleteOnboardingSchema>;
+
+export const PlanTierSchema = z.enum([
+  'free',
+  'creator',
+  'business',
+  'agency',
+  'white_label',
+]);
+export type PlanTier = z.infer<typeof PlanTierSchema>;
+
+export const AnalyticsEventTypeSchema = z.enum([
+  'view',
+  'start',
+  'calculate',
+  'submit',
+]);
+export type AnalyticsEventType = z.infer<typeof AnalyticsEventTypeSchema>;
+
+export const OverviewQuerySchema = z
+  .object({
+    days: z.coerce.number().int().min(1).max(365).default(30),
+  })
+  .strict();
+export type OverviewQueryInput = z.infer<typeof OverviewQuerySchema>;
+
+export const ActivityQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    cursor: z.string().trim().min(1).max(256).optional(),
+  })
+  .strict();
+export type ActivityQueryInput = z.infer<typeof ActivityQuerySchema>;
+
+export const SearchQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(120),
+    limit: z.coerce.number().int().min(1).max(50).default(10),
+  })
+  .strict();
+export type SearchQueryInput = z.infer<typeof SearchQuerySchema>;
+
+export interface OverviewMetricDto {
+  current: number;
+  previous: number;
+  changePercent: number | null;
+}
+
+export interface RecentToolSummaryDto {
+  id: string;
+  name: string;
+  slug: string;
+  templateId: string;
+  status: WidgetStatus;
+  views: number;
+  leads: number;
+  updatedAt: string;
+}
+
+export interface ChecklistStepDto {
+  id: 'business_profile' | 'choose_template' | 'save_draft' | 'publish_widget';
+  label: string;
+  completed: boolean;
+}
+
+export interface GettingStartedProgressDto {
+  completedCount: number;
+  totalCount: number;
+  steps: ChecklistStepDto[];
+}
+
+export interface WorkspaceOverviewDto {
+  periodDays: number;
+  counts: {
+    totalWidgets: number;
+    draftWidgets: number;
+    publishedWidgets: number;
+    archivedWidgets: number;
+    activeDiscoverySessions: number;
+  };
+  metrics: {
+    views: OverviewMetricDto;
+    leads: OverviewMetricDto;
+    conversionRate: {
+      currentPercent: number | null;
+      previousPercent: number | null;
+    };
+  };
+  recentTools: RecentToolSummaryDto[];
+  gettingStarted: GettingStartedProgressDto;
+}
+
+export interface WorkspaceActivityItemDto {
+  id: string;
+  actorUserId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface UsageQuotaDto {
+  used: number;
+  limit: number | null;
+  remaining: number | null;
+}
+
+export interface WorkspaceUsageSummaryDto {
+  planTier: PlanTier;
+  widgets: UsageQuotaDto;
+  aiCredits: UsageQuotaDto;
+  submissions: UsageQuotaDto;
+}
+
+export interface WorkspaceSearchResultDto {
+  query: string;
+  tools: {
+    id: string;
+    name: string;
+    slug: string;
+    status: WidgetStatus;
+    templateId: string;
+  }[];
+  templates: TemplateSummaryDto[];
+  leads: {
+    id: string;
+    widgetId: string;
+    name: string;
+    contact: string;
+    status: string;
+    createdAt: string;
+  }[];
+}
