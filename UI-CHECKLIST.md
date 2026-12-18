@@ -381,13 +381,20 @@ Record commands, environment, fixtures, actual results and unresolved blockers. 
 - [ ] Complete authenticated owner and customer journeys
 - [ ] Real PostgreSQL and two-tenant denial tests
 - [ ] Contract and migration checks
-- [ ] Numerical and property tests
-- [ ] Failure and concurrency tests
+- [x] Existing local numerical and boundary fixtures
+- [ ] Expanded server numerical agreement and property tests
+- [x] Local failure, stale-tab and concurrent-session regression checks
+- [ ] Hosted concurrency and provider-failure checks
 - [ ] Accessibility and assistive technology review
-- [ ] Responsive and cross-browser regression
+- [x] Chrome full suite and Firefox/WebKit critical regression selection
 - [ ] Localization and RTL
 - [ ] Performance and resource measurements
-- [ ] Security and dependency scans
+- [x] Production dependency audit
+- [ ] Hosted security and authorization verification
 - [ ] Backups, rollback and restore
 - [ ] CI and release evidence
 - [ ] Phase verification and handoff
+
+### UI-15 local release evidence
+
+See UI-RELEASE-VERIFICATION.md for actual commands, fixtures, timing and blockers. Chrome passed 42 frontend journeys, auth fixtures passed 13 checks, Firefox passed 7 critical checks and WebKit passed 7. Lint and TypeScript passed. Production audit reported zero vulnerabilities in 289 dependencies. The application build was already verified against the unchanged UI-14 application commit. No hosted release readiness is claimed. APIs remain deferred by the owner. Manual Narrator listening and complete language review remain pending.
