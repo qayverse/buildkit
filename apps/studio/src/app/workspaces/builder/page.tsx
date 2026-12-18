@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ConnectedAssistant } from "../resources/assistant";
 import { SchemaSection } from "./schema-section";
 import { Brand } from "../../shared";
 import { Button, Skeleton } from "../../controls";
@@ -255,6 +256,7 @@ export default function ConnectedBuilder() {
             "Rules",
             "Versions",
             "Sample customer",
+            "AI assistant",
           ]}
           onChange={setTab}
         />
@@ -281,6 +283,13 @@ export default function ConnectedBuilder() {
           Redo
         </Button>
       </div>
+      {tab === "AI assistant" && (
+        <ConnectedAssistant
+          workspace={path.split("/")[1]}
+          tool={detail.id}
+          onApplied={() => load()}
+        />
+      )}
       {tab === "Fields" && (
         <div className="lib-grid">
           <section className="panel lib-card">

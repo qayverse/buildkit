@@ -1,6 +1,10 @@
 import { uncached } from "../../../auth/server";
 import { resolveAccessToken, reply } from "../session";
-import { readWorkspaceBody, withUpstreamHeaders } from "../transport";
+import {
+  readWorkspaceBody,
+  readRequestBytes,
+  withUpstreamHeaders,
+} from "../transport";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 async function forward(
@@ -33,6 +37,23 @@ async function forward(
               /^[1-9]\d{0,5}$/.test(path[4]) &&
               path[5] === "restore" &&
               method === "POST"))))) ||
+      (resource === "ai" &&
+        path.length === 3 &&
+        ["generate-draft", "propose-edit"].includes(id) &&
+        method === "POST") ||
+      (resource === "rate-cards" &&
+        ((path.length === 2 && method === "GET") ||
+          (path.length === 3 && id === "upload-url" && method === "POST") ||
+          (uuid.test(id) &&
+            ((path.length === 3 && method === "GET") ||
+              (path.length === 4 && action === "diff" && method === "GET"))) ||
+          (id === "jobs" &&
+            uuid.test(action) &&
+            ((path.length === 4 && method === "GET") ||
+              (path.length === 5 &&
+                ((["process", "confirm", "cancel"].includes(path[4]) &&
+                  method === "POST") ||
+                  (path[4] === "content" && method === "PUT"))))))) ||
       (resource === "templates" &&
         ((path.length === 3 && id === "favorites" && method === "GET") ||
           (path.length === 4 &&
@@ -51,7 +72,7 @@ async function forward(
   const auth = await resolveAccessToken();
   if ("error" in auth) return auth.error;
   const outbound = new Headers({ Authorization: "Bearer " + auth.token });
-  let body: string | undefined;
+  let body: string | ArrayBuffer | undefined;
   if (method !== "GET") {
     if (headers.get("origin") !== auth.config.studio) return reply({}, 403);
     if (
@@ -65,10 +86,28 @@ async function forward(
       if (!revision || !/^"[1-9]\d*"$/.test(revision)) return reply({}, 428);
       outbound.set("If-Match", revision);
     }
-    const input = await readWorkspaceBody(request);
-    if ("error" in input) return input.error;
-    body = JSON.stringify(input.value);
-    outbound.set("Content-Type", "application/json");
+    if (
+      resource === "rate-cards" &&
+      path[4] === "content" &&
+      method === "PUT"
+    ) {
+      if (headers.get("content-type") !== "application/octet-stream")
+        return reply({}, 415);
+      const input = await readRequestBytes(request, 10 * 1024 * 1024);
+      if ("error" in input) return input.error;
+      body = input.bytes;
+      outbound.set("Content-Type", "application/octet-stream");
+    } else {
+      const input = await readWorkspaceBody(
+        request,
+        resource === "widgets" || resource === "rate-cards"
+          ? 256 * 1024
+          : 32768,
+      );
+      if ("error" in input) return input.error;
+      body = JSON.stringify(input.value);
+      outbound.set("Content-Type", "application/json");
+    }
   }
   try {
     const query = new URLSearchParams();
@@ -78,10 +117,23 @@ async function forward(
         const value = params.get(key);
         if (value) query.set(key, value);
       }
+    if (resource === "rate-cards" && action === "diff")
+      for (const key of ["fromVersion", "toVersion"]) {
+        const value = params.get(key);
+        if (value) query.set(key, value);
+      }
     const suffix = query.size ? "?" + query.toString() : "";
     const result = await uncached(
       auth.config.api + "/api/v1/workspaces/" + path.join("/") + suffix,
-      { method, headers: outbound, body },
+      {
+        method,
+        headers: outbound,
+        body,
+        signal: AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(resource === "ai" ? 45000 : 15000),
+        ]),
+      },
     );
     if (result.status === 401) auth.clear();
     if (!result.ok)
@@ -121,4 +173,10 @@ async function forward(
     return reply({}, 503);
   }
 }
-export { forward as GET, forward as POST, forward as PATCH, forward as DELETE };
+export {
+  forward as GET,
+  forward as POST,
+  forward as PATCH,
+  forward as DELETE,
+  forward as PUT,
+};

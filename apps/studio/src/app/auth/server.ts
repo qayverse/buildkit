@@ -25,7 +25,7 @@ export const uncached: typeof fetch = (input, init) =>
     ...init,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(10000),
+    signal: init?.signal ?? AbortSignal.timeout(10000),
   });
 export async function provider(
   config: NonNullable<ReturnType<typeof settings>>,

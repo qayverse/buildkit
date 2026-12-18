@@ -251,3 +251,55 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .click();
   await expect(page.getByRole("status")).toHaveText("Checkpoint restored");
 });
+
+test("Business resources upload actual files, review rates and preserve live tools", async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("Resource workspace");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/workspace=/);
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  await page.goto("/workspaces/resources?workspace=" + workspace);
+  await expect(
+    page.getByLabel("Choose rate card", { exact: true }),
+  ).toBeEnabled();
+  await page.getByLabel("Choose rate card", { exact: true }).setInputFiles({
+    name: "printing-rates.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from('item,unit,rate\n"Printed, sheet",copy,2.50'),
+  });
+  await expect(
+    page.getByRole("heading", { name: "Review extracted rates", exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(page.getByLabel("Item 1", { exact: true })).toHaveValue(
+    "Printed, sheet",
+  );
+  await page.getByLabel("Rate 1", { exact: true }).fill("3.25");
+  await page
+    .getByLabel("I reviewed every item, unit and rate.", { exact: true })
+    .check();
+  await page
+    .getByRole("button", { name: "Confirm reviewed rates", exact: true })
+    .click();
+  await expect(
+    page.getByText("Rates confirmed. Published tools have not changed.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Rate 1", { exact: true })).toHaveValue("3.25");
+  await page
+    .getByLabel("Describe your tool", { exact: true })
+    .fill("Create a printing quote using my confirmed rates");
+  await page
+    .getByRole("button", { name: "Generate proposal", exact: true })
+    .click();
+  await expect(page.getByText(/AI authoring is unavailable/)).toBeVisible();
+  const tools = await page.request.get(
+    "/api/workspaces/" + workspace + "/widgets",
+  );
+  expect((await tools.json()).items).toHaveLength(0);
+});

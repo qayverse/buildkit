@@ -1,0 +1,537 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Brand } from "../../shared";
+import { Button } from "../../controls";
+import { api, isId, reason } from "../../onboarding/store";
+import { ConnectedAssistant } from "./assistant";
+import "../../library/library.css";
+import "../../resources/resources.css";
+type Rate = {
+  id: string;
+  label: string;
+  unit: string;
+  rate: number;
+  confidence: string;
+  sourceRef?: string;
+};
+type Job = {
+  id: string;
+  status: string;
+  filename: string;
+  errorMessage: string | null;
+  extractedVersion: {
+    id: string;
+    versionNumber: number;
+    extractedRates: Rate[];
+    confidenceFlags: { itemId: string; reason: string }[];
+  } | null;
+};
+type Card = {
+  id: string;
+  name: string;
+  currentVersion: number;
+  versions?: { versionNumber: number; status: string }[];
+};
+export default function ConnectedResources() {
+  const [workspace, setWorkspace] = useState(""),
+    [cards, setCards] = useState<Card[]>([]),
+    [job, setJob] = useState<Job>(),
+    [rows, edit] = useState<Rate[]>([]),
+    [approved, approve] = useState(false),
+    [error, warn] = useState(""),
+    [busy, wait] = useState(false),
+    [progress, setProgress] = useState(0),
+    [message, tell] = useState(""),
+    [replace, setReplace] = useState(""),
+    [diff, showDiff] = useState("");
+  const upload = useRef<XMLHttpRequest | null>(null);
+  function applyJob(value: Job) {
+    setJob(value);
+    if (value.extractedVersion) edit(value.extractedVersion.extractedRates);
+  }
+  async function library(id = workspace) {
+    const result = await api<{ items: Card[] }>("/" + id + "/rate-cards");
+    setCards(result.items);
+  }
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams(location.search),
+      id = params.get("workspace") ?? "",
+      jobId = params.get("job");
+    async function load() {
+      if (!isId(id)) throw Error();
+      const result = await api<{ items: Card[] }>("/" + id + "/rate-cards");
+      const saved =
+        jobId && isId(jobId)
+          ? await api<Job>("/" + id + "/rate-cards/jobs/" + jobId)
+          : undefined;
+      return { result, saved };
+    }
+    load()
+      .then(({ result, saved }) => {
+        if (active) {
+          setWorkspace(id);
+          setCards(result.items);
+          if (saved) applyJob(saved);
+        }
+      })
+      .catch(() => {
+        if (active)
+          warn("Choose a workspace you can edit to open its resource library.");
+      });
+    return () => {
+      active = false;
+      upload.current?.abort();
+    };
+  }, []);
+  const jobId = job?.id,
+    jobStatus = job?.status;
+  useEffect(() => {
+    if (!jobId || !["queued", "processing"].includes(jobStatus ?? "")) return;
+    let active = true,
+      reading = false,
+      attempts = 0;
+    const timer = setInterval(async () => {
+      if (reading) return;
+      reading = true;
+      try {
+        const value = await api<Job>(
+          "/" + workspace + "/rate-cards/jobs/" + jobId,
+        );
+        if (active) {
+          applyJob(value);
+          attempts++;
+          if (attempts >= 60) {
+            clearInterval(timer);
+            warn(
+              "Processing is taking longer than expected. Your upload is saved. Reload this page to check its progress.",
+            );
+          }
+        }
+      } catch (error) {
+        if (active) {
+          clearInterval(timer);
+          warn(reason(error));
+        }
+      } finally {
+        reading = false;
+      }
+    }, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [jobId, jobStatus, workspace]);
+  async function startExtraction(id: string) {
+    const result = await api<Job>(
+      "/" + workspace + "/rate-cards/jobs/" + id + "/process",
+      "POST",
+      {},
+    );
+    applyJob({
+      ...result,
+      status: result.extractedVersion ? result.status : "queued",
+    });
+  }
+  async function start(file: File | undefined) {
+    if (!file || busy || !workspace) return;
+    warn("");
+    tell("");
+    approve(false);
+    setProgress(0);
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      warn("Choose a non-empty file under 10 MB.");
+      return;
+    }
+    const extension = file.name.toLowerCase().split(".").pop();
+    const mime =
+      extension === "csv"
+        ? "text/csv"
+        : extension === "pdf"
+          ? "application/pdf"
+          : extension === "xlsx"
+            ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            : "";
+    if (!mime) {
+      warn("Choose a CSV, XLSX or text PDF file.");
+      return;
+    }
+    wait(true);
+    try {
+      const created = await api<{ jobId: string; uploadUrl: string }>(
+        "/" + workspace + "/rate-cards/upload-url",
+        "POST",
+        {
+          filename: file.name,
+          mimeType: mime,
+          sizeBytes: file.size,
+          ...(replace ? { rateCardId: replace } : {}),
+        },
+      );
+      history.replaceState(
+        null,
+        "",
+        "/workspaces/resources?workspace=" +
+          workspace +
+          "&job=" +
+          created.jobId,
+      );
+      setJob({
+        id: created.jobId,
+        status: "uploading",
+        filename: file.name,
+        errorMessage: null,
+        extractedVersion: null,
+      });
+      edit([]);
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        upload.current = xhr;
+        xhr.open(
+          "PUT",
+          created.uploadUrl.startsWith("https://")
+            ? created.uploadUrl
+            : "/api/workspaces/" +
+                workspace +
+                "/rate-cards/jobs/" +
+                created.jobId +
+                "/content",
+        );
+        xhr.setRequestHeader("Content-Type", "application/octet-stream");
+        xhr.timeout = 25000;
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable)
+            setProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onload = () =>
+          xhr.status >= 200 && xhr.status < 300
+            ? resolve()
+            : reject(Error("The upload could not be saved. Retry the file."));
+        xhr.onerror = () => reject(Error("The upload connection failed."));
+        xhr.ontimeout = () => reject(Error("The upload timed out."));
+        xhr.onabort = () => reject(Error("Upload cancelled."));
+        xhr.send(file);
+      });
+      await startExtraction(created.jobId);
+    } catch (error) {
+      warn(
+        error instanceof Error && !("status" in error)
+          ? error.message
+          : reason(error),
+      );
+    } finally {
+      upload.current = null;
+      wait(false);
+    }
+  }
+  return (
+    <main className="lib">
+      <Brand />
+      <nav>
+        <Link href={"/workspaces?workspace=" + workspace}>
+          Workspace dashboard
+        </Link>
+        <Link href={"/workspaces/tools?workspace=" + workspace}>
+          Saved tools
+        </Link>
+      </nav>
+      <div className="lib-head">
+        <div>
+          <small>Business resources</small>
+          <h1>Knowledge that powers your tools</h1>
+          <p>
+            Keep confirmed rates together. Importing a new version never changes
+            live prices.
+          </p>
+        </div>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <p role="status">{message}</p>
+      <div className="lib-grid">
+        <section className="panel lib-card">
+          <h2>Import a rate card</h2>
+          <p>
+            CSV, Excel or text PDF - 10 MB maximum - Up to 500 rate rows.
+            Scanned PDFs need a text or CSV export.
+          </p>
+          {replace && (
+            <p>
+              Adding a version to{" "}
+              {cards.find((card) => card.id === replace)?.name}.{" "}
+              <Button onClick={() => setReplace("")}>
+                Start a new card instead
+              </Button>
+            </p>
+          )}
+          <label>
+            Choose rate card
+            <input
+              type="file"
+              accept=".csv,.pdf,.xlsx"
+              disabled={!workspace || busy}
+              onChange={(e) => start(e.target.files?.[0])}
+            />
+          </label>
+          {busy && (
+            <>
+              <progress
+                max={100}
+                value={progress}
+                aria-label="File upload progress"
+              />
+              <span>{progress}% uploaded</span>
+            </>
+          )}
+          {job && (
+            <>
+              <h3>{job.filename}</h3>
+              <p role="status">
+                {job.status === "queued"
+                  ? "Waiting to extract"
+                  : job.status === "processing"
+                    ? "Extracting rates"
+                    : job.status}
+              </p>
+              {job.errorMessage && <p>{job.errorMessage}</p>}
+              {["failed", "pending_upload"].includes(job.status) && (
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    startExtraction(job.id).catch((error) =>
+                      warn(reason(error)),
+                    )
+                  }
+                >
+                  Retry extraction
+                </Button>
+              )}
+              {!job.extractedVersion && job.status !== "cancelled" && (
+                <Button
+                  onClick={async () => {
+                    upload.current?.abort();
+                    try {
+                      applyJob(
+                        await api<Job>(
+                          "/" +
+                            workspace +
+                            "/rate-cards/jobs/" +
+                            job.id +
+                            "/cancel",
+                          "POST",
+                          {},
+                        ),
+                      );
+                    } catch (error) {
+                      warn(reason(error));
+                    }
+                  }}
+                >
+                  Cancel document job
+                </Button>
+              )}
+            </>
+          )}
+        </section>
+        <section className="panel lib-card">
+          <h2>Rate-card library</h2>
+          {!cards.length && (
+            <p>Your confirmed business rates will appear here.</p>
+          )}
+          {cards.map((card) => (
+            <article key={card.id}>
+              <h3>{card.name}</h3>
+              <p>
+                Confirmed version {card.currentVersion || "not yet reviewed"}
+              </p>
+              <Button
+                onClick={() => {
+                  setReplace(card.id);
+                  tell("Choose a file to add a reviewed version.");
+                }}
+              >
+                Add version to {card.name}
+              </Button>
+              {card.currentVersion > 1 && (
+                <Button
+                  onClick={async () => {
+                    try {
+                      const result = await api<{
+                        added: unknown[];
+                        removed: unknown[];
+                        changed: unknown[];
+                      }>(
+                        "/" +
+                          workspace +
+                          "/rate-cards/" +
+                          card.id +
+                          "/diff?fromVersion=" +
+                          (card.currentVersion - 1) +
+                          "&toVersion=" +
+                          card.currentVersion,
+                      );
+                      showDiff(
+                        result.added.length +
+                          " added - " +
+                          result.removed.length +
+                          " removed - " +
+                          result.changed.length +
+                          " rates changed. Live prices are unchanged.",
+                      );
+                    } catch (error) {
+                      warn(reason(error));
+                    }
+                  }}
+                >
+                  Compare latest rates
+                </Button>
+              )}
+            </article>
+          ))}
+          {diff && <p role="status">{diff}</p>}
+        </section>
+      </div>
+      {job?.extractedVersion && (
+        <section className="panel lib-card">
+          <h2>Review extracted rates</h2>
+          <p>
+            Check every label, unit and amount before confirming version{" "}
+            {job.extractedVersion.versionNumber}.
+          </p>
+          {job.extractedVersion.confidenceFlags.map((flag) => (
+            <p key={flag.itemId}>
+              {flag.itemId} - {flag.reason}
+            </p>
+          ))}
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Unit</th>
+                  <th>Rate</th>
+                  <th>Review</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr key={row.id}>
+                    <td>
+                      <input
+                        aria-label={"Item " + (index + 1)}
+                        value={row.label}
+                        maxLength={160}
+                        onChange={(e) => {
+                          approve(false);
+                          edit(
+                            rows.map((value, i) =>
+                              i === index
+                                ? { ...value, label: e.target.value }
+                                : value,
+                            ),
+                          );
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={"Unit " + (index + 1)}
+                        value={row.unit}
+                        maxLength={32}
+                        onChange={(e) => {
+                          approve(false);
+                          edit(
+                            rows.map((value, i) =>
+                              i === index
+                                ? { ...value, unit: e.target.value }
+                                : value,
+                            ),
+                          );
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={"Rate " + (index + 1)}
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={row.rate}
+                        onChange={(e) => {
+                          approve(false);
+                          edit(
+                            rows.map((value, i) =>
+                              i === index
+                                ? { ...value, rate: Number(e.target.value) }
+                                : value,
+                            ),
+                          );
+                        }}
+                      />
+                    </td>
+                    <td>
+                      {row.confidence}
+                      <Button
+                        onClick={() => {
+                          approve(false);
+                          edit(rows.filter((_, i) => i !== index));
+                        }}
+                      >
+                        Remove rate {index + 1}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <label>
+            <input
+              type="checkbox"
+              checked={approved}
+              onChange={(e) => approve(e.target.checked)}
+            />
+            I reviewed every item, unit and rate.
+          </label>
+          <Button
+            disabled={
+              busy ||
+              !approved ||
+              !rows.length ||
+              rows.some(
+                (row) =>
+                  !row.label.trim() ||
+                  !row.unit.trim() ||
+                  !Number.isFinite(row.rate) ||
+                  row.rate < 0,
+              )
+            }
+            onClick={async () => {
+              wait(true);
+              warn("");
+              try {
+                await api(
+                  "/" + workspace + "/rate-cards/jobs/" + job.id + "/confirm",
+                  "POST",
+                  {
+                    rates: rows.map((row) => ({ ...row, confidence: "high" })),
+                  },
+                );
+                tell("Rates confirmed. Published tools have not changed.");
+                approve(false);
+                await library();
+              } catch (error) {
+                warn(reason(error));
+              } finally {
+                wait(false);
+              }
+            }}
+          >
+            Confirm reviewed rates
+          </Button>
+        </section>
+      )}
+      {workspace && <ConnectedAssistant workspace={workspace} />}
+    </main>
+  );
+}

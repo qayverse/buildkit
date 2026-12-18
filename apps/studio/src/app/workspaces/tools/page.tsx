@@ -92,6 +92,9 @@ export default function ConnectedTools() {
           Workspace dashboard
         </Link>
         <Link href="/workspaces">Switch workspace</Link>
+        <Link href={"/workspaces/resources?workspace=" + workspace}>
+          Business resources
+        </Link>
       </nav>
       <div className="lib-head">
         <div>
