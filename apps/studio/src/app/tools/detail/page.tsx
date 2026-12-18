@@ -37,6 +37,11 @@ export default function Detail() {
             Visual builder
           </Link>
         )}
+        {!tool.archived && (
+          <Link href={"/customer?id=" + encodeURIComponent(tool.id)}>
+            Customer widget
+          </Link>
+        )}
       </nav>
       <div className="lib-head">
         <div>
