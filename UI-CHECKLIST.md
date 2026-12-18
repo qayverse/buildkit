@@ -250,18 +250,21 @@ The local service returns 503 until integration. Connected-response tests use fi
 
 Verify en, ur, es, nl and ar parity, small embeds, server recalculation, stale prices and duplicate submissions.
 
-- [ ] Calculator
-- [ ] Quotation and estimator
-- [ ] Recommendation quiz
-- [ ] Product configurator
-- [ ] Eligibility assessment
-- [ ] Multi-step questionnaire
-- [ ] Interactive results and comparisons
+- [x] Calculator
+- [x] Quotation and estimator
+- [x] Recommendation quiz
+- [x] Product configurator
+- [x] Eligibility assessment
+- [x] Multi-step questionnaire
+- [x] Interactive results and comparisons
 - [ ] Smart add-on recommendations (FR-19)
-- [ ] Lead submission
-- [ ] Customer confirmation
-- [ ] Multilingual rendering and RTL (FR-21)
-- [ ] Phase verification and handoff
+- [x] Device-local lead request and consent
+- [x] Customer confirmation
+- [x] Multilingual rendering and RTL (FR-21)
+- [x] Local UI verification and handoff
+- [ ] Server recalculation, stale price checks and duplicate request protection
+
+The Customer widget link on tool detail opens the local preview. It reuses the versioned builder schema and pricing evaluator. The widget supports multi-step questions, typed quantity, result comparison, five languages and RTL. Contact requests require consent and are stored in this browser for local review. Public lead submission, server pricing checks, smart add-on rules and cross-device delivery are deferred until the widget APIs are available.
 
 ## UI-11 · Leads and analytics
 
