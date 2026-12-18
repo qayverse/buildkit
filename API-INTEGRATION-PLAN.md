@@ -90,3 +90,9 @@ PostgreSQL/Supabase and Redis are required for live foundation gates. AI provide
 Connected Studio supports catalogue filtering/favorites, side-effect-free template simulation, blank/template creation, saved versions, rename, duplicate, archive, restore, delete, grid/list display and bounded bulk archive with partial-failure feedback. Lifecycle mutations use optimistic revisions. Personal favorites now have user-scoped RLS, including analyst access.
 
 Verification includes 53 backend tests with real PostgreSQL/Redis, two connected browser journeys, and Studio type/lint/build. Canonical builder wiring is next in INT-03. Hosted identity verification remains deferred.
+
+### INT-03 canonical authoring
+
+Connected builder uses canonical persisted configurations with debounced autosave, ETag conflicts, unsaved-draft download/reload, bounded undo/redo, server checkpoints and side-effect-free sample pricing. Visual settings are generated from the authenticated server JSON Schema, retaining one schema authority. Original browser-local documents remain available without implicit conversion. Creation validates and normalizes canonical configs. PostgreSQL row locks serialize concurrent checkpoint allocation.
+
+Evidence includes 54 backend tests with real PostgreSQL/Redis and a production browser journey for visual pricing edits, autosave, checkpoint restore and a concurrent stale editor. Broader release/accessibility verification remains INT-12. Advanced publishing, AI and customer runtime wiring remain separate pending stages.

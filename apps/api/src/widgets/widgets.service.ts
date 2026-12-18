@@ -30,6 +30,7 @@ import {
 import {
   evaluateSampleWidget,
   type UniversalWidgetConfig,
+  UniversalWidgetConfigSchema,
 } from "./universal-widget.schema";
 import {
   findSystemTemplate,
@@ -216,9 +217,16 @@ export class WidgetsService {
       templateId = input.templateId ?? "prompt-draft";
     }
 
-    const config = input.config
+    const candidate = input.config
       ? { ...baseConfig, ...input.config }
       : baseConfig;
+    const parsedConfig = UniversalWidgetConfigSchema.safeParse(candidate);
+    if (!parsedConfig.success)
+      throw new BadRequestException({
+        code: "INVALID_WIDGET_CONFIG",
+        message: "Review the widget configuration",
+      });
+    const config = parsedConfig.data;
     const widgetId = randomUUID();
     const versionId = randomUUID();
     const checksum = computeConfigChecksum(config);
@@ -674,61 +682,76 @@ export class WidgetsService {
     tenant: TenantContext,
     widgetId: string,
   ): Promise<WidgetVersionDto> {
-    const existing = await this.prisma.widget.findFirst({
-      where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
-    });
-    if (!existing) {
-      throw new NotFoundException({
-        code: "WIDGET_NOT_FOUND",
-        message: "Widget not found",
+    return this.prisma.$transaction(async (tx) => {
+      // Lock the widget before allocating a version number or reading its config.
+      await tx.widget.updateMany({
+        where: {
+          id: widgetId,
+          workspaceId: tenant.workspaceId,
+          deletedAt: null,
+        },
+        data: { updatedAt: new Date() },
       });
-    }
+      const existing = await tx.widget.findFirst({
+        where: {
+          id: widgetId,
+          workspaceId: tenant.workspaceId,
+          deletedAt: null,
+        },
+      });
+      if (!existing) {
+        throw new NotFoundException({
+          code: "WIDGET_NOT_FOUND",
+          message: "Widget not found",
+        });
+      }
 
-    const versions = await this.prisma.widgetVersion.findMany({
-      where: { workspaceId: tenant.workspaceId, widgetId },
-      orderBy: [{ versionNumber: "desc" }],
+      const versions = await tx.widgetVersion.findMany({
+        where: { workspaceId: tenant.workspaceId, widgetId },
+        orderBy: [{ versionNumber: "desc" }],
+      });
+      const nextVersionNumber = (versions[0]?.versionNumber ?? 0) + 1;
+      const config = toRecord(existing.config);
+      const checksum = computeConfigChecksum(config);
+      const versionId = randomUUID();
+
+      const created = await tx.widgetVersion.create({
+        data: {
+          id: versionId,
+          workspaceId: tenant.workspaceId,
+          widgetId,
+          versionNumber: nextVersionNumber,
+          status: "draft",
+          checksum,
+          config: config as Prisma.InputJsonValue,
+          createdByUserId: tenant.userId,
+        },
+      });
+
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
+          workspaceId: tenant.workspaceId,
+          actorUserId: tenant.userId,
+          action: "widget.checkpoint_created",
+          entityType: "widget_version",
+          entityId: created.id,
+          summary: `Saved checkpoint v${nextVersionNumber} for "${existing.name}"`,
+          metadata: { widgetId, versionNumber: nextVersionNumber, checksum },
+        },
+      });
+
+      return {
+        id: created.id,
+        widgetId: created.widgetId,
+        versionNumber: created.versionNumber,
+        status: created.status,
+        checksum: created.checksum,
+        config: toRecord(created.config),
+        createdByUserId: created.createdByUserId,
+        createdAt: created.createdAt.toISOString(),
+      };
     });
-    const nextVersionNumber = (versions[0]?.versionNumber ?? 0) + 1;
-    const config = toRecord(existing.config);
-    const checksum = computeConfigChecksum(config);
-    const versionId = randomUUID();
-
-    const created = await this.prisma.widgetVersion.create({
-      data: {
-        id: versionId,
-        workspaceId: tenant.workspaceId,
-        widgetId,
-        versionNumber: nextVersionNumber,
-        status: "draft",
-        checksum,
-        config: config as Prisma.InputJsonValue,
-        createdByUserId: tenant.userId,
-      },
-    });
-
-    await this.prisma.workspaceEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: tenant.workspaceId,
-        actorUserId: tenant.userId,
-        action: "widget.checkpoint_created",
-        entityType: "widget_version",
-        entityId: created.id,
-        summary: `Saved checkpoint v${nextVersionNumber} for "${existing.name}"`,
-        metadata: { widgetId, versionNumber: nextVersionNumber, checksum },
-      },
-    });
-
-    return {
-      id: created.id,
-      widgetId: created.widgetId,
-      versionNumber: created.versionNumber,
-      status: created.status,
-      checksum: created.checksum,
-      config: toRecord(created.config),
-      createdByUserId: created.createdByUserId,
-      createdAt: created.createdAt.toISOString(),
-    };
   }
 
   async restoreCheckpoint(

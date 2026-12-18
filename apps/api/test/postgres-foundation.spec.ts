@@ -183,6 +183,29 @@ describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
       expect(second.body.items[0].id).toBe(ids[1]);
       expect(second.body.nextCursor).toBeNull();
     });
+    it("serializes concurrent checkpoints using the real widget row lock", async () => {
+      const path = "/api/v1/workspaces/" + workspaceB + "/widgets";
+      const created = await request(app.getHttpServer())
+        .post(path)
+        .set("Authorization", "Bearer " + userB)
+        .send({
+          source: "template",
+          templateId: "printing-quote",
+          name: "Concurrent",
+          slug: "concurrent-" + randomUUID(),
+        });
+      expect(created.status).toBe(201);
+      const results = await Promise.all(
+        [0, 1].map(() =>
+          request(app.getHttpServer())
+            .post(path + "/" + created.body.id + "/checkpoints")
+            .set("Authorization", "Bearer " + userB)
+            .send({}),
+        ),
+      );
+      expect(results.map((r) => r.status)).toEqual([201, 201]);
+      expect(results.map((r) => r.body.versionNumber).sort()).toEqual([2, 3]);
+    });
     it("keeps favorites personal even between members of the same workspace", async () => {
       await admin.query(
         "INSERT INTO memberships(id,workspace_id,user_id,role,updated_at) VALUES($1,$2,$3,'analyst',now())",

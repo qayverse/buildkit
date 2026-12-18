@@ -743,7 +743,7 @@ export class InMemoryPrismaService {
         allowedEmbedOrigins?: string[];
         config?: Record<string, unknown>;
         deletedAt?: Date | null;
-        revision: { increment: number };
+        revision?: { increment: number };
       };
     }): Promise<{ count: number }> => {
       const row = this.widgets.get(args.where.id);
@@ -770,7 +770,7 @@ export class InMemoryPrismaService {
           args.data.deletedAt !== undefined
             ? args.data.deletedAt
             : row.deletedAt,
-        revision: row.revision + args.data.revision.increment,
+        revision: row.revision + (args.data.revision?.increment ?? 0),
         updatedAt: this.nextTimestamp(),
       };
       this.widgets.set(row.id, updated);
