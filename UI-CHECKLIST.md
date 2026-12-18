@@ -454,3 +454,6 @@ BE-14 combined development acceptance passed on `16912a3`: backend `ba00963`, fr
 - [ ] Existing manual screen-reader and hosted/provider/remote CI verification remain deferred. No production SLO or deployment claim.
 
 Final combined development references follow in BACKEND-CHECKLIST.md. Main merge and deployment remain explicitly owner-controlled.
+
+
+BE-15 / INT-11 local acceptance is complete: backend `9858a12` and frontend `e9be1f5` merged into development (`6cc4f1a`). Merged API/Studio production builds, standalone runtime budget (4912 gzip bytes) and the real owner/customer browser journey passed (1 test, 17.8 seconds). Full evidence and remaining hosted/remote CI/manual gates are recorded in docs/releases/BE15-LOCAL.md. No main merge, push or deployment.
