@@ -143,3 +143,6 @@ INT-10 local acceptance is complete: backend `ba00963` and frontend `1f134d2` me
 ### INT-11 / BE-15 local release verification
 
 The owner authorized local BE-15 only, with hosted checks pending and no main merge/deployment. Reused existing real-service and signed-auth browser suites; closed owner publication/BFF and public share/embed/secure-review gaps, fixed Supabase key-header compatibility, removed the unbounded process-local submission bucket and recorded actual query/latency/runtime-size evidence. Backend final run passed 99 service cases plus all 3 isolated performance cases. Local dump/restore and migration rollback passed; dependency/history-secret checks are recorded in the release record. Final frontend and combined development acceptance follow below when complete. Remote CI and hosted release approval are not claimed.
+
+
+BE-15 / INT-11 local acceptance is complete: backend `9858a12` and frontend `e9be1f5` merged into development (`6cc4f1a`). Merged API/Studio production builds, standalone runtime budget (4912 gzip bytes) and the real owner/customer browser journey passed (1 test, 17.8 seconds). Full evidence and remaining hosted/remote CI/manual gates are recorded in docs/releases/BE15-LOCAL.md. No main merge, push or deployment.

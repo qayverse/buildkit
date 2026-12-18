@@ -16,7 +16,7 @@ The public widget is an independent server-rendered document plus dependency-fre
 
 Owner publishing now connects the existing UI to backend snapshot review/approval, explicit embed origins, publish/rollback/unpublish and expiring private review links. Save a builder checkpoint to include newer draft edits in an immutable version. BFF authorization/Origin/revision checks remain in place; publication responses are bound to the requested widget ID. Runtime share/CDN origins fall back to the configured Studio origin. New and legacy Supabase keys use a shared server-only header helper; actual hosted verification remains pending.
 
-The initial history Gitleaks finding was verified as an empty BILLING_WEBHOOK_SECRET assignment in .env.example at commit 602be1b, followed by the variable name BILLING_CURRENCY. No key was present. The exact historical fingerprint is documented in .gitleaksignore; no broad key/path rule is disabled. A comment separates the empty setting from the next variable to avoid recurrence. The checksum-verified pinned Gitleaks 8.24.2 history recheck scanned 48 commits / approximately 2.64 MB and reported no leaks. A final current-change check is still required before committing.
+The initial history Gitleaks finding was verified as an empty BILLING_WEBHOOK_SECRET assignment in .env.example at commit 602be1b, followed by the variable name BILLING_CURRENCY. No key was present. The exact historical fingerprint is documented in .gitleaksignore; no broad key/path rule is disabled. A comment separates the empty setting from the next variable to avoid recurrence. The checksum-verified pinned Gitleaks 8.24.2 history recheck scanned 48 commits / approximately 2.64 MB and reported no leaks. The final staged backend and frontend secret scans also passed before committing.
 
 The local dump/restore used PostgreSQL 17.9 tools: all 38 table row counts matched; 33 RLS-enabled tables were restored, context-free restricted access returned no workspaces and scoped owner access succeeded. Only the uniquely created scratch database was removed; the original local database was never dropped. The archive/evidence stays ignored under tmp, never in source control.
 
@@ -29,3 +29,10 @@ The final quiet full service run passed 99 tests across 25 files (255.26 seconds
 
 
 Frontend source acceptance passed all 9 connected journeys (2.0 minutes), then 9 targeted UI/security regressions (12.6 seconds). These include customer axe/mobile, lost-response idempotent retry, owner CRM, XSS/config validation/private metadata exclusion and RTL. Final standalone JS baseline: 4892 gzip bytes (level 9) across runtime and loader; this is an artifact measurement, not a claim of field cold-network performance. Source builds/lint/types passed. Staged Gitleaks scan reported no leaks. Combined development evidence follows in the root checklist.
+
+
+## Combined development local acceptance
+
+Backend `9858a12` and frontend `e9be1f5` are merged into development (`6cc4f1a`). Both merged production builds passed. The merged owner-to-anonymous-customer browser journey passed (1 test, 17.8 seconds), including publication, calculation, consent, uncertain-response retry, receipt/CRM and unpublication. Merged standalone JS measured 4912 gzip bytes (Windows checkout line endings), within the committed baseline growth guard and 150000-byte cap.
+
+Local BE-15 acceptance is complete. Remote CI execution, hosted/provider verification, production load/availability and existing manual screen-reader checks remain pending. No main merge, push or deployment was performed. Unrelated concurrent working-tree changes were preserved outside these commits.

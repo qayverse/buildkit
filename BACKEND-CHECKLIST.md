@@ -318,4 +318,12 @@ Backend full local suite: 96 tests / 24 files passed (317.33 seconds); final foc
 - Hosted Supabase MFA enrollment/challenge, actual hosted provider verification and prior hosted/manual screen-reader deferrals remain pending. Local signed fixtures are not hosted MFA verification. BE-15 is not started; no push was made.
 
 
-BE-15 source acceptance: API and Studio lint/types/build, 99 service regressions, 3 per-endpoint performance cases, 9 connected journeys, 9 targeted UI/security cases, dependency audit, Git-history/staged Gitleaks checks, 38-table backup/restore and 22-migration rollback passed. No hosted services were provisioned or tested and no main merge/push/deployment was performed. Combined development handoff remains pending the merged smoke below.
+BE-15 source acceptance: API and Studio lint/types/build, 99 service regressions, 3 per-endpoint performance cases, 9 connected journeys, 9 targeted UI/security cases, dependency audit, Git-history/staged Gitleaks checks, 38-table backup/restore and 22-migration rollback passed. No hosted services were provisioned or tested and no main merge/push/deployment was performed. Combined development handoff passed as recorded below.
+
+
+### BE-15 / INT-11 local closure
+
+- [x] Backend `9858a12` and frontend `e9be1f5` merged into development (`6cc4f1a`); merged API/Studio production builds and public runtime budget passed.
+- [x] Merged owner publication/customer calculation/consented submission/idempotent retry/CRM/unpublication journey passed (1 test, 17.8 seconds).
+- [x] Source evidence: 99 service tests, 3 isolated performance cases, 9 connected journeys and 9 targeted UI/security regressions; 38-table backup/restore, 22-migration rollback, dependency audit and history/staged secret scans passed. See docs/releases/BE15-LOCAL.md.
+- [ ] Remote CI, hosted/provider verification, production load/availability and existing manual screen-reader checks remain pending. Main merge, push and deployment require the owner's next instruction.
