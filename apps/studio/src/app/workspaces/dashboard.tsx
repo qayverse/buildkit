@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -98,6 +99,7 @@ export function Dashboard({
   const nav = (
     <>
       <Brand />
+      <Link href={"/workspaces/settings?workspace=" + workspace}>Settings</Link>
       <a href="/resources">Device resources</a>
       <a href="/workspaces" className="workspace">
         <span className="tile">
