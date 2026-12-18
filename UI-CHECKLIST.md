@@ -358,16 +358,21 @@ Open /billing from Workspace settings. Plan prices, limits, payment summaries an
 
 Verify MFA, support scope, tenant boundaries, audit trail and recovery.
 
-- [ ] Admin dashboard
-- [ ] User and workspace management
-- [ ] Subscription management
-- [ ] Template management
-- [ ] AI usage monitoring
-- [ ] Platform usage and costs
-- [ ] Audit logs
-- [ ] Suspension
-- [ ] System health
-- [ ] Phase verification and handoff
+- [x] Admin dashboard
+- [x] User and workspace management UI
+- [x] Subscription reconciliation request UI
+- [x] Template activation and retirement UI
+- [x] AI usage monitoring
+- [x] Platform usage and costs
+- [x] Audit logs
+- [x] Suspension and restore confirmation UI
+- [x] System health
+- [x] Local UI verification and handoff
+
+- [ ] Server administrator authorization, MFA and support scope enforcement
+- [ ] Tenant isolation, authoritative audit storage and operational recovery verification
+
+Open /admin for platform administration. The unavailable local service returns 503 and exposes no records. Connected UI requires a response with verified MFA and explicit support scope. Data tables include bounded returned collections, search, status filters and local pagination. Sensitive requests require a support reason and exact record-ID confirmation, with an idempotency key and record revision. Responses with a different support scope are rejected. UI counts describe returned scoped records, not assumed platform totals. Template, subscription, suspension and health actions await server confirmation before updating the screen. Controlled service fixtures cover local UI behavior. APIs remain deferred by the owner.
 
 ## UI-15 · Integration and release verification
 
