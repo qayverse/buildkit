@@ -84,3 +84,78 @@ test("Studio completes onboarding through signed auth, NestJS and real PostgreSQ
     await context.close();
   }
 });
+
+test("Connected template library persists favorites and the complete tool lifecycle", async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("Lifecycle workspace");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/workspace=/);
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  await page.goto("/workspaces/tools?workspace=" + workspace);
+  await page
+    .getByRole("button", { name: "Open template library", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Favorite Printing quote", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Favorite Printing quote", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByRole("button", { name: "View Printing quote", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Test template", exact: true })
+    .click();
+  await expect(page.locator("output")).toHaveText("$30.00");
+  await page
+    .getByRole("button", { name: "Use Printing quote", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Test Printing quote", exact: true })
+    .click();
+  await page.getByLabel("Tool name", { exact: true }).fill("Renamed quote");
+  await page
+    .getByRole("button", { name: "Save tool name", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Test Renamed quote", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Duplicate tool", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Renamed quote (Copy)", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Test Renamed quote", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Archive tool", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Confirm archive", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Test Renamed quote", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Restore tool", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Confirm restore", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Test Renamed quote", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Delete tool", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Confirm delete", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Renamed quote", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Renamed quote (Copy)", exact: true }),
+  ).toBeVisible();
+});
