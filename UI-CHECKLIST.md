@@ -225,19 +225,26 @@ The AI request UI supports clarification, proposal review, rejection, quota/erro
 
 Test revocation, exact checksum, separate approval authority, publish races, private data projection and rollback.
 
-- [ ] Full-screen customer preview
-- [ ] Secure preview links
-- [ ] Shareable client approval (FR-17)
-- [ ] Business approval
-- [ ] Pre-publish validation
-- [ ] Publish confirmation
-- [ ] Public URL
-- [ ] Website embed code
-- [ ] QR generation
-- [ ] Publishing settings
-- [ ] Unpublish and rollback
-- [ ] Version comparison
-- [ ] Phase verification and handoff
+- [x] Full-screen customer preview
+- [x] Preview-link request, expiry and revocation UI
+- [x] Client approval-link UI (FR-17)
+- [x] Local business review and snapshot approval
+- [x] Pre-publish validation
+- [x] Publish confirmation and connected-response validation
+- [x] Public URL response display and copy
+- [x] Website embed code from a confirmed public URL
+- [x] QR response display and download
+- [x] Publishing settings
+- [x] Unpublish/rollback request UI and local draft restore
+- [x] Version comparison
+- [x] Local UI verification and handoff
+
+- [ ] API integration, independent approval authority and hosted publication verification
+- [ ] Server-generated secure links and QR images, expiry and revocation enforcement
+
+Open My tools, select a tool and choose Review and publish. Reviewed versions contain a projection of customer configuration and publishing settings, with SHA-256 checksums and up to 20 retained versions. Internal business metadata, source documents and tool history are excluded from the review snapshot. Changed settings invalidate the current review. Restoring a version updates the local draft and removes its rate-card link.
+
+The local service returns 503 until integration. Connected-response tests use fixtures to verify URL/embed display, checksum matching, revocation and unpublish feedback. They do not verify server authorization or public delivery. QR images are supplied by the future publishing service. Live delivery status is held for the current page session pending a server status endpoint.
 
 ## UI-10 · Customer widgets
 
