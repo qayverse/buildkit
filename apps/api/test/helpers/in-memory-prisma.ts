@@ -133,6 +133,61 @@ export interface LeadRow {
   createdAt: Date;
 }
 
+export interface RateCardRow {
+  id: string;
+  workspaceId: string;
+  name: string;
+  sourceType: string;
+  currentVersion: number;
+  createdByUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface RateCardVersionRow {
+  id: string;
+  workspaceId: string;
+  rateCardId: string;
+  versionNumber: number;
+  status: string;
+  sourceFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  checksum: string;
+  extractedRates: unknown[];
+  confidenceFlags: unknown[];
+  confirmedByUserId: string | null;
+  confirmedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface DocumentUploadJobRow {
+  id: string;
+  workspaceId: string;
+  rateCardId: string;
+  createdByUserId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  status: string;
+  errorMessage: string | null;
+  extractedVersionId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AiUsageEventRow {
+  id: string;
+  workspaceId: string;
+  userId: string;
+  action: string;
+  creditsUsed: number;
+  model: string;
+  status: string;
+  createdAt: Date;
+}
+
 /**
  * In-memory relational store matching the PrismaService subset used by apps/api.
  * Enforces unique constraints and revision CAS so tests exercise real service,
@@ -150,6 +205,10 @@ export class InMemoryPrismaService {
   readonly workspaceEvents = new Map<string, WorkspaceEventRow>();
   readonly analyticsEvents = new Map<string, AnalyticsEventRow>();
   readonly leads = new Map<string, LeadRow>();
+  readonly rateCards = new Map<string, RateCardRow>();
+  readonly rateCardVersions = new Map<string, RateCardVersionRow>();
+  readonly documentUploadJobs = new Map<string, DocumentUploadJobRow>();
+  readonly aiUsageEvents = new Map<string, AiUsageEventRow>();
 
   private clockTick = 0;
 
@@ -928,6 +987,213 @@ export class InMemoryPrismaService {
       }
       rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       return args.take ? rows.slice(0, args.take) : rows;
+    },
+  };
+
+  readonly rateCard = {
+    findMany: async (args: {
+      where: { workspaceId: string };
+      orderBy?: unknown;
+    }): Promise<RateCardRow[]> => {
+      return Array.from(this.rateCards.values())
+        .filter((r) => r.workspaceId === args.where.workspaceId)
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    },
+    findFirst: async (args: {
+      where: { id: string; workspaceId: string };
+    }): Promise<RateCardRow | null> => {
+      const row = this.rateCards.get(args.where.id);
+      if (!row || row.workspaceId !== args.where.workspaceId) return null;
+      return row;
+    },
+    create: async (args: {
+      data: Omit<RateCardRow, 'createdAt' | 'updatedAt'>;
+    }): Promise<RateCardRow> => {
+      const now = this.nextTimestamp();
+      const created: RateCardRow = {
+        ...args.data,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.rateCards.set(created.id, created);
+      return created;
+    },
+    updateMany: async (args: {
+      where: { id: string; workspaceId: string };
+      data: { currentVersion?: number; sourceType?: string };
+    }): Promise<{ count: number }> => {
+      const row = this.rateCards.get(args.where.id);
+      if (!row || row.workspaceId !== args.where.workspaceId) return { count: 0 };
+      const updated: RateCardRow = {
+        ...row,
+        currentVersion: args.data.currentVersion ?? row.currentVersion,
+        sourceType: args.data.sourceType ?? row.sourceType,
+        updatedAt: this.nextTimestamp(),
+      };
+      this.rateCards.set(row.id, updated);
+      return { count: 1 };
+    },
+  };
+
+  readonly rateCardVersion = {
+    findMany: async (args: {
+      where: { workspaceId: string; rateCardId: string; status?: string };
+      orderBy?: unknown;
+    }): Promise<RateCardVersionRow[]> => {
+      return Array.from(this.rateCardVersions.values())
+        .filter(
+          (v) =>
+            v.workspaceId === args.where.workspaceId &&
+            v.rateCardId === args.where.rateCardId &&
+            (!args.where.status || v.status === args.where.status),
+        )
+        .sort((a, b) => b.versionNumber - a.versionNumber);
+    },
+    findFirst: async (args: {
+      where: {
+        id?: string;
+        workspaceId: string;
+        rateCardId?: string;
+        versionNumber?: number;
+      };
+    }): Promise<RateCardVersionRow | null> => {
+      for (const v of this.rateCardVersions.values()) {
+        if (v.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.id && v.id !== args.where.id) continue;
+        if (args.where.rateCardId && v.rateCardId !== args.where.rateCardId) continue;
+        if (
+          args.where.versionNumber !== undefined &&
+          v.versionNumber !== args.where.versionNumber
+        ) {
+          continue;
+        }
+        return v;
+      }
+      return null;
+    },
+    create: async (args: {
+      data: Omit<RateCardVersionRow, 'createdAt'>;
+    }): Promise<RateCardVersionRow> => {
+      const created: RateCardVersionRow = {
+        ...args.data,
+        createdAt: this.nextTimestamp(),
+      };
+      this.rateCardVersions.set(created.id, created);
+      return created;
+    },
+    updateMany: async (args: {
+      where: { id: string; workspaceId: string };
+      data: {
+        status?: string;
+        extractedRates?: unknown[];
+        confidenceFlags?: unknown[];
+        confirmedByUserId?: string | null;
+        confirmedAt?: Date | null;
+      };
+    }): Promise<{ count: number }> => {
+      const row = this.rateCardVersions.get(args.where.id);
+      if (!row || row.workspaceId !== args.where.workspaceId) return { count: 0 };
+      const updated: RateCardVersionRow = {
+        ...row,
+        status: args.data.status ?? row.status,
+        extractedRates: args.data.extractedRates ?? row.extractedRates,
+        confidenceFlags: args.data.confidenceFlags ?? row.confidenceFlags,
+        confirmedByUserId:
+          args.data.confirmedByUserId !== undefined
+            ? args.data.confirmedByUserId
+            : row.confirmedByUserId,
+        confirmedAt:
+          args.data.confirmedAt !== undefined
+            ? args.data.confirmedAt
+            : row.confirmedAt,
+      };
+      this.rateCardVersions.set(row.id, updated);
+      return { count: 1 };
+    },
+  };
+
+  readonly documentUploadJob = {
+    create: async (args: {
+      data: Omit<DocumentUploadJobRow, 'createdAt' | 'updatedAt'>;
+    }): Promise<DocumentUploadJobRow> => {
+      const now = this.nextTimestamp();
+      const created: DocumentUploadJobRow = {
+        ...args.data,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.documentUploadJobs.set(created.id, created);
+      return created;
+    },
+    findFirst: async (args: {
+      where: { id: string; workspaceId: string };
+    }): Promise<DocumentUploadJobRow | null> => {
+      const row = this.documentUploadJobs.get(args.where.id);
+      if (!row || row.workspaceId !== args.where.workspaceId) return null;
+      return row;
+    },
+    updateMany: async (args: {
+      where: { id: string; workspaceId: string };
+      data: {
+        status?: string;
+        errorMessage?: string | null;
+        extractedVersionId?: string | null;
+      };
+    }): Promise<{ count: number }> => {
+      const row = this.documentUploadJobs.get(args.where.id);
+      if (!row || row.workspaceId !== args.where.workspaceId) return { count: 0 };
+      const updated: DocumentUploadJobRow = {
+        ...row,
+        status: args.data.status ?? row.status,
+        errorMessage:
+          args.data.errorMessage !== undefined
+            ? args.data.errorMessage
+            : row.errorMessage,
+        extractedVersionId:
+          args.data.extractedVersionId !== undefined
+            ? args.data.extractedVersionId
+            : row.extractedVersionId,
+        updatedAt: this.nextTimestamp(),
+      };
+      this.documentUploadJobs.set(row.id, updated);
+      return { count: 1 };
+    },
+  };
+
+  readonly aiUsageEvent = {
+    create: async (args: {
+      data: Omit<AiUsageEventRow, 'createdAt'> & { createdAt?: Date };
+    }): Promise<AiUsageEventRow> => {
+      const created: AiUsageEventRow = {
+        ...args.data,
+        createdAt: args.data.createdAt ?? new Date(),
+      };
+      this.aiUsageEvents.set(created.id, created);
+      return created;
+    },
+    aggregate: async (args: {
+      where: {
+        workspaceId: string;
+        status?: string;
+        createdAt?: { gte?: Date };
+      };
+      _sum: { creditsUsed: true };
+    }): Promise<{ _sum: { creditsUsed: number | null } }> => {
+      let sum = 0;
+      let matched = false;
+      for (const ev of this.aiUsageEvents.values()) {
+        if (ev.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.status && ev.status !== args.where.status) continue;
+        if (
+          args.where.createdAt?.gte &&
+          ev.createdAt.getTime() < args.where.createdAt.gte.getTime()
+        ) {
+          continue;
+        }
+        sum += ev.creditsUsed;
+        matched = true;
+      }
+      return { _sum: { creditsUsed: matched ? sum : null } };
     },
   };
 }

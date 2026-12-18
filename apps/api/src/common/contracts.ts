@@ -516,3 +516,158 @@ export interface ValidateRulesResponseDto {
   valid: boolean;
   errors: { code: string; message: string }[];
 }
+
+export const RateItemSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    label: z.string().trim().min(1).max(160),
+    unit: z.string().trim().min(1).max(40).default('unit'),
+    rate: z.number().nonnegative(),
+    minQty: z.number().nonnegative().optional(),
+    maxQty: z.number().positive().optional(),
+    confidence: z.enum(['high', 'medium', 'low']).default('high'),
+    sourceRef: z.string().trim().max(120).optional(),
+  })
+  .strict();
+export type RateItemDto = z.infer<typeof RateItemSchema>;
+
+export const GenerateDraftSchema = z
+  .object({
+    prompt: z.string().trim().min(5).max(2000),
+    industryId: z.string().trim().min(1).max(80).optional(),
+    currency: z.string().trim().regex(/^[A-Z]{3}$/).default('USD'),
+    answers: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+export type GenerateDraftInput = z.infer<typeof GenerateDraftSchema>;
+
+export interface GenerateDraftResponseDto {
+  clarificationQuestions: AdaptiveQuestionDto[];
+  recommendedTitle: string;
+  recommendedSlug: string;
+  draftConfig: Record<string, unknown>;
+  creditsUsed: number;
+  remainingCredits: number | null;
+}
+
+export const ProposeEditSchema = z
+  .object({
+    widgetId: UuidSchema,
+    instruction: z.string().trim().min(3).max(1000),
+  })
+  .strict();
+export type ProposeEditInput = z.infer<typeof ProposeEditSchema>;
+
+export interface ProposeEditResponseDto {
+  widgetId: string;
+  requiresReview: true;
+  autoPublished: false;
+  diffSummary: string[];
+  proposedConfig: Record<string, unknown>;
+  creditsUsed: number;
+  remainingCredits: number | null;
+}
+
+export const RequestUploadUrlSchema = z
+  .object({
+    filename: z.string().trim().min(1).max(200),
+    mimeType: z.enum([
+      'text/csv',
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ]),
+    sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024),
+    rateCardId: UuidSchema.optional(),
+    rateCardName: z.string().trim().min(1).max(120).optional(),
+  })
+  .strict();
+export type RequestUploadUrlInput = z.infer<typeof RequestUploadUrlSchema>;
+
+export interface UploadUrlResponseDto {
+  jobId: string;
+  rateCardId: string;
+  uploadUrl: string;
+  storageKey: string;
+  maxSizeBytes: number;
+  expiresAt: string;
+}
+
+export const ProcessDocumentSchema = z
+  .object({
+    contentBase64: z.string().max(15 * 1024 * 1024).optional(),
+    csvText: z.string().max(2 * 1024 * 1024).optional(),
+    rows: z.array(RateItemSchema).max(500).optional(),
+  })
+  .strict();
+export type ProcessDocumentInput = z.infer<typeof ProcessDocumentSchema>;
+
+export interface RateCardVersionDto {
+  id: string;
+  rateCardId: string;
+  versionNumber: number;
+  status: string;
+  sourceFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  checksum: string;
+  extractedRates: RateItemDto[];
+  confidenceFlags: { itemId: string; level: 'medium' | 'low'; reason: string }[];
+  confirmedByUserId: string | null;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export interface RateCardDto {
+  id: string;
+  workspaceId: string;
+  name: string;
+  sourceType: string;
+  currentVersion: number;
+  updatedAt: string;
+  versions?: RateCardVersionDto[];
+}
+
+export interface DocumentJobDto {
+  id: string;
+  workspaceId: string;
+  rateCardId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: string;
+  errorMessage: string | null;
+  extractedVersion: RateCardVersionDto | null;
+  updatedAt: string;
+}
+
+export interface RateCardDiffDto {
+  fromVersion: number;
+  toVersion: number;
+  neverAltersLivePrices: true;
+  added: RateItemDto[];
+  removed: RateItemDto[];
+  changed: {
+    id: string;
+    label: string;
+    oldRate: number;
+    newRate: number;
+    deltaPercent: number | null;
+  }[];
+  affectedWidgetIds: string[];
+}
+
+export const ConfirmExtractedRatesSchema = z
+  .object({
+    rates: z.array(RateItemSchema).min(1).max(500),
+    widgetId: UuidSchema.optional(),
+  })
+  .strict();
+export type ConfirmExtractedRatesInput = z.infer<
+  typeof ConfirmExtractedRatesSchema
+>;
+
+export interface ConfirmRatesResponseDto {
+  version: RateCardVersionDto;
+  diff: RateCardDiffDto | null;
+  reviewedDraftWidget: WidgetDetailDto | null;
+}

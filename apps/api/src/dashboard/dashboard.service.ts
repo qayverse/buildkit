@@ -335,7 +335,7 @@ export class DashboardService {
     monthStart.setUTCDate(1);
     monthStart.setUTCHours(0, 0, 0, 0);
 
-    const [draftCount, publishedCount, submissionsUsed] = await Promise.all([
+    const [draftCount, publishedCount, submissionsUsed, aiAgg] = await Promise.all([
       this.prisma.widget.count({
         where: { workspaceId: tenant.workspaceId, status: 'draft' },
       }),
@@ -348,10 +348,18 @@ export class DashboardService {
           createdAt: { gte: monthStart },
         },
       }),
+      this.prisma.aiUsageEvent.aggregate({
+        where: {
+          workspaceId: tenant.workspaceId,
+          status: 'succeeded',
+          createdAt: { gte: monthStart },
+        },
+        _sum: { creditsUsed: true },
+      }),
     ]);
 
     const widgetsUsed = draftCount + publishedCount;
-    const aiCreditsUsed = 0;
+    const aiCreditsUsed = aiAgg._sum.creditsUsed ?? 0;
 
     return {
       planTier,

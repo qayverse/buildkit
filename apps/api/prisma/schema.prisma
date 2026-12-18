@@ -80,6 +80,9 @@ model Workspace {
   analyticsEvents     AnalyticsEvent[]
   leads               Lead[]
   templateFavorites   TemplateFavorite[]
+  rateCards           RateCard[]
+  documentUploadJobs  DocumentUploadJob[]
+  aiUsageEvents       AiUsageEvent[]
 
   @@map("workspaces")
 }
@@ -199,6 +202,84 @@ model TemplateFavorite {
   @@unique([workspaceId, userId, templateId])
   @@index([workspaceId, userId])
   @@map("template_favorites")
+}
+
+model RateCard {
+  id              String            @id @db.Uuid
+  workspaceId     String            @map("workspace_id") @db.Uuid
+  name            String
+  sourceType      String            @map("source_type")
+  currentVersion  Int               @default(0) @map("current_version")
+  createdByUserId String            @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  versions  RateCardVersion[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, updatedAt])
+  @@map("rate_cards")
+}
+
+model RateCardVersion {
+  id                String    @id @db.Uuid
+  workspaceId       String    @map("workspace_id") @db.Uuid
+  rateCardId        String    @map("rate_card_id") @db.Uuid
+  versionNumber     Int       @map("version_number")
+  status            String    @default("pending_review")
+  sourceFilename    String    @map("source_filename")
+  mimeType          String    @map("mime_type")
+  sizeBytes         Int       @map("size_bytes")
+  checksum          String
+  extractedRates    Json      @default("[]") @map("extracted_rates")
+  confidenceFlags   Json      @default("[]") @map("confidence_flags")
+  confirmedByUserId String?   @map("confirmed_by_user_id") @db.Uuid
+  confirmedAt       DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rateCard RateCard @relation(fields: [workspaceId, rateCardId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([rateCardId, versionNumber])
+  @@index([workspaceId, rateCardId])
+  @@map("rate_card_versions")
+}
+
+model DocumentUploadJob {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @map("workspace_id") @db.Uuid
+  rateCardId         String   @map("rate_card_id") @db.Uuid
+  createdByUserId    String   @map("created_by_user_id") @db.Uuid
+  filename           String
+  mimeType           String   @map("mime_type")
+  sizeBytes          Int      @map("size_bytes")
+  storageKey         String   @map("storage_key")
+  status             String   @default("pending_upload")
+  errorMessage       String?  @map("error_message")
+  extractedVersionId String?  @map("extracted_version_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, status])
+  @@map("document_upload_jobs")
+}
+
+model AiUsageEvent {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  action      String
+  creditsUsed Int      @default(1) @map("credits_used")
+  model       String
+  status      String   @default("succeeded")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, createdAt])
+  @@map("ai_usage_events")
 }
 
 model WorkspaceEvent {

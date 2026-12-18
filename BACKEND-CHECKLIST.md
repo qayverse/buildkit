@@ -120,16 +120,16 @@ Execute all widget calculations, visibility and eligibility deterministically wi
 
 Enable natural-language tool generation, PDF/Excel/CSV rate-card extraction and rate-change detection safely.
 
-- [ ] AI provider adapter with strict JSON schema output, timeouts, bounded retries and cancellation (`AbortSignal`)
-- [ ] `POST /workspaces/:workspaceId/ai/generate-draft` (prompt → clarification questions → structured widget draft)
-- [ ] `POST /workspaces/:workspaceId/ai/propose-edit` (natural-language edit → diff proposal; never auto-publishes)
-- [ ] AI usage metering, per-workspace credit/rate limits and prompt-injection / untrusted-output sanitization
-- [ ] Signed upload URLs for PDF, Excel and CSV rate cards/menus/catalogues (MIME, magic-byte & size limits)
-- [ ] BullMQ document-extraction worker (parse tables/rates, attach source provenance & confidence flags)
-- [ ] Extracted data review & human correction/confirmation endpoints
-- [ ] `rate_cards` and `rate_card_versions` models + library endpoints
-- [ ] Rate-card change detection & diff engine (FR-20 — creates reviewed draft, never silently alters live prices)
-- [ ] Phase verification and handoff
+- [x] AI provider adapter with strict JSON schema output, timeouts, bounded retries and cancellation (`AbortSignal`) (`apps/api/src/authoring/ai-provider.adapter.ts`)
+- [x] `POST /workspaces/:workspaceId/ai/generate-draft` (prompt → clarification questions → structured widget draft)
+- [x] `POST /workspaces/:workspaceId/ai/propose-edit` (natural-language edit → diff proposal; never auto-publishes)
+- [x] AI usage metering, per-workspace credit/rate limits (`ai_usage_events`) and prompt-injection / untrusted-output sanitization
+- [x] Signed upload URLs for PDF, Excel and CSV rate cards/menus/catalogues (MIME, magic-byte & size limits)
+- [x] Document-extraction processor (parse CSV/structured rates, attach source provenance & confidence flags; BullMQ Redis worker wiring pending live Redis)
+- [x] Extracted data review & human correction/confirmation endpoints (`POST .../rate-cards/jobs/:jobId/confirm`)
+- [x] `rate_cards` and `rate_card_versions` models + library endpoints
+- [x] Rate-card change detection & diff engine (FR-20 — creates reviewed draft, never silently alters live prices)
+- [ ] Phase verification and handoff (live AI provider key, Redis/BullMQ & Studio UI-08 integration pending)
 
 ---
 
