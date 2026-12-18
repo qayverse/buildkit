@@ -25,6 +25,9 @@ export default function Detail() {
       <Brand />
       <nav>
         <Link href="/tools">My tools</Link>
+        <Link href={"/publishing?id=" + encodeURIComponent(tool.id)}>
+          Review and publish
+        </Link>
         <Link href="/library">Template library</Link>
         <Link href={"/rules?id=" + encodeURIComponent(tool.id)}>
           Rules and pricing
@@ -49,6 +52,7 @@ export default function Detail() {
               name: tool.name.slice(0, 57) + " (copy)",
               archived: false,
               history: [],
+              publication: undefined,
               savedAt: new Date().toISOString(),
             };
             if (save({ ...data, tools: [copy, ...data.tools] }))

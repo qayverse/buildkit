@@ -77,7 +77,7 @@ export function Test({
 }: {
   draft: Draft & Partial<Pick<Tool, "rules" | "builder">>;
 }) {
-  if (draft.rules)
+  if (draft.rules || draft.builder)
     return (
       <Preview
         doc={draft.builder ?? initialDocument(draft.name)}

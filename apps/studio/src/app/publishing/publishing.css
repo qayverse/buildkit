@@ -1,0 +1,87 @@
+.publishing {
+  max-width: 1280px;
+}
+.publish-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin: 24px 0;
+  color: var(--muted);
+}
+.publish-summary span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.publish-summary svg {
+  color: var(--purple);
+  width: 18px;
+}
+.publish-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.publish-release {
+  background: linear-gradient(150deg, #f0ebff, white);
+}
+.publishing label {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0;
+}
+.publishing label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: start;
+}
+.publishing input[type="checkbox"] {
+  flex: none;
+  margin-top: 4px;
+}
+.publishing textarea {
+  min-height: 110px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.publishing .lib-card > button {
+  margin-block: 12px;
+}
+.publish-hash {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.publish-preview {
+  margin: 25px auto;
+  padding: clamp(18px, 4vw, 48px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+}
+.publishing dialog[aria-label="customer preview"] {
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  border-radius: 0;
+  background: var(--bg);
+  padding: 45px 5vw;
+}
+.publishing h3 {
+  margin-top: 20px;
+}
+.publishing li {
+  padding-block: 5px;
+}
+.publishing button[aria-pressed="true"] {
+  color: var(--purple);
+  background: var(--soft);
+}
+@media (max-width: 720px) {
+  .publish-grid {
+    grid-template-columns: 1fr;
+  }
+  .publishing .heading {
+    flex-wrap: wrap;
+  }
+}

@@ -70,6 +70,7 @@ export const initial = {
 };
 export type Draft = typeof initial & { currency?: string };
 export type Tool = Draft & {
+  publication?: import("./publishing/release").Publication;
   rateSource?: { card: string; version: string; row: string };
   rules?: import("./rules/engine").Rules;
   builder?: import("./builder/document").Document;
