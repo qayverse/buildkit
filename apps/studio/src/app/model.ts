@@ -69,6 +69,7 @@ export const initial = {
 };
 export type Draft = typeof initial & { currency?: string };
 export type Tool = Draft & {
+  builder?: import("./builder/document").Document;
   archived?: boolean;
   history?: { name: string; rate: string; fee: string; at: string }[];
   savedAt?: string;
