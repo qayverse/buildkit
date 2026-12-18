@@ -500,4 +500,19 @@ export interface SampleSimulationDto {
   rangeMax: number | null;
   breakdown: { label: string; amount: number }[];
   validationErrors: { fieldId: string; message: string }[];
+  visibleFieldIds: string[];
+  visibleSectionIds: string[];
+  derivedValues: Record<string, number | string | boolean>;
+  decisions: {
+    id: string;
+    outcomeType: 'recommend' | 'eligible' | 'ineligible' | 'addon';
+    label: string;
+    explanation: string;
+    priceDelta: number;
+  }[];
+}
+
+export interface ValidateRulesResponseDto {
+  valid: boolean;
+  errors: { code: string; message: string }[];
 }

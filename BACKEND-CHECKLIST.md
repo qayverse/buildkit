@@ -106,13 +106,13 @@ Provide a single canonical schema for all authoring paths, autosave conflict pro
 
 Execute all widget calculations, visibility and eligibility deterministically with browser/server parity.
 
-- [ ] Shared `@buildkit/rules` (or shared module) restricted expression & AST evaluator (no `eval` / `Function` / arbitrary JS)
-- [ ] Conditional field/step visibility and validation rule evaluation
-- [ ] Formula evaluation with explicit decimal/currency/rounding policy (integer minor units / fixed-point)
-- [ ] Lookup tables, tier/slab pricing matrices and recommendation/eligibility rules
-- [ ] Cycle detection, max recursion/expression depth, invalid type rejection and division-by-zero protection
-- [ ] Golden fixture suite and property tests proving 100% browser/server parity
-- [ ] Phase verification and handoff
+- [x] Shared pure-TS restricted expression & AST evaluator (`apps/api/src/rules/expression.ts` — no `eval` / `Function` / arbitrary JS)
+- [x] Conditional field/step visibility and validation rule evaluation (`apps/api/src/rules/rules-engine.ts`)
+- [x] Formula evaluation with explicit decimal/currency/rounding policy (`apps/api/src/rules/decimal.ts` — `half_up`, `half_even`, `ceil`, `floor`)
+- [x] Lookup tables (`exact` / `range`), tier/slab pricing matrices (`flat` / `progressive`) and recommendation/eligibility rules
+- [x] Cycle detection, max recursion/expression depth, invalid type rejection and division-by-zero protection
+- [x] Golden fixture suite and property tests proving deterministic parity (`apps/api/test/rules-engine.spec.ts`)
+- [ ] Phase verification and handoff (Studio UI-07 browser integration pending)
 
 ---
 

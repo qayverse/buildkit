@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  evaluateWidgetRules,
+  type RulesEvaluationResult,
+  type RulesWidgetConfig,
+} from '../rules/rules-engine';
 
 export const WidgetFieldOptionSchema = z
   .object({
@@ -29,6 +34,7 @@ export const WidgetFieldSchema = z
     defaultValue: z
       .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
       .optional(),
+    visibleWhen: z.string().trim().max(500).optional(),
     options: z.array(WidgetFieldOptionSchema).max(50).optional(),
   })
   .strict();
@@ -39,6 +45,7 @@ export const WidgetSectionSchema = z
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().max(300).optional(),
     fieldIds: z.array(z.string().trim().min(1).max(64)).max(50),
+    visibleWhen: z.string().trim().max(500).optional(),
   })
   .strict();
 
@@ -54,6 +61,11 @@ export const WidgetPricingSchema = z
     mode: z
       .enum(['per_unit', 'tiered', 'package', 'formula'])
       .default('per_unit'),
+    tierMode: z.enum(['flat', 'progressive']).default('flat'),
+    roundingMode: z
+      .enum(['half_up', 'half_even', 'ceil', 'floor'])
+      .default('half_up'),
+    decimals: z.number().int().min(0).max(6).default(2),
     unitFieldId: z.string().trim().min(1).max(64).optional(),
     unitRate: z.number().nonnegative().default(0),
     baseFee: z.number().nonnegative().default(0),
@@ -102,6 +114,52 @@ export const WidgetLeadCaptureSchema = z
   })
   .strict();
 
+export const DerivedVariableSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    formula: z.string().trim().min(1).max(500),
+  })
+  .strict();
+
+export const LookupRowSchema = z
+  .object({
+    match: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+    min: z.number().finite().optional(),
+    max: z.number().finite().optional(),
+    value: z.number().finite(),
+  })
+  .strict();
+
+export const LookupTableSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    keyFieldId: z.string().trim().min(1).max(64),
+    mode: z.enum(['exact', 'range']),
+    rows: z.array(LookupRowSchema).max(100),
+    defaultValue: z.number().finite().optional(),
+  })
+  .strict();
+
+export const ValidationRuleSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    fieldId: z.string().trim().min(1).max(64).optional(),
+    condition: z.string().trim().min(1).max(500),
+    message: z.string().trim().min(1).max(200),
+  })
+  .strict();
+
+export const DecisionRuleSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    condition: z.string().trim().min(1).max(500),
+    outcomeType: z.enum(['recommend', 'eligible', 'ineligible', 'addon']),
+    label: z.string().trim().min(1).max(160),
+    explanation: z.string().trim().min(1).max(400),
+    priceDelta: z.number().finite().optional(),
+  })
+  .strict();
+
 export const UniversalWidgetConfigSchema = z
   .object({
     schemaVersion: z.literal('1.0').default('1.0'),
@@ -115,6 +173,9 @@ export const UniversalWidgetConfigSchema = z
     fields: z.array(WidgetFieldSchema).max(100).default([]),
     pricing: WidgetPricingSchema.default({
       mode: 'per_unit',
+      tierMode: 'flat',
+      roundingMode: 'half_up',
+      decimals: 2,
       unitRate: 0,
       baseFee: 0,
       rangeSpreadPercent: 0,
@@ -136,6 +197,10 @@ export const UniversalWidgetConfigSchema = z
       requireConsent: true,
       consentText: 'I agree to be contacted regarding this estimate.',
     }),
+    derivedVariables: z.array(DerivedVariableSchema).max(30).optional(),
+    lookupTables: z.array(LookupTableSchema).max(20).optional(),
+    validationRules: z.array(ValidationRuleSchema).max(50).optional(),
+    decisionRules: z.array(DecisionRuleSchema).max(50).optional(),
   })
   .strict();
 
@@ -145,17 +210,7 @@ export function getUniversalWidgetJsonSchema(): Record<string, unknown> {
   return z.toJSONSchema(UniversalWidgetConfigSchema) as Record<string, unknown>;
 }
 
-export interface SampleSimulationResult {
-  isSample: true;
-  sideEffectsRecorded: false;
-  currency: string;
-  subtotal: number;
-  total: number;
-  rangeMin: number | null;
-  rangeMax: number | null;
-  breakdown: { label: string; amount: number }[];
-  validationErrors: { fieldId: string; message: string }[];
-}
+export type SampleSimulationResult = RulesEvaluationResult;
 
 export function evaluateSampleWidget(
   rawConfig: Record<string, unknown>,
@@ -166,116 +221,5 @@ export function evaluateSampleWidget(
     ? parsed.data
     : UniversalWidgetConfigSchema.parse({});
 
-  const validationErrors: { fieldId: string; message: string }[] = [];
-  const breakdown: { label: string; amount: number }[] = [];
-
-  for (const field of config.fields) {
-    const val = inputs[field.id] ?? field.defaultValue;
-    if (
-      field.required &&
-      (val === undefined || val === null || String(val).trim() === '')
-    ) {
-      validationErrors.push({
-        fieldId: field.id,
-        message: `${field.label} is required`,
-      });
-      continue;
-    }
-    if (
-      (field.type === 'number' || field.type === 'range') &&
-      val !== undefined &&
-      val !== null
-    ) {
-      const num = Number(val);
-      if (!Number.isFinite(num)) {
-        validationErrors.push({
-          fieldId: field.id,
-          message: `${field.label} must be a valid number`,
-        });
-      } else {
-        if (field.min !== undefined && num < field.min) {
-          validationErrors.push({
-            fieldId: field.id,
-            message: `${field.label} must be at least ${field.min}`,
-          });
-        }
-        if (field.max !== undefined && num > field.max) {
-          validationErrors.push({
-            fieldId: field.id,
-            message: `${field.label} must be at most ${field.max}`,
-          });
-        }
-      }
-    }
-  }
-
-  let subtotal = 0;
-  const unitField =
-    config.fields.find((f) => f.id === config.pricing.unitFieldId) ??
-    config.fields.find((f) => f.type === 'number' || f.type === 'range');
-
-  const rawQty = unitField ? inputs[unitField.id] ?? unitField.defaultValue ?? 0 : 0;
-  const qty = Number.isFinite(Number(rawQty)) ? Math.max(0, Number(rawQty)) : 0;
-
-  if (config.pricing.mode === 'tiered' && config.pricing.tiers?.length) {
-    const tier =
-      config.pricing.tiers.find((t) => t.upTo === null || qty <= t.upTo) ??
-      config.pricing.tiers[config.pricing.tiers.length - 1];
-    if (tier) {
-      const lineAmount = Math.round(qty * tier.unitRate * 100) / 100;
-      subtotal += lineAmount;
-      breakdown.push({ label: `${qty} units @ ${tier.unitRate}`, amount: lineAmount });
-    }
-  } else if (config.pricing.unitRate > 0 && qty > 0) {
-    const lineAmount = Math.round(qty * config.pricing.unitRate * 100) / 100;
-    subtotal += lineAmount;
-    breakdown.push({
-      label: `${unitField?.label ?? 'Quantity'} (${qty})`,
-      amount: lineAmount,
-    });
-  }
-
-  if (config.pricing.baseFee > 0) {
-    subtotal += config.pricing.baseFee;
-    breakdown.push({ label: 'Base fee', amount: config.pricing.baseFee });
-  }
-
-  for (const field of config.fields) {
-    if (!field.options?.length) continue;
-    const selected = inputs[field.id] ?? field.defaultValue;
-    const selectedValues = Array.isArray(selected)
-      ? selected.map(String)
-      : selected !== undefined && selected !== null
-        ? [String(selected)]
-        : [];
-    for (const opt of field.options) {
-      if (selectedValues.includes(opt.value) && opt.priceDelta) {
-        subtotal += opt.priceDelta;
-        breakdown.push({ label: opt.label, amount: opt.priceDelta });
-      }
-    }
-  }
-
-  const total = Math.round(subtotal * 100) / 100;
-  const spread = config.pricing.rangeSpreadPercent;
-  const rangeMin =
-    config.results.showRange && spread > 0
-      ? Math.round(total * (1 - spread / 100) * 100) / 100
-      : null;
-  const rangeMax =
-    config.results.showRange && spread > 0
-      ? Math.round(total * (1 + spread / 100) * 100) / 100
-      : null;
-
-  return {
-    isSample: true,
-    sideEffectsRecorded: false,
-    currency: config.currency,
-    subtotal: total,
-    total,
-    rangeMin,
-    rangeMax,
-    breakdown,
-    validationErrors,
-  };
+  return evaluateWidgetRules(config as unknown as RulesWidgetConfig, inputs);
 }

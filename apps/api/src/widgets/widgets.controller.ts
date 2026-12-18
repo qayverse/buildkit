@@ -27,6 +27,7 @@ import {
   SimulateWidgetSchema,
   type TemplateSummaryDto,
   UuidSchema,
+  type ValidateRulesResponseDto,
   type WidgetDetailDto,
   type WidgetDraftDto,
   type WidgetVersionDto,
@@ -263,6 +264,27 @@ export class WidgetsController {
     const widgetId = parseWithZod(UuidSchema, rawWidgetId);
     const body = parseWithZod(SimulateWidgetSchema, rawBody ?? {});
     return this.widgetsService.simulateWidget(tenant, widgetId, body);
+  }
+
+  @Post('widgets/:widgetId/validate-rules')
+  @RequireRoles('owner', 'admin', 'editor', 'analyst')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async validateRules(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('widgetId') rawWidgetId: string,
+    @Body() rawBody: unknown,
+  ): Promise<ValidateRulesResponseDto> {
+    const widgetId = parseWithZod(UuidSchema, rawWidgetId);
+    const configOverride =
+      rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+        ? (rawBody as Record<string, unknown>)
+        : undefined;
+    return this.widgetsService.validateWidgetRules(
+      tenant,
+      widgetId,
+      configOverride,
+    );
   }
 }
 

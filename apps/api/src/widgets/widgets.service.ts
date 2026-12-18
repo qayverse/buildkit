@@ -17,10 +17,16 @@ import {
   type SimulateWidgetInput,
   type TemplateSummaryDto,
   UuidSchema,
+  type ValidateRulesResponseDto,
   type WidgetDetailDto,
   type WidgetDraftDto,
   type WidgetVersionDto,
 } from '../common/contracts';
+import { RulesEngineError } from '../rules/expression';
+import {
+  type RulesWidgetConfig,
+  validateWidgetRulesConfig,
+} from '../rules/rules-engine';
 import {
   evaluateSampleWidget,
   type UniversalWidgetConfig,
@@ -747,6 +753,37 @@ export class WidgetsService {
       : toRecord(existing.config);
 
     // Strictly side-effect-free: no writes to leads, analytics_events, workspace_events, or billing.
-    return evaluateSampleWidget(config, input.inputs);
+    try {
+      return evaluateSampleWidget(config, input.inputs);
+    } catch (err) {
+      if (err instanceof RulesEngineError) {
+        throw new BadRequestException({
+          code: err.code,
+          message: err.message,
+        });
+      }
+      throw err;
+    }
+  }
+
+  async validateWidgetRules(
+    tenant: TenantContext,
+    widgetId: string,
+    configOverride?: Record<string, unknown>,
+  ): Promise<ValidateRulesResponseDto> {
+    const existing = await this.prisma.widget.findFirst({
+      where: { id: widgetId, workspaceId: tenant.workspaceId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+    const config = configOverride
+      ? { ...toRecord(existing.config), ...configOverride }
+      : toRecord(existing.config);
+
+    return validateWidgetRulesConfig(config as unknown as RulesWidgetConfig);
   }
 }
