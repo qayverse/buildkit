@@ -356,16 +356,31 @@ model AnalyticsEvent {
 }
 
 model Lead {
-  id          String   @id @db.Uuid
-  workspaceId String   @map("workspace_id") @db.Uuid
-  widgetId    String   @map("widget_id") @db.Uuid
-  name        String
-  contact     String
-  status      String   @default("new")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id               String   @id @db.Uuid
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  widgetId         String   @map("widget_id") @db.Uuid
+  versionId        String?  @map("version_id") @db.Uuid
+  versionChecksum  String?  @map("version_checksum")
+  idempotencyKey   String?  @map("idempotency_key")
+  name             String
+  contact          String
+  status           String   @default("new")
+  inputs           Json     @default("{}")
+  quoteTotal       Float    @default(0) @map("quote_total")
+  currency         String   @default("USD")
+  locale           String   @default("en")
+  breakdown        Json     @default("[]")
+  acceptedAddonIds Json     @default("[]") @map("accepted_addon_ids")
+  declinedAddonIds Json     @default("[]") @map("declined_addon_ids")
+  consentVersion   String   @default("2026-12-v1") @map("consent_version")
+  consentedAt      DateTime @default(now()) @map("consented_at") @db.Timestamptz(6)
+  receiptCode      String?  @unique @map("receipt_code")
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
+  @@unique([workspaceId, idempotencyKey])
   @@index([workspaceId, createdAt])
   @@map("leads")
 }

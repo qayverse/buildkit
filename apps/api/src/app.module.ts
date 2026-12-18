@@ -6,6 +6,7 @@ import { DiscoveryModule } from './discovery/discovery.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PublishingModule } from './publishing/publishing.module';
+import { RuntimeModule } from './runtime/runtime.module';
 import { WidgetsModule } from './widgets/widgets.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
@@ -18,6 +19,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     DiscoveryModule,
     HealthModule,
     PublishingModule,
+    RuntimeModule,
     WidgetsModule,
     WorkspacesModule,
   ],

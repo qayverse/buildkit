@@ -152,13 +152,13 @@ Freeze immutable versions, enforce business approval and expose allowlisted publ
 
 Serve public widgets, recalculate prices on the server and capture consented submissions reliably.
 
-- [ ] Public evaluation endpoint (`POST /public/widgets/:slug/evaluate`) executing server-side deterministic rules
-- [ ] Stale-version / stale-price detection (`versionChecksum` mismatch handling)
-- [ ] Smart add-on recommendations evaluation with explanation and decline tracking (FR-19)
-- [ ] Public quotation/lead submission endpoint (`POST /public/widgets/:slug/submissions`) with `Idempotency-Key`, consent version/timestamp and bot/rate-limit protection
-- [ ] Multilingual message contract & locale-independent canonical arithmetic (`en`, `ur`, `es`, `nl`, `ar`) (FR-21)
-- [ ] Customer confirmation receipt generation
-- [ ] Phase verification and handoff
+- [x] Public evaluation endpoint (`POST /public/widgets/:slug/evaluate`) executing server-side deterministic rules
+- [x] Stale-version / stale-price detection (`versionChecksum` mismatch -> `409 STALE_WIDGET_VERSION`)
+- [x] Smart add-on recommendations evaluation with explanation and accept/decline tracking (FR-19)
+- [x] Public quotation/lead submission endpoint (`POST /public/widgets/:slug/submissions`) with `Idempotency-Key`, consent version/timestamp and honeypot/rate-limit protection
+- [x] Multilingual message contract & locale-independent canonical arithmetic (`en`, `ur`, `es`, `nl`, `ar` — `GET /public/locales/:locale`) (FR-21)
+- [x] Customer confirmation receipt generation (`receiptCode` + optional pre-filled WhatsApp inquiry URL)
+- [ ] Phase verification and handoff (distributed Redis rate limiter & Studio UI-10 customer widget integration pending)
 
 ---
 

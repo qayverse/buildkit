@@ -163,9 +163,23 @@ export interface LeadRow {
   id: string;
   workspaceId: string;
   widgetId: string;
+  versionId: string | null;
+  versionChecksum: string | null;
+  idempotencyKey: string | null;
   name: string;
   contact: string;
   status: string;
+  inputs: Record<string, unknown>;
+  quoteTotal: number;
+  currency: string;
+  locale: string;
+  breakdown: unknown[];
+  acceptedAddonIds: string[];
+  declinedAddonIds: string[];
+  consentVersion: string;
+  consentedAt: Date;
+  receiptCode: string | null;
+  notes: string | null;
   createdAt: Date;
 }
 
@@ -1126,14 +1140,81 @@ export class InMemoryPrismaService {
 
   readonly lead = {
     create: async (args: {
-      data: Omit<LeadRow, 'createdAt'> & { createdAt?: Date };
+      data: {
+        id: string;
+        workspaceId: string;
+        widgetId: string;
+        versionId?: string | null;
+        versionChecksum?: string | null;
+        idempotencyKey?: string | null;
+        name: string;
+        contact: string;
+        status?: string;
+        inputs?: Record<string, unknown>;
+        quoteTotal?: number;
+        currency?: string;
+        locale?: string;
+        breakdown?: unknown[];
+        acceptedAddonIds?: string[];
+        declinedAddonIds?: string[];
+        consentVersion?: string;
+        consentedAt?: Date;
+        receiptCode?: string | null;
+        notes?: string | null;
+        createdAt?: Date;
+      };
     }): Promise<LeadRow> => {
+      if (args.data.idempotencyKey) {
+        for (const existing of this.leads.values()) {
+          if (
+            existing.workspaceId === args.data.workspaceId &&
+            existing.idempotencyKey === args.data.idempotencyKey
+          ) {
+            throw new Error('Unique constraint failed on (workspaceId, idempotencyKey)');
+          }
+        }
+      }
       const created: LeadRow = {
-        ...args.data,
+        id: args.data.id,
+        workspaceId: args.data.workspaceId,
+        widgetId: args.data.widgetId,
+        versionId: args.data.versionId ?? null,
+        versionChecksum: args.data.versionChecksum ?? null,
+        idempotencyKey: args.data.idempotencyKey ?? null,
+        name: args.data.name,
+        contact: args.data.contact,
+        status: args.data.status ?? 'new',
+        inputs: args.data.inputs ?? {},
+        quoteTotal: args.data.quoteTotal ?? 0,
+        currency: args.data.currency ?? 'USD',
+        locale: args.data.locale ?? 'en',
+        breakdown: args.data.breakdown ?? [],
+        acceptedAddonIds: args.data.acceptedAddonIds ?? [],
+        declinedAddonIds: args.data.declinedAddonIds ?? [],
+        consentVersion: args.data.consentVersion ?? '2026-12-v1',
+        consentedAt: args.data.consentedAt ?? new Date(),
+        receiptCode: args.data.receiptCode ?? null,
+        notes: args.data.notes ?? null,
         createdAt: args.data.createdAt ?? this.nextTimestamp(),
       };
       this.leads.set(created.id, created);
       return created;
+    },
+    findFirst: async (args: {
+      where: { workspaceId: string; idempotencyKey?: string; id?: string };
+    }): Promise<LeadRow | null> => {
+      for (const l of this.leads.values()) {
+        if (l.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.id && l.id !== args.where.id) continue;
+        if (
+          args.where.idempotencyKey &&
+          l.idempotencyKey !== args.where.idempotencyKey
+        ) {
+          continue;
+        }
+        return l;
+      }
+      return null;
     },
     count: async (args: {
       where: {

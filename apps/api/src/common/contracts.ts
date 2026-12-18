@@ -765,3 +765,103 @@ export interface ClientApprovalCreatedDto extends ClientApprovalPublicDto {
   token: string;
   approvalUrl: string;
 }
+
+export const WidgetLocaleSchema = z.enum(['en', 'ur', 'es', 'nl', 'ar']);
+export type WidgetLocale = z.infer<typeof WidgetLocaleSchema>;
+
+export interface LocaleContractDto {
+  locale: WidgetLocale;
+  bcp47: string;
+  direction: 'ltr' | 'rtl';
+  fallback: 'en';
+  messages: {
+    estimateTitle: string;
+    totalLabel: string;
+    subtotalLabel: string;
+    requiredError: string;
+    stalePriceWarning: string;
+    receiptConfirmed: string;
+    whatsappCta: string;
+    addonRecommendedLabel: string;
+    addonDeclinedLabel: string;
+  };
+}
+
+export const PublicEvaluateSchema = z
+  .object({
+    inputs: z.record(z.string(), z.unknown()).default({}),
+    versionChecksum: z.string().trim().min(1).max(128).optional(),
+    locale: WidgetLocaleSchema.optional(),
+    acceptedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+    declinedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+  })
+  .strict();
+export type PublicEvaluateInput = z.infer<typeof PublicEvaluateSchema>;
+
+export interface AddonOfferDto {
+  id: string;
+  label: string;
+  explanation: string;
+  priceDelta: number;
+  accepted: boolean;
+  declined: boolean;
+}
+
+export interface PublicEvaluationResponseDto {
+  slug: string;
+  versionNumber: number;
+  versionChecksum: string;
+  localeContract: LocaleContractDto;
+  currency: string;
+  subtotal: number;
+  total: number;
+  rangeMin: number | null;
+  rangeMax: number | null;
+  breakdown: { label: string; amount: number }[];
+  validationErrors: { fieldId: string; message: string }[];
+  visibleFieldIds: string[];
+  visibleSectionIds: string[];
+  decisions: {
+    id: string;
+    outcomeType: 'recommend' | 'eligible' | 'ineligible' | 'addon';
+    label: string;
+    explanation: string;
+    priceDelta: number;
+  }[];
+  addonOffers: AddonOfferDto[];
+}
+
+export const PublicSubmissionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    contact: z.string().trim().min(3).max(160),
+    inputs: z.record(z.string(), z.unknown()).default({}),
+    versionChecksum: z.string().trim().min(1).max(128),
+    locale: WidgetLocaleSchema.optional(),
+    acceptedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+    declinedAddonIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+    termsAccepted: z.literal(true),
+    consentVersion: z.string().trim().min(1).max(40).default('2026-12-v1'),
+    notes: z.string().trim().max(500).optional(),
+    honeypot: z.string().max(200).optional(),
+  })
+  .strict();
+export type PublicSubmissionInput = z.infer<typeof PublicSubmissionSchema>;
+
+export interface CustomerReceiptDto {
+  submissionId: string;
+  receiptCode: string;
+  idempotentReplay: boolean;
+  widgetSlug: string;
+  versionNumber: number;
+  versionChecksum: string;
+  currency: string;
+  total: number;
+  breakdown: { label: string; amount: number }[];
+  acceptedAddonIds: string[];
+  declinedAddonIds: string[];
+  consentVersion: string;
+  consentedAt: string;
+  localeContract: LocaleContractDto;
+  whatsappUrl: string | null;
+}
