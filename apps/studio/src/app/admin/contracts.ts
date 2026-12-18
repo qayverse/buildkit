@@ -14,6 +14,9 @@ export type AuditEntry = {
   at: string;
 };
 export type AdminData = {
+  role?: "support" | "operator";
+  scopeReason?: string;
+  expiresAt?: string;
   authorized: true;
   mfa: true;
   scope: string;
