@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { recordEvent, type Event } from "../leads/data";
 import { initialDocument } from "../builder/document";
 import { evaluate, visible } from "../rules/engine";
 import { result, type Tool } from "../model";
@@ -18,6 +19,47 @@ export function CustomerWidget({ tool }: { tool: Tool }) {
     email: "",
     consent: false,
   });
+  const session = useRef<string | null>(null);
+  const submitted = useRef(false);
+
+  const source =
+    typeof window === "undefined"
+      ? "direct"
+      : (new URLSearchParams(location.search).get("source") ?? "direct").slice(
+          0,
+          80,
+        );
+  const device =
+    typeof window === "undefined"
+      ? "desktop"
+      : window.innerWidth < 600
+        ? "mobile"
+        : window.innerWidth < 900
+          ? "tablet"
+          : "desktop";
+  useEffect(() => {
+    session.current ??= crypto.randomUUID();
+    recordEvent({
+      id: session.current + ":view",
+      session: session.current!,
+      toolId: tool.id,
+      action: "view",
+      at: new Date().toISOString(),
+      source,
+      device,
+    });
+  }, [tool.id, source, device]);
+  function track(action: Event["action"]) {
+    recordEvent({
+      id: session.current + ":" + action,
+      session: session.current!,
+      toolId: tool.id,
+      action,
+      at: new Date().toISOString(),
+      source,
+      device,
+    });
+  }
   const t = copy[language];
   const document = tool.builder ?? initialDocument(tool.name);
   const quantity = document.fields.find((field) => field.kind === "Quantity")!;
@@ -49,12 +91,17 @@ export function CustomerWidget({ tool }: { tool: Tool }) {
       return;
     }
     setMessage("");
+    track("start");
     if (step < document.steps) setStep(step + 1);
-    else showResult(true);
+    else {
+      track("calculate");
+      showResult(true);
+    }
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitted.current) return;
     if (
       !contact.name.trim() ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) ||
@@ -78,10 +125,16 @@ export function CustomerWidget({ tool }: { tool: Tool }) {
             email: contact.email.trim(),
             result: computed,
             at: new Date().toISOString(),
+            status: "new",
+            source,
+            device,
+            consent: true,
           },
         ]),
       );
       setMessage("");
+      submitted.current = true;
+      track("submit");
       confirm(true);
     } catch {
       setMessage("Unable to save this request on this device.");

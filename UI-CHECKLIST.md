@@ -270,29 +270,32 @@ The Customer widget link on tool detail opens the local preview. It reuses the v
 
 Reconcile events with aggregates, consent and retention. Test restricted PII fields, safe exports and delivery retries.
 
-- [ ] Lead summary
-- [ ] Leads inbox
-- [ ] Lead detail
-- [ ] Qualification
-- [ ] Customer information
-- [ ] Status management
-- [ ] Lead search and filters
-- [ ] Notes and follow-ups
-- [ ] WhatsApp inquiries
-- [ ] Email notifications
-- [ ] CSV export
-- [ ] Consent and privacy
-- [ ] Analytics dashboard
-- [ ] Interactive time series
-- [ ] Conversion funnel
-- [ ] Abandonment analysis
-- [ ] Individual widget performance
-- [ ] Traffic sources
-- [ ] Device breakdown
-- [ ] Geographic breakdown
-- [ ] Period comparison
-- [ ] Reports and exports
-- [ ] Phase verification and handoff
+- [x] Lead summary
+- [x] Leads inbox
+- [x] Lead detail
+- [x] Qualification
+- [x] Customer information
+- [x] Status management
+- [x] Lead search and filters
+- [x] Notes and follow-ups
+- [ ] WhatsApp delivery integration
+- [x] Consent-gated email compose
+- [x] CSV export
+- [x] Consent and privacy
+- [x] Analytics dashboard
+- [x] Interactive time series
+- [x] Conversion funnel
+- [x] Abandonment analysis
+- [x] Individual widget performance
+- [x] Traffic sources
+- [x] Device breakdown
+- [ ] Geographic breakdown requires analytics service
+- [x] 7, 30 and 90 day period filtering
+- [x] Leads CSV export and on-screen reports
+- [x] Local phase verification and handoff
+- [ ] Hosted event reconciliation, server authorization, retention and notification retries
+
+My tools links to Leads and Analytics. The local widget records one view, start, calculation and submission per preview session. Leads retain customer contact details in this browser with explicit consent. The inbox supports qualification, notes, follow-up dates, search and safe CSV export. Analytics summarizes local sessions by day, stage, tool, source and device. Hosted events, restricted tenant access, delivery retries, geographic data and retention policy enforcement require the deferred APIs.
 
 ## UI-12 · Business, teams and settings
 
