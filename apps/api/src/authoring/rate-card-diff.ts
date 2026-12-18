@@ -1,4 +1,4 @@
-import type { RateCardDiffDto, RateItemDto } from '../common/contracts';
+import type { RateCardDiffDto, RateItemDto } from "../common/contracts";
 
 export function computeRateCardDiff(input: {
   fromVersion: number;
@@ -12,7 +12,7 @@ export function computeRateCardDiff(input: {
 
   const added: RateItemDto[] = [];
   const removed: RateItemDto[] = [];
-  const changed: RateCardDiffDto['changed'] = [];
+  const changed: RateCardDiffDto["changed"] = [];
 
   for (const item of input.newRates) {
     const prev = oldById.get(item.id);

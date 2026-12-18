@@ -1,13 +1,14 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+} from "@nestjs/common";
+import { createHash, randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import {
   type ConfirmExtractedRatesInput,
   type ConfirmRatesResponseDto,
@@ -24,17 +25,19 @@ import {
   type RateItemDto,
   type RequestUploadUrlInput,
   type UploadUrlResponseDto,
-} from '../common/contracts';
-import { PrismaService } from '../prisma/prisma.service';
-import type { TenantContext } from '../tenancy/tenant-context';
-import { WidgetsService } from '../widgets/widgets.service';
-import { AiProviderAdapter } from './ai-provider.adapter';
+} from "../common/contracts";
+import { PrismaService } from "../prisma/prisma.service";
+import type { TenantContext } from "../tenancy/tenant-context";
+import { WidgetsService } from "../widgets/widgets.service";
+import { PrivateUploadStore } from "./private-upload.store";
+import { extractBinaryDocument } from "./binary-extraction";
+import { AiProviderAdapter } from "./ai-provider.adapter";
 import {
   parseCsvRateCard,
   validateUploadMetadata,
   verifyMagicBytes,
-} from './document-parser';
-import { computeRateCardDiff } from './rate-card-diff';
+} from "./document-parser";
+import { computeRateCardDiff } from "./rate-card-diff";
 
 const AI_CREDIT_LIMITS: Record<PlanTier, number | null> = {
   free: 10,
@@ -45,7 +48,7 @@ const AI_CREDIT_LIMITS: Record<PlanTier, number | null> = {
 };
 
 function toRecord(value: unknown): Record<string, unknown> {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
   return {};
@@ -57,9 +60,9 @@ function toRateItems(value: unknown): RateItemDto[] {
 
 function toConfidenceFlags(
   value: unknown,
-): { itemId: string; level: 'medium' | 'low'; reason: string }[] {
+): { itemId: string; level: "medium" | "low"; reason: string }[] {
   return Array.isArray(value)
-    ? (value as { itemId: string; level: 'medium' | 'low'; reason: string }[])
+    ? (value as { itemId: string; level: "medium" | "low"; reason: string }[])
     : [];
 }
 
@@ -72,50 +75,92 @@ export class AuthoringService {
     private readonly aiAdapter: AiProviderAdapter,
     @Inject(WidgetsService)
     private readonly widgetsService: WidgetsService,
+    @Inject(PrivateUploadStore) private readonly uploads: PrivateUploadStore,
   ) {}
 
-  private async checkAndReserveAiCredits(
-    workspaceId: string,
-    creditsNeeded: number,
-  ): Promise<{ limit: number | null; used: number }> {
-    const workspace = await this.prisma.workspace.findUnique({
-      where: { id: workspaceId },
-      select: { id: true, planTier: true },
-    });
-    if (!workspace) {
-      throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found',
+  private async reserveAiCredit(tenant: TenantContext, action: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.workspace.updateMany({
+        where: { id: tenant.workspaceId },
+        data: { updatedAt: new Date() },
       });
-    }
-
-    const planTier: PlanTier = workspace.planTier ?? 'free';
-    const limit = AI_CREDIT_LIMITS[planTier];
-    const monthStart = new Date();
-    monthStart.setUTCDate(1);
-    monthStart.setUTCHours(0, 0, 0, 0);
-
-    const agg = await this.prisma.aiUsageEvent.aggregate({
-      where: {
-        workspaceId,
-        status: 'succeeded',
-        createdAt: { gte: monthStart },
-      },
-      _sum: { creditsUsed: true },
-    });
-
-    const used = agg._sum.creditsUsed ?? 0;
-    if (limit !== null && used + creditsNeeded > limit) {
-      throw new HttpException(
-        {
-          code: 'AI_CREDITS_EXHAUSTED',
-          message: 'Workspace AI credit limit reached for the current billing period',
+      const workspace = await tx.workspace.findUnique({
+        where: { id: tenant.workspaceId },
+      });
+      if (!workspace) throw new NotFoundException("Workspace not found");
+      const limit = AI_CREDIT_LIMITS[workspace.planTier ?? "free"];
+      const monthStart = new Date();
+      monthStart.setUTCDate(1);
+      monthStart.setUTCHours(0, 0, 0, 0);
+      const completed = await tx.aiUsageEvent.aggregate({
+        where: {
+          workspaceId: tenant.workspaceId,
+          status: "succeeded",
+          createdAt: { gte: monthStart },
         },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+        _sum: { creditsUsed: true },
+      });
+      const reserved = await tx.aiUsageEvent.aggregate({
+        where: {
+          workspaceId: tenant.workspaceId,
+          status: "reserved",
+          createdAt: { gte: new Date(Date.now() - 120000) },
+        },
+        _sum: { creditsUsed: true },
+      });
+      const used =
+        (completed._sum.creditsUsed ?? 0) + (reserved._sum.creditsUsed ?? 0);
+      if (limit !== null && used >= limit)
+        throw new HttpException(
+          {
+            code: "AI_CREDITS_EXHAUSTED",
+            message: "Workspace AI credit limit reached for this period",
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      const id = randomUUID();
+      await tx.aiUsageEvent.create({
+        data: {
+          id,
+          workspaceId: tenant.workspaceId,
+          userId: tenant.userId,
+          action,
+          creditsUsed: 1,
+          model: "pending",
+          status: "reserved",
+        },
+      });
+      return { id, limit, used };
+    });
+  }
+  private async withAiCredit<T extends { model: string }>(
+    tenant: TenantContext,
+    action: string,
+    operation: () => Promise<T>,
+  ) {
+    const reservation = await this.reserveAiCredit(tenant, action);
+    try {
+      const generated = await operation();
+      await this.prisma.aiUsageEvent.updateMany({
+        where: {
+          id: reservation.id,
+          workspaceId: tenant.workspaceId,
+          status: "reserved",
+        },
+        data: { status: "succeeded", model: generated.model },
+      });
+      return { ...reservation, generated };
+    } catch (error) {
+      await this.prisma.aiUsageEvent.updateMany({
+        where: {
+          id: reservation.id,
+          workspaceId: tenant.workspaceId,
+          status: "reserved",
+        },
+        data: { status: "failed", creditsUsed: 0 },
+      });
+      throw error;
     }
-
-    return { limit, used };
   }
 
   private toVersionDto(row: {
@@ -156,24 +201,11 @@ export class AuthoringService {
     signal?: AbortSignal,
   ): Promise<GenerateDraftResponseDto> {
     const creditsUsed = 1;
-    const { limit, used } = await this.checkAndReserveAiCredits(
-      tenant.workspaceId,
-      creditsUsed,
+    const { limit, used, generated } = await this.withAiCredit(
+      tenant,
+      "generate_draft",
+      () => this.aiAdapter.generateDraft(input, signal),
     );
-
-    const generated = await this.aiAdapter.generateDraft(input, signal);
-
-    await this.prisma.aiUsageEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: tenant.workspaceId,
-        userId: tenant.userId,
-        action: 'generate_draft',
-        creditsUsed,
-        model: generated.model,
-        status: 'succeeded',
-      },
-    });
 
     return {
       clarificationQuestions: generated.clarificationQuestions,
@@ -200,43 +232,36 @@ export class AuthoringService {
     });
     if (!widget) {
       throw new NotFoundException({
-        code: 'WIDGET_NOT_FOUND',
-        message: 'Widget not found',
+        code: "WIDGET_NOT_FOUND",
+        message: "Widget not found",
       });
     }
 
     const creditsUsed = 1;
-    const { limit, used } = await this.checkAndReserveAiCredits(
-      tenant.workspaceId,
-      creditsUsed,
+    const {
+      limit,
+      used,
+      generated: proposed,
+    } = await this.withAiCredit(tenant, "propose_edit", () =>
+      this.aiAdapter.proposeEdit(
+        {
+          currentConfig: toRecord(widget.config),
+          instruction: input.instruction,
+        },
+        signal,
+      ),
     );
-
-    const proposed = await this.aiAdapter.proposeEdit(
-      {
-        currentConfig: toRecord(widget.config),
-        instruction: input.instruction,
-      },
-      signal,
-    );
-
-    await this.prisma.aiUsageEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: tenant.workspaceId,
-        userId: tenant.userId,
-        action: 'propose_edit',
-        creditsUsed,
-        model: proposed.model,
-        status: 'succeeded',
-      },
-    });
 
     return {
       widgetId: widget.id,
+      sourceRevision: widget.revision,
       requiresReview: true,
       autoPublished: false,
       diffSummary: proposed.diffSummary,
-      proposedConfig: proposed.proposedConfig as unknown as Record<string, unknown>,
+      proposedConfig: proposed.proposedConfig as unknown as Record<
+        string,
+        unknown
+      >,
       creditsUsed,
       remainingCredits:
         limit === null ? null : Math.max(0, limit - (used + creditsUsed)),
@@ -251,11 +276,11 @@ export class AuthoringService {
 
     let rateCardId = input.rateCardId;
     const sourceType =
-      input.mimeType === 'text/csv'
-        ? 'csv'
-        : input.mimeType === 'application/pdf'
-          ? 'pdf'
-          : 'xlsx';
+      input.mimeType === "text/csv"
+        ? "csv"
+        : input.mimeType === "application/pdf"
+          ? "pdf"
+          : "xlsx";
 
     if (rateCardId) {
       const existing = await this.prisma.rateCard.findFirst({
@@ -263,8 +288,8 @@ export class AuthoringService {
       });
       if (!existing) {
         throw new NotFoundException({
-          code: 'RATE_CARD_NOT_FOUND',
-          message: 'Rate card not found',
+          code: "RATE_CARD_NOT_FOUND",
+          message: "Rate card not found",
         });
       }
     } else {
@@ -273,7 +298,7 @@ export class AuthoringService {
         data: {
           id: rateCardId,
           workspaceId: tenant.workspaceId,
-          name: input.rateCardName ?? input.filename.replace(/\.[^.]+$/, ''),
+          name: input.rateCardName ?? input.filename.replace(/\.[^.]+$/, ""),
           sourceType,
           currentVersion: 0,
           createdByUserId: tenant.userId,
@@ -282,7 +307,7 @@ export class AuthoringService {
     }
 
     const jobId = randomUUID();
-    const storageKey = `workspaces/${tenant.workspaceId}/rate-cards/${rateCardId}/${jobId}-${input.filename}`;
+    const storageKey = `workspaces/${tenant.workspaceId}/rate-cards/${rateCardId}/${jobId}`;
 
     await this.prisma.documentUploadJob.create({
       data: {
@@ -294,7 +319,7 @@ export class AuthoringService {
         mimeType: input.mimeType,
         sizeBytes: input.sizeBytes,
         storageKey,
-        status: 'pending_upload',
+        status: "pending_upload",
         errorMessage: null,
         extractedVersionId: null,
       },
@@ -304,11 +329,61 @@ export class AuthoringService {
     return {
       jobId,
       rateCardId,
-      uploadUrl: `https://storage.buildkit.local/upload/${storageKey}?expires=${encodeURIComponent(expiresAt)}`,
+      uploadUrl: await this.uploads.uploadUrl(
+        storageKey,
+        tenant.workspaceId,
+        jobId,
+      ),
       storageKey,
       maxSizeBytes: 10 * 1024 * 1024,
       expiresAt,
     };
+  }
+
+  async uploadContent(
+    tenant: TenantContext,
+    jobId: string,
+    bytes: Buffer,
+  ): Promise<DocumentJobDto> {
+    const job = await this.prisma.documentUploadJob.findFirst({
+      where: { id: jobId, workspaceId: tenant.workspaceId },
+    });
+    if (!job) throw new NotFoundException("Upload job not found");
+    if (
+      job.status !== "pending_upload" ||
+      Date.now() - job.createdAt.getTime() > 15 * 60 * 1000
+    )
+      throw new ConflictException(
+        "This upload is no longer accepting files. Start a new upload.",
+      );
+    if (bytes.length !== job.sizeBytes)
+      throw new BadRequestException(
+        "Uploaded size does not match the selected file",
+      );
+    verifyMagicBytes(job.mimeType, bytes);
+    await this.uploads.put(job.storageKey, bytes);
+    return this.getDocumentJob(tenant, jobId);
+  }
+  async cancelDocumentJob(
+    tenant: TenantContext,
+    jobId: string,
+  ): Promise<DocumentJobDto> {
+    const job = await this.prisma.documentUploadJob.findFirst({
+      where: { id: jobId, workspaceId: tenant.workspaceId },
+    });
+    if (!job) throw new NotFoundException("Upload job not found");
+    if (job.extractedVersionId)
+      throw new ConflictException("This document has already been extracted");
+    await this.prisma.documentUploadJob.updateMany({
+      where: {
+        id: jobId,
+        workspaceId: tenant.workspaceId,
+        extractedVersionId: null,
+      },
+      data: { status: "cancelled" },
+    });
+    await this.uploads.removeLocal(job.storageKey);
+    return this.getDocumentJob(tenant, jobId);
   }
 
   async processDocumentJob(
@@ -321,37 +396,51 @@ export class AuthoringService {
     });
     if (!job) {
       throw new NotFoundException({
-        code: 'UPLOAD_JOB_NOT_FOUND',
-        message: 'Document upload job not found',
+        code: "UPLOAD_JOB_NOT_FOUND",
+        message: "Document upload job not found",
       });
     }
 
+    if (job.extractedVersionId) return this.getDocumentJob(tenant, jobId);
+    if (job.status === "cancelled")
+      throw new ConflictException("This upload was cancelled");
+    if (!input.contentBase64 && !input.csvText && !input.rows?.length) {
+      const bytes = await this.uploads.read(job.storageKey);
+      if (bytes.length !== job.sizeBytes)
+        throw new BadRequestException(
+          "Uploaded size does not match the selected file",
+        );
+      input = { contentBase64: bytes.toString("base64") };
+    }
     let extractedRates: RateItemDto[] = [];
-    let confidenceFlags: { itemId: string; level: 'medium' | 'low'; reason: string }[] = [];
+    let confidenceFlags: {
+      itemId: string;
+      level: "medium" | "low";
+      reason: string;
+    }[] = [];
 
     if (input.contentBase64) {
-      const buf = Buffer.from(input.contentBase64, 'base64');
+      const buf = Buffer.from(input.contentBase64, "base64");
       verifyMagicBytes(job.mimeType, buf);
-      if (job.mimeType === 'text/csv') {
-        const parsed = parseCsvRateCard(buf.toString('utf8'));
+      if (job.mimeType === "text/csv") {
+        const parsed = parseCsvRateCard(buf.toString("utf8"));
         extractedRates = parsed.rates;
         confidenceFlags = parsed.confidenceFlags;
-      } else if (input.rows?.length) {
-        extractedRates = input.rows;
       } else {
-        throw new BadRequestException({
-          code: 'EXTRACTION_REQUIRES_ROWS',
-          message: 'Binary PDF/XLSX extraction requires parsed rows or OCR worker output',
-        });
+        const parsed = parseCsvRateCard(
+          await extractBinaryDocument(job.mimeType, buf),
+        );
+        extractedRates = parsed.rates;
+        confidenceFlags = parsed.confidenceFlags;
       }
     } else if (input.csvText) {
-      if (job.mimeType !== 'text/csv') {
+      if (job.mimeType !== "text/csv") {
         throw new BadRequestException({
-          code: 'INVALID_FILE_SIGNATURE',
-          message: 'csvText payload is only valid for text/csv uploads',
+          code: "INVALID_FILE_SIGNATURE",
+          message: "csvText payload is only valid for text/csv uploads",
         });
       }
-      verifyMagicBytes(job.mimeType, Buffer.from(input.csvText, 'utf8'));
+      verifyMagicBytes(job.mimeType, Buffer.from(input.csvText, "utf8"));
       const parsed = parseCsvRateCard(input.csvText);
       extractedRates = parsed.rates;
       confidenceFlags = parsed.confidenceFlags;
@@ -359,63 +448,77 @@ export class AuthoringService {
       extractedRates = input.rows;
     } else {
       throw new BadRequestException({
-        code: 'EMPTY_DOCUMENT_PAYLOAD',
-        message: 'Provide contentBase64, csvText, or rows to process',
+        code: "EMPTY_DOCUMENT_PAYLOAD",
+        message: "Provide contentBase64, csvText, or rows to process",
       });
     }
 
-    const existingVersions = await this.prisma.rateCardVersion.findMany({
-      where: { workspaceId: tenant.workspaceId, rateCardId: job.rateCardId },
-      orderBy: [{ versionNumber: 'desc' }],
-    });
-    const nextVersionNumber = (existingVersions[0]?.versionNumber ?? 0) + 1;
-    const versionId = randomUUID();
-    const checksum = createHash('sha256')
-      .update(JSON.stringify(extractedRates))
-      .digest('hex');
+    return this.prisma.$transaction(async (tx) => {
+      await tx.rateCard.updateMany({
+        where: { id: job.rateCardId, workspaceId: tenant.workspaceId },
+        data: { updatedAt: new Date() },
+      });
+      const current = await tx.documentUploadJob.findFirst({
+        where: { id: job.id, workspaceId: tenant.workspaceId },
+      });
+      if (!current || current.status === "cancelled")
+        throw new ConflictException("This upload was cancelled");
+      if (current.extractedVersionId)
+        return this.getDocumentJob(tenant, job.id);
+      const existingVersions = await tx.rateCardVersion.findMany({
+        where: { workspaceId: tenant.workspaceId, rateCardId: job.rateCardId },
+        orderBy: [{ versionNumber: "desc" }],
+      });
+      const nextVersionNumber = (existingVersions[0]?.versionNumber ?? 0) + 1;
+      const versionId = randomUUID();
+      const checksum = createHash("sha256")
+        .update(JSON.stringify(extractedRates))
+        .digest("hex");
 
-    const createdVersion = await this.prisma.rateCardVersion.create({
-      data: {
-        id: versionId,
-        workspaceId: tenant.workspaceId,
+      const createdVersion = await tx.rateCardVersion.create({
+        data: {
+          id: versionId,
+          workspaceId: tenant.workspaceId,
+          rateCardId: job.rateCardId,
+          versionNumber: nextVersionNumber,
+          status: "pending_review",
+          sourceFilename: job.filename,
+          mimeType: job.mimeType,
+          sizeBytes: job.sizeBytes,
+          checksum,
+          extractedRates: extractedRates as unknown as Prisma.InputJsonValue[],
+          confidenceFlags:
+            confidenceFlags as unknown as Prisma.InputJsonValue[],
+          confirmedByUserId: null,
+          confirmedAt: null,
+        },
+      });
+
+      await tx.documentUploadJob.updateMany({
+        where: { id: job.id, workspaceId: tenant.workspaceId },
+        data: {
+          status: "extracted",
+          extractedVersionId: versionId,
+        },
+      });
+
+      const updatedJob = await tx.documentUploadJob.findFirst({
+        where: { id: job.id, workspaceId: tenant.workspaceId },
+      });
+
+      return {
+        id: job.id,
+        workspaceId: job.workspaceId,
         rateCardId: job.rateCardId,
-        versionNumber: nextVersionNumber,
-        status: 'pending_review',
-        sourceFilename: job.filename,
+        filename: job.filename,
         mimeType: job.mimeType,
         sizeBytes: job.sizeBytes,
-        checksum,
-        extractedRates: extractedRates as unknown as Prisma.InputJsonValue[],
-        confidenceFlags: confidenceFlags as unknown as Prisma.InputJsonValue[],
-        confirmedByUserId: null,
-        confirmedAt: null,
-      },
+        status: updatedJob?.status ?? "extracted",
+        errorMessage: null,
+        extractedVersion: this.toVersionDto(createdVersion),
+        updatedAt: (updatedJob?.updatedAt ?? new Date()).toISOString(),
+      };
     });
-
-    await this.prisma.documentUploadJob.updateMany({
-      where: { id: job.id, workspaceId: tenant.workspaceId },
-      data: {
-        status: 'extracted',
-        extractedVersionId: versionId,
-      },
-    });
-
-    const updatedJob = await this.prisma.documentUploadJob.findFirst({
-      where: { id: job.id, workspaceId: tenant.workspaceId },
-    });
-
-    return {
-      id: job.id,
-      workspaceId: job.workspaceId,
-      rateCardId: job.rateCardId,
-      filename: job.filename,
-      mimeType: job.mimeType,
-      sizeBytes: job.sizeBytes,
-      status: updatedJob?.status ?? 'extracted',
-      errorMessage: null,
-      extractedVersion: this.toVersionDto(createdVersion),
-      updatedAt: (updatedJob?.updatedAt ?? new Date()).toISOString(),
-    };
   }
 
   async getDocumentJob(
@@ -427,8 +530,8 @@ export class AuthoringService {
     });
     if (!job) {
       throw new NotFoundException({
-        code: 'UPLOAD_JOB_NOT_FOUND',
-        message: 'Document upload job not found',
+        code: "UPLOAD_JOB_NOT_FOUND",
+        message: "Document upload job not found",
       });
     }
 
@@ -465,8 +568,8 @@ export class AuthoringService {
     });
     if (!job || !job.extractedVersionId) {
       throw new NotFoundException({
-        code: 'EXTRACTED_VERSION_NOT_FOUND',
-        message: 'No extracted rate-card version found for this upload job',
+        code: "EXTRACTED_VERSION_NOT_FOUND",
+        message: "No extracted rate-card version found for this upload job",
       });
     }
 
@@ -475,8 +578,8 @@ export class AuthoringService {
     });
     if (!targetVersion) {
       throw new NotFoundException({
-        code: 'RATE_CARD_VERSION_NOT_FOUND',
-        message: 'Rate-card version not found',
+        code: "RATE_CARD_VERSION_NOT_FOUND",
+        message: "Rate-card version not found",
       });
     }
 
@@ -485,8 +588,8 @@ export class AuthoringService {
     });
     if (!rateCard) {
       throw new NotFoundException({
-        code: 'RATE_CARD_NOT_FOUND',
-        message: 'Rate card not found',
+        code: "RATE_CARD_NOT_FOUND",
+        message: "Rate card not found",
       });
     }
 
@@ -505,7 +608,7 @@ export class AuthoringService {
     await this.prisma.rateCardVersion.updateMany({
       where: { id: targetVersion.id, workspaceId: tenant.workspaceId },
       data: {
-        status: 'confirmed',
+        status: "confirmed",
         extractedRates: input.rates as unknown as Prisma.InputJsonValue[],
         confidenceFlags: [],
         confirmedByUserId: tenant.userId,
@@ -520,7 +623,7 @@ export class AuthoringService {
 
     await this.prisma.documentUploadJob.updateMany({
       where: { id: job.id, workspaceId: tenant.workspaceId },
-      data: { status: 'confirmed' },
+      data: { status: "confirmed" },
     });
 
     const confirmedVersion = await this.prisma.rateCardVersion.findFirst({
@@ -571,8 +674,8 @@ export class AuthoringService {
         id: randomUUID(),
         workspaceId: tenant.workspaceId,
         actorUserId: tenant.userId,
-        action: 'rate_card.confirmed',
-        entityType: 'rate_card',
+        action: "rate_card.confirmed",
+        entityType: "rate_card",
         entityId: rateCard.id,
         summary: `Confirmed rate card "${rateCard.name}" v${targetVersion.versionNumber}`,
         metadata: { versionNumber: targetVersion.versionNumber },
@@ -589,7 +692,7 @@ export class AuthoringService {
   async listRateCards(tenant: TenantContext): Promise<RateCardDto[]> {
     const rows = await this.prisma.rateCard.findMany({
       where: { workspaceId: tenant.workspaceId },
-      orderBy: [{ updatedAt: 'desc' }],
+      orderBy: [{ updatedAt: "desc" }],
     });
     return rows.map((r) => ({
       id: r.id,
@@ -610,14 +713,14 @@ export class AuthoringService {
     });
     if (!card) {
       throw new NotFoundException({
-        code: 'RATE_CARD_NOT_FOUND',
-        message: 'Rate card not found',
+        code: "RATE_CARD_NOT_FOUND",
+        message: "Rate card not found",
       });
     }
 
     const versions = await this.prisma.rateCardVersion.findMany({
       where: { workspaceId: tenant.workspaceId, rateCardId },
-      orderBy: [{ versionNumber: 'desc' }],
+      orderBy: [{ versionNumber: "desc" }],
     });
 
     return {
@@ -659,8 +762,8 @@ export class AuthoringService {
 
     if (!fromRow || !toRow) {
       throw new NotFoundException({
-        code: 'RATE_CARD_VERSION_NOT_FOUND',
-        message: 'Requested rate-card versions were not found',
+        code: "RATE_CARD_VERSION_NOT_FOUND",
+        message: "Requested rate-card versions were not found",
       });
     }
 
