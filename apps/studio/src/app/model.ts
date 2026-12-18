@@ -69,6 +69,8 @@ export const initial = {
 };
 export type Draft = typeof initial & { currency?: string };
 export type Tool = Draft & {
+  archived?: boolean;
+  history?: { name: string; rate: string; fee: string; at: string }[];
   savedAt?: string;
   setup?: import("./onboarding/discovery").Setup;
   id: string;
@@ -145,8 +147,8 @@ export const defaults = {
   started: false,
   samples: true,
 };
-export type Workspace = typeof defaults;
-export function readWorkspace() {
+export type Workspace = typeof defaults & { favorites?: number[] };
+export function readWorkspace(): Workspace {
   const raw = localStorage.getItem(storageKey);
   if (!raw) return defaults;
   const data: Workspace = JSON.parse(raw);
@@ -160,6 +162,9 @@ export function readWorkspace() {
     d.step >= 0 &&
     d.step <= 3;
   if (
+    (data.favorites !== undefined &&
+      (!Array.isArray(data.favorites) ||
+        data.favorites.some((i) => !Number.isInteger(i) || !templates[i]))) ||
     typeof data.business !== "string" ||
     typeof data.industry !== "string" ||
     typeof data.samples !== "boolean" ||
@@ -171,6 +176,17 @@ export function readWorkspace() {
         check(t) &&
         valid(t) &&
         typeof t.id === "string" &&
+        (t.archived === undefined || typeof t.archived === "boolean") &&
+        (t.history === undefined ||
+          (Array.isArray(t.history) &&
+            t.history.every(
+              (v) =>
+                v &&
+                typeof v.name === "string" &&
+                typeof v.rate === "string" &&
+                typeof v.fee === "string" &&
+                typeof v.at === "string",
+            ))) &&
         (t.savedAt === undefined ||
           (typeof t.savedAt === "string" &&
             Number.isFinite(Date.parse(t.savedAt)))) &&

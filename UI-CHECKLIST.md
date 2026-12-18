@@ -125,30 +125,32 @@ Local NestJS verification covered switching from an empty workspace to a workspa
 
 Verify persistence, permissions, filters and selection across pages, cancellation and recovery from partial failures.
 
-- [ ] Tools listing
-- [ ] Grid and list views
-- [ ] Tool search and status filters
-- [ ] Sorting and pagination
-- [ ] Tool detail page
-- [ ] Edit existing tool
-- [ ] Duplicate tool
-- [ ] Rename tool
-- [ ] Archive and restore
-- [ ] Delete confirmation
-- [ ] Bulk actions
-- [ ] Version history
+- [x] Tools listing
+- [x] Grid and list views
+- [x] Tool search and status filters
+- [x] Sorting and pagination
+- [x] Tool detail page
+- [x] Edit existing tool
+- [x] Duplicate tool
+- [x] Rename tool
+- [x] Archive and restore
+- [x] Delete confirmation
+- [x] Bulk actions
+- [x] Version history
 - [ ] Individual tool analytics
 - [ ] Publishing management
-- [ ] Template listing
-- [ ] Industry categories
-- [ ] Template search and advanced filters
-- [ ] Template details
-- [ ] Interactive template previews
-- [ ] Recommended templates
-- [ ] Saved and favorite templates
-- [ ] Template customization
-- [ ] Start from scratch
+- [x] Template listing
+- [x] Industry categories
+- [x] Template search and advanced filters
+- [x] Template details
+- [x] Interactive template previews
+- [x] Recommended templates
+- [x] Saved and favorite templates
+- [x] Template customization
+- [x] Start from scratch
 - [ ] Phase verification and handoff
+
+Checked items cover device-local drafts and templates. Shared workspace lifecycle and permission verification depend on BE-05. Publishing and visitor analytics depend on BE-09 and BE-11. Local browser tests cover favorites, simulation, customization, bulk operations across pages, cancellation, editing and history.
 
 ## UI-06 · Visual widget builder
 
