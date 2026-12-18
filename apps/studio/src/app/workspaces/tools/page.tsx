@@ -5,6 +5,8 @@ import { Brand } from "../../shared";
 import { Button, Skeleton } from "../../controls";
 import { Dropdown } from "../../dropdown";
 import { api, isId, reason } from "../../onboarding/store";
+import { Lifecycle } from "./lifecycle";
+import { Catalogue } from "./catalogue";
 import "../../library/library.css";
 
 type Widget = {
@@ -12,6 +14,7 @@ type Widget = {
   workspaceId: string;
   name: string;
   status: string;
+  revision: number;
   config: {
     fields?: {
       id: string;
@@ -40,6 +43,11 @@ export default function ConnectedTools() {
   const [values, edit] = useState<Record<string, string>>({});
   const [simulation, show] = useState<Simulation>();
   const [busy, wait] = useState(false);
+  const [view, setView] = useState("Grid");
+  const [checked, check] = useState<Record<string, Widget>>({});
+  const [report, reportBulk] = useState("");
+  const [refresh, reload] = useState(0),
+    [catalogue, openCatalogue] = useState(false);
   useEffect(() => {
     let active = true;
     const id = new URLSearchParams(location.search).get("workspace") || "";
@@ -75,7 +83,7 @@ export default function ConnectedTools() {
       active = false;
       clearTimeout(timer);
     };
-  }, [query, status, sort, cursors]);
+  }, [query, status, sort, cursors, refresh]);
   return (
     <main className="lib">
       <Brand />
@@ -94,6 +102,19 @@ export default function ConnectedTools() {
           </p>
         </div>
       </div>
+      <Button onClick={() => openCatalogue(!catalogue)}>
+        {catalogue ? "Hide template library" : "Open template library"}
+      </Button>
+      {catalogue && workspace && (
+        <Catalogue
+          workspace={workspace}
+          onCreated={() => {
+            openCatalogue(false);
+            paginate([""]);
+            reload((value) => value + 1);
+          }}
+        />
+      )}
       <div className="lib-filters">
         <label>
           Search saved tools
@@ -129,9 +150,71 @@ export default function ConnectedTools() {
       {error && <p role="alert">{error}</p>}
       {!items && !error && <Skeleton />}
       {items?.length === 0 && <p>No saved tools match this view.</p>}
-      <div className="lib-grid">
+      <Dropdown
+        label="Tools layout"
+        value={view}
+        options={["Grid", "List"]}
+        onChange={setView}
+      />
+      <div className="lib-actions">
+        <span>{Object.keys(checked).length} tools selected</span>
+        <Button
+          disabled={busy || !Object.keys(checked).length}
+          onClick={async () => {
+            wait(true);
+            warn("");
+            const failed: Record<string, Widget> = {};
+            let completed = 0;
+            for (const tool of Object.values(checked)) {
+              try {
+                await api(
+                  "/" + workspace + "/widgets/" + tool.id + "/archive",
+                  "POST",
+                  {},
+                  tool.revision,
+                );
+                completed++;
+              } catch {
+                failed[tool.id] = tool;
+              }
+            }
+            check(failed);
+            reportBulk(
+              `${completed} archived. ${Object.keys(failed).length} need review. Reload stale tools before retrying.`,
+            );
+            wait(false);
+            reload((value) => value + 1);
+          }}
+        >
+          Archive selected tools
+        </Button>
+        <Button disabled={busy} onClick={() => check({})}>
+          Clear selection
+        </Button>
+      </div>
+      <p role="status">{report}</p>
+      <div className={view === "Grid" ? "lib-grid" : "lib-list"}>
         {items?.map((item) => (
           <article className="panel lib-card" key={item.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!checked[item.id]}
+                disabled={
+                  busy ||
+                  (!checked[item.id] && Object.keys(checked).length >= 50)
+                }
+                onChange={(event) =>
+                  check((previous) => {
+                    const next = { ...previous };
+                    if (event.target.checked) next[item.id] = item;
+                    else delete next[item.id];
+                    return next;
+                  })
+                }
+              />
+              Select {item.name}
+            </label>
             <small>{item.status}</small>
             <h2>{item.name}</h2>
             <Button
@@ -171,6 +254,18 @@ export default function ConnectedTools() {
         </Button>
       </nav>
       {selected && (
+        <Lifecycle
+          key={selected.id}
+          workspace={workspace}
+          id={selected.id}
+          onChange={() => {
+            choose(undefined);
+            show(undefined);
+            reload((value) => value + 1);
+          }}
+        />
+      )}
+      {selected && (
         <section className="panel lib-card">
           <h2>Server simulation</h2>
           <p>{selected.name}</p>
@@ -208,15 +303,12 @@ export default function ConnectedTools() {
               <label key={field.id}>
                 {field.label}
                 {field.type === "boolean" ? (
-                  <select
+                  <Dropdown
+                    label={field.label}
+                    options={["false", "true"]}
                     value={values[field.id]}
-                    onChange={(event) =>
-                      edit({ ...values, [field.id]: event.target.value })
-                    }
-                  >
-                    <option value="false">No</option>
-                    <option value="true">Yes</option>
-                  </select>
+                    onChange={(value) => edit({ ...values, [field.id]: value })}
+                  />
                 ) : (
                   <input
                     required
