@@ -76,6 +76,8 @@ export interface WidgetRow {
   templateId: string;
   templateVersion: string;
   status: WidgetStatus;
+  publishedVersionId: string | null;
+  allowedEmbedOrigins: string[];
   config: Record<string, unknown>;
   revision: number;
   deletedAt: Date | null;
@@ -91,6 +93,40 @@ export interface WidgetVersionRow {
   status: string;
   checksum: string;
   config: Record<string, unknown>;
+  createdByUserId: string;
+  approvedByUserId: string | null;
+  approvedAt: Date | null;
+  publishedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface PreviewTokenRow {
+  id: string;
+  workspaceId: string;
+  widgetId: string;
+  versionId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  createdByUserId: string;
+  createdAt: Date;
+}
+
+export interface ClientApprovalRequestRow {
+  id: string;
+  workspaceId: string;
+  widgetId: string;
+  versionId: string;
+  versionChecksum: string;
+  invitedEmail: string;
+  tokenHash: string;
+  status: string;
+  termsVersion: string;
+  acceptedByEmail: string | null;
+  acceptedAt: Date | null;
+  notes: string | null;
+  expiresAt: Date;
+  revokedAt: Date | null;
   createdByUserId: string;
   createdAt: Date;
 }
@@ -201,6 +237,8 @@ export class InMemoryPrismaService {
   readonly discoverySessions = new Map<string, DiscoverySessionRow>();
   readonly widgets = new Map<string, WidgetRow>();
   readonly widgetVersions = new Map<string, WidgetVersionRow>();
+  readonly previewTokens = new Map<string, PreviewTokenRow>();
+  readonly clientApprovalRequests = new Map<string, ClientApprovalRequestRow>();
   readonly templateFavorites = new Map<string, TemplateFavoriteRow>();
   readonly workspaceEvents = new Map<string, WorkspaceEventRow>();
   readonly analyticsEvents = new Map<string, AnalyticsEventRow>();
@@ -625,24 +663,35 @@ export class InMemoryPrismaService {
   readonly widget = {
     findFirst: async (args: {
       where: {
-        workspaceId: string;
+        workspaceId?: string;
         slug?: string;
         id?: string;
+        status?: WidgetStatus;
         deletedAt?: null;
       };
     }): Promise<WidgetRow | null> => {
       for (const w of this.widgets.values()) {
-        if (w.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.workspaceId && w.workspaceId !== args.where.workspaceId) continue;
         if (args.where.slug && w.slug !== args.where.slug) continue;
         if (args.where.id && w.id !== args.where.id) continue;
+        if (args.where.status && w.status !== args.where.status) continue;
         if (args.where.deletedAt === null && w.deletedAt !== null) continue;
         return w;
       }
       return null;
     },
     create: async (args: {
-      data: Omit<WidgetRow, 'createdAt' | 'updatedAt' | 'deletedAt'> & {
+      data: Omit<
+        WidgetRow,
+        | 'createdAt'
+        | 'updatedAt'
+        | 'deletedAt'
+        | 'publishedVersionId'
+        | 'allowedEmbedOrigins'
+      > & {
         deletedAt?: Date | null;
+        publishedVersionId?: string | null;
+        allowedEmbedOrigins?: string[];
       };
     }): Promise<WidgetRow> => {
       for (const w of this.widgets.values()) {
@@ -656,6 +705,8 @@ export class InMemoryPrismaService {
       const now = this.nextTimestamp();
       const created: WidgetRow = {
         ...args.data,
+        publishedVersionId: args.data.publishedVersionId ?? null,
+        allowedEmbedOrigins: args.data.allowedEmbedOrigins ?? [],
         deletedAt: args.data.deletedAt ?? null,
         createdAt: now,
         updatedAt: now,
@@ -668,6 +719,8 @@ export class InMemoryPrismaService {
       data: {
         name?: string;
         status?: WidgetStatus;
+        publishedVersionId?: string | null;
+        allowedEmbedOrigins?: string[];
         config?: Record<string, unknown>;
         deletedAt?: Date | null;
         revision: { increment: number };
@@ -685,6 +738,12 @@ export class InMemoryPrismaService {
         ...row,
         name: args.data.name ?? row.name,
         status: args.data.status ?? row.status,
+        publishedVersionId:
+          args.data.publishedVersionId !== undefined
+            ? args.data.publishedVersionId
+            : row.publishedVersionId,
+        allowedEmbedOrigins:
+          args.data.allowedEmbedOrigins ?? row.allowedEmbedOrigins,
         config: args.data.config ?? row.config,
         deletedAt:
           args.data.deletedAt !== undefined
@@ -754,14 +813,33 @@ export class InMemoryPrismaService {
 
   readonly widgetVersion = {
     create: async (args: {
-      data: Omit<WidgetVersionRow, 'createdAt'>;
+      data: Omit<
+        WidgetVersionRow,
+        'createdAt' | 'approvedByUserId' | 'approvedAt' | 'publishedAt'
+      > & {
+        approvedByUserId?: string | null;
+        approvedAt?: Date | null;
+        publishedAt?: Date | null;
+      };
     }): Promise<WidgetVersionRow> => {
       const created: WidgetVersionRow = {
         ...args.data,
+        approvedByUserId: args.data.approvedByUserId ?? null,
+        approvedAt: args.data.approvedAt ?? null,
+        publishedAt: args.data.publishedAt ?? null,
         createdAt: this.nextTimestamp(),
       };
       this.widgetVersions.set(created.id, created);
       return created;
+    },
+    findFirst: async (args: {
+      where: { id: string; workspaceId?: string; widgetId?: string };
+    }): Promise<WidgetVersionRow | null> => {
+      const v = this.widgetVersions.get(args.where.id);
+      if (!v) return null;
+      if (args.where.workspaceId && v.workspaceId !== args.where.workspaceId) return null;
+      if (args.where.widgetId && v.widgetId !== args.where.widgetId) return null;
+      return v;
     },
     findMany: async (args: {
       where: { workspaceId: string; widgetId: string };
@@ -774,6 +852,130 @@ export class InMemoryPrismaService {
             v.widgetId === args.where.widgetId,
         )
         .sort((a, b) => b.versionNumber - a.versionNumber);
+    },
+    updateMany: async (args: {
+      where: {
+        id?: string;
+        workspaceId: string;
+        widgetId?: string;
+        status?: string;
+      };
+      data: {
+        status?: string;
+        approvedByUserId?: string | null;
+        approvedAt?: Date | null;
+        publishedAt?: Date | null;
+      };
+    }): Promise<{ count: number }> => {
+      let count = 0;
+      for (const [id, v] of this.widgetVersions.entries()) {
+        if (v.workspaceId !== args.where.workspaceId) continue;
+        if (args.where.id && v.id !== args.where.id) continue;
+        if (args.where.widgetId && v.widgetId !== args.where.widgetId) continue;
+        if (args.where.status && v.status !== args.where.status) continue;
+        this.widgetVersions.set(id, {
+          ...v,
+          status: args.data.status ?? v.status,
+          approvedByUserId:
+            args.data.approvedByUserId !== undefined
+              ? args.data.approvedByUserId
+              : v.approvedByUserId,
+          approvedAt:
+            args.data.approvedAt !== undefined
+              ? args.data.approvedAt
+              : v.approvedAt,
+          publishedAt:
+            args.data.publishedAt !== undefined
+              ? args.data.publishedAt
+              : v.publishedAt,
+        });
+        count += 1;
+      }
+      return { count };
+    },
+  };
+
+  readonly previewToken = {
+    create: async (args: {
+      data: Omit<PreviewTokenRow, 'createdAt'>;
+    }): Promise<PreviewTokenRow> => {
+      const created: PreviewTokenRow = {
+        ...args.data,
+        createdAt: this.nextTimestamp(),
+      };
+      this.previewTokens.set(created.id, created);
+      return created;
+    },
+    findUnique: async (args: {
+      where: { tokenHash: string };
+    }): Promise<PreviewTokenRow | null> => {
+      for (const t of this.previewTokens.values()) {
+        if (t.tokenHash === args.where.tokenHash) return t;
+      }
+      return null;
+    },
+    updateMany: async (args: {
+      where: { id: string; workspaceId: string };
+      data: { revokedAt: Date | null };
+    }): Promise<{ count: number }> => {
+      const t = this.previewTokens.get(args.where.id);
+      if (!t || t.workspaceId !== args.where.workspaceId) return { count: 0 };
+      this.previewTokens.set(t.id, { ...t, revokedAt: args.data.revokedAt });
+      return { count: 1 };
+    },
+  };
+
+  readonly clientApprovalRequest = {
+    create: async (args: {
+      data: Omit<ClientApprovalRequestRow, 'createdAt'>;
+    }): Promise<ClientApprovalRequestRow> => {
+      const created: ClientApprovalRequestRow = {
+        ...args.data,
+        createdAt: this.nextTimestamp(),
+      };
+      this.clientApprovalRequests.set(created.id, created);
+      return created;
+    },
+    findUnique: async (args: {
+      where: { tokenHash: string };
+    }): Promise<ClientApprovalRequestRow | null> => {
+      for (const req of this.clientApprovalRequests.values()) {
+        if (req.tokenHash === args.where.tokenHash) return req;
+      }
+      return null;
+    },
+    updateMany: async (args: {
+      where: { id: string; workspaceId?: string; status?: string };
+      data: {
+        status?: string;
+        acceptedByEmail?: string | null;
+        acceptedAt?: Date | null;
+        notes?: string | null;
+        revokedAt?: Date | null;
+      };
+    }): Promise<{ count: number }> => {
+      const req = this.clientApprovalRequests.get(args.where.id);
+      if (!req) return { count: 0 };
+      if (args.where.workspaceId && req.workspaceId !== args.where.workspaceId) return { count: 0 };
+      if (args.where.status && req.status !== args.where.status) return { count: 0 };
+      this.clientApprovalRequests.set(req.id, {
+        ...req,
+        status: args.data.status ?? req.status,
+        acceptedByEmail:
+          args.data.acceptedByEmail !== undefined
+            ? args.data.acceptedByEmail
+            : req.acceptedByEmail,
+        acceptedAt:
+          args.data.acceptedAt !== undefined
+            ? args.data.acceptedAt
+            : req.acceptedAt,
+        notes: args.data.notes !== undefined ? args.data.notes : req.notes,
+        revokedAt:
+          args.data.revokedAt !== undefined
+            ? args.data.revokedAt
+            : req.revokedAt,
+      });
+      return { count: 1 };
     },
   };
 

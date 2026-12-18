@@ -671,3 +671,97 @@ export interface ConfirmRatesResponseDto {
   diff: RateCardDiffDto | null;
   reviewedDraftWidget: WidgetDetailDto | null;
 }
+
+export const PublishWidgetSchema = z
+  .object({
+    versionId: UuidSchema,
+    allowedEmbedOrigins: z.array(z.string().url().max(200)).max(20).optional(),
+  })
+  .strict();
+export type PublishWidgetInput = z.infer<typeof PublishWidgetSchema>;
+
+export const RollbackWidgetSchema = z
+  .object({
+    targetVersionId: UuidSchema,
+  })
+  .strict();
+export type RollbackWidgetInput = z.infer<typeof RollbackWidgetSchema>;
+
+export const CreatePreviewTokenSchema = z
+  .object({
+    versionId: UuidSchema,
+    expiresInHours: z.coerce.number().int().min(1).max(720).default(72),
+  })
+  .strict();
+export type CreatePreviewTokenInput = z.infer<typeof CreatePreviewTokenSchema>;
+
+export const CreateClientApprovalSchema = z
+  .object({
+    versionId: UuidSchema,
+    invitedEmail: z.string().trim().email().max(254),
+    termsVersion: z.string().trim().min(1).max(40).default('2026-12-v1'),
+    expiresInHours: z.coerce.number().int().min(1).max(720).default(168),
+  })
+  .strict();
+export type CreateClientApprovalInput = z.infer<typeof CreateClientApprovalSchema>;
+
+export const SubmitClientApprovalSchema = z
+  .object({
+    email: z.string().trim().email().max(254),
+    decision: z.enum(['approved', 'declined']),
+    termsAccepted: z.literal(true),
+    notes: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type SubmitClientApprovalInput = z.infer<typeof SubmitClientApprovalSchema>;
+
+export interface DistributionConfigDto {
+  widgetId: string;
+  slug: string;
+  publishedVersionId: string;
+  versionNumber: number;
+  versionChecksum: string;
+  publicUrl: string;
+  qrDestinationUrl: string;
+  embedScript: string;
+  iframeCode: string;
+  allowedEmbedOrigins: string[];
+}
+
+export interface PublicWidgetProjectionDto {
+  slug: string;
+  name: string;
+  versionNumber: number;
+  versionChecksum: string;
+  isPreview: boolean;
+  config: Record<string, unknown>;
+}
+
+export interface PreviewTokenCreatedDto {
+  id: string;
+  widgetId: string;
+  versionId: string;
+  token: string;
+  previewUrl: string;
+  expiresAt: string;
+}
+
+export interface ClientApprovalPublicDto {
+  id: string;
+  widgetName: string;
+  versionNumber: number;
+  versionChecksum: string;
+  invitedEmail: string;
+  status: string;
+  termsVersion: string;
+  canPublish: false;
+  acceptedByEmail: string | null;
+  acceptedAt: string | null;
+  expiresAt: string;
+  config: Record<string, unknown>;
+}
+
+export interface ClientApprovalCreatedDto extends ClientApprovalPublicDto {
+  token: string;
+  approvalUrl: string;
+}

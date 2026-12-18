@@ -137,14 +137,14 @@ Enable natural-language tool generation, PDF/Excel/CSV rate-card extraction and 
 
 Freeze immutable versions, enforce business approval and expose allowlisted public projections.
 
-- [ ] Pre-publish schema, rule and fixture validation
-- [ ] Business approval endpoint (`POST .../versions/:versionId/approve`) recording approver identity, timestamp and checksum
-- [ ] Publish, unpublish and rollback endpoints with concurrency/race protection (only one active published version per slug)
-- [ ] Allowlisted public projection endpoint (`GET /public/widgets/:slug`) stripping all private workspace/draft metadata
-- [ ] Expiring & revocable secure preview link tokens (`preview_tokens`)
-- [ ] Shareable client approval workflow (FR-17 — expiring invite, exact checksum, identity/consent evidence; client cannot publish)
-- [ ] Embed host/CSP headers (`frame-ancestors`), `<script>` loader config and QR short-link/destination lifecycle
-- [ ] Phase verification and handoff
+- [x] Pre-publish schema, rule and fixture validation (`assertVersionValidForPublish`)
+- [x] Business approval endpoint (`POST .../versions/:versionId/approve`) recording approver identity, timestamp and checksum (`owner`/`admin` only)
+- [x] Publish, unpublish and rollback endpoints with `If-Match` concurrency/race protection (only one active published version per slug)
+- [x] Allowlisted public projection endpoint (`GET /public/widgets/:slug`) stripping all private workspace/draft metadata
+- [x] Expiring & revocable secure preview link tokens (`preview_tokens`, `POST .../preview-links`, `DELETE .../preview-links/:tokenId`, `GET /public/previews/:token`)
+- [x] Shareable client approval workflow (FR-17 — expiring invite, exact checksum, identity/consent evidence; `canPublish: false`)
+- [x] Embed host/CSP headers (`frame-ancestors`), `<script>`/`<iframe>` loader config and QR destination URL lifecycle
+- [ ] Phase verification and handoff (live PostgreSQL & Studio UI-09 integration pending)
 
 ---
 

@@ -17,11 +17,12 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     defaultCurrency: 'USD',
     pricingModels: ['per_unit', 'tiered'],
     defaultConfig: {
+      schemaVersion: '1.0',
       fields: [
         { id: 'quantity', label: 'Quantity (copies)', type: 'number', min: 1, defaultValue: 100 },
         { id: 'setupFee', label: 'Include express setup', type: 'boolean', defaultValue: false },
       ],
-      pricing: { unitRate: 0.2, setupFee: 10 },
+      pricing: { mode: 'per_unit', unitFieldId: 'quantity', unitRate: 0.2, baseFee: 10 },
     },
   },
   {
@@ -35,11 +36,16 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     defaultCurrency: 'PKR',
     pricingModels: ['per_unit', 'package'],
     defaultConfig: {
+      schemaVersion: '1.0',
       fields: [
         { id: 'monthlyBill', label: 'Monthly electricity bill', type: 'number', min: 1000, defaultValue: 35000 },
         { id: 'backupRequired', label: 'Include battery backup', type: 'boolean', defaultValue: true },
       ],
-      pricing: { pricePerKw: 150000, batteryPackageFee: 250000 },
+      pricing: {
+        mode: 'formula',
+        formula: 'max(3, ceil(monthlyBill / 10000)) * 150000 + if(backupRequired, 250000, 0)',
+        decimals: 0,
+      },
     },
   },
   {
@@ -53,11 +59,12 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     defaultCurrency: 'PKR',
     pricingModels: ['per_unit', 'package'],
     defaultConfig: {
+      schemaVersion: '1.0',
       fields: [
         { id: 'guests', label: 'Guest count', type: 'number', min: 10, defaultValue: 200 },
         { id: 'includeVenue', label: 'Include marquee hall', type: 'boolean', defaultValue: true },
       ],
-      pricing: { perGuestRate: 2500, venueFee: 150000 },
+      pricing: { mode: 'per_unit', unitFieldId: 'guests', unitRate: 2500, baseFee: 150000 },
     },
   },
   {
@@ -71,10 +78,11 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     defaultCurrency: 'USD',
     pricingModels: ['per_unit', 'tiered'],
     defaultConfig: {
+      schemaVersion: '1.0',
       fields: [
         { id: 'weightKg', label: 'Package weight (kg)', type: 'number', min: 1, defaultValue: 5 },
       ],
-      pricing: { ratePerKg: 5, handlingFee: 3 },
+      pricing: { mode: 'per_unit', unitFieldId: 'weightKg', unitRate: 5, baseFee: 3 },
     },
   },
   {
@@ -88,10 +96,11 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     defaultCurrency: 'USD',
     pricingModels: ['package'],
     defaultConfig: {
+      schemaVersion: '1.0',
       fields: [
         { id: 'budget', label: 'Target budget', type: 'number', min: 1, defaultValue: 100 },
       ],
-      pricing: { premiumThreshold: 100 },
+      pricing: { mode: 'package', unitFieldId: 'budget', unitRate: 1, baseFee: 0 },
     },
   },
   {
@@ -105,10 +114,11 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     defaultCurrency: 'USD',
     pricingModels: ['per_unit', 'package'],
     defaultConfig: {
+      schemaVersion: '1.0',
       fields: [
         { id: 'items', label: 'Order quantity', type: 'number', min: 1, defaultValue: 10 },
       ],
-      pricing: { minimumItems: 10 },
+      pricing: { mode: 'package', unitFieldId: 'items', unitRate: 0, baseFee: 0 },
     },
   },
 ];

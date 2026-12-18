@@ -5,6 +5,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PublishingModule } from './publishing/publishing.module';
 import { WidgetsModule } from './widgets/widgets.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
@@ -16,6 +17,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     DashboardModule,
     DiscoveryModule,
     HealthModule,
+    PublishingModule,
     WidgetsModule,
     WorkspacesModule,
   ],
