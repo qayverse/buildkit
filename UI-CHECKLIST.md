@@ -194,26 +194,32 @@ UI-06 follow-up rejects malformed field entries and prevents builder changes tha
 
 Test hostile files, uncertain values, stale changes, cancellation, quotas and provider failures. Preserve published prices.
 
-- [ ] AI creation assistant
-- [ ] Natural-language editing
-- [ ] AI clarification questions
-- [ ] Formula suggestions
-- [ ] Generated configuration review
-- [ ] Accept and reject proposed changes
-- [ ] AI generation progress
-- [ ] Error and retry experience
-- [ ] AI usage and credit limits
-- [ ] PDF, Excel and CSV upload including menus, catalogues and rate cards
-- [ ] File drag and drop
-- [ ] Processing progress
-- [ ] Extracted data review
-- [ ] Source comparison
-- [ ] Data correction
-- [ ] Rate-card library
-- [ ] Rate-card version history
-- [ ] Rate change detection (FR-20)
-- [ ] Approval and affected widgets review
-- [ ] Phase verification and handoff
+- [x] AI creation assistant UI
+- [x] Natural-language editing request UI
+- [x] AI clarification questions
+- [x] Formula suggestion request UI
+- [x] Generated configuration review
+- [x] Accept and reject proposed changes
+- [x] AI generation progress
+- [x] Error and retry experience
+- [ ] Live AI usage and credit limits
+- [x] CSV upload, validation and review
+- [ ] PDF and Excel extraction including menus and catalogues
+- [x] File drag and drop
+- [x] Processing progress
+- [x] Extracted data review
+- [x] Source comparison
+- [x] Data correction
+- [x] Rate-card library
+- [x] Rate-card version history
+- [x] Rate change detection (FR-20)
+- [x] Approval and affected widgets review
+- [x] Local UI verification and handoff
+- [ ] Connected AI generation and document extraction verification
+
+Open Workspace resources from the dashboard. CSV imports use the existing bounded parser and require explicit rate approval. Libraries retain up to 30 cards and 20 versions per card. Linking and updating eligible drafts is an atomic local workspace save, with stale-tab recovery from the shared workspace hook. Archived tools, rules-driven prices, currency mismatches and removed rows require individual review.
+
+The AI request UI supports clarification, proposal review, rejection, quota/error feedback and cancellation. The unconfigured local endpoint returns 503. Provider-response tests use controlled fixtures and do not verify a live model. PDF/XLSX extraction, hosted approval authority, account credit balances and backend persistence remain deferred with API integration.
 
 ## UI-09 · Review and publishing
 

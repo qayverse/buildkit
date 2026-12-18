@@ -29,11 +29,14 @@ export function cents(value: string): bigint {
 }
 export function validate(r: Rules, d: Document): string {
   if (
+    !r ||
     r.version !== 1 ||
     !Array.isArray(r.prices) ||
     !Array.isArray(r.visibility) ||
     r.prices.length > 100 ||
-    r.visibility.length > 40
+    r.visibility.length > 40 ||
+    r.visibility.some((v) => !v || !v.when) ||
+    r.prices.some((p) => !p || !p.when)
   )
     return "Invalid rule document.";
   const field = (id: string) => d.fields.find((f) => f.id === id);

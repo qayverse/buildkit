@@ -1,4 +1,5 @@
 "use client";
+import { RateBinding } from "../../resources/binding";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -131,6 +132,7 @@ export default function Detail() {
         </div>
       </div>
       <section className="panel lib-card">
+        <RateBinding tool={tool} data={data} save={save} />
         <h2>Version history</h2>
         {tool.history?.length ? (
           <ol>

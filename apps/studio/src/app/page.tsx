@@ -148,6 +148,7 @@ export default function Dashboard() {
   const nav = (
     <>
       <Brand />
+      <Link href="/resources">AI, documents &amp; rates</Link>
       <a
         className="workspace"
         href="/workspaces"
