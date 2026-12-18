@@ -222,14 +222,23 @@ Provide minimum internal admin controls, observability and abuse/suspension tool
 
 Verify the complete backend against live dependencies, security invariants and performance budgets.
 
-- [ ] End-to-end authenticated owner + public customer journeys verified between `apps/studio` and `apps/api`
-- [ ] Real PostgreSQL + RLS + two-tenant isolation denial tests passing
-- [ ] Numerical boundary, decimal rounding and browser/server parity tests passing
-- [ ] Concurrency, `ETag` conflict, publish race, duplicate submission and queue retry/cancel tests passing
-- [ ] Rate-limit overload (`429`) and Redis-outage fail-closed tests passing
-- [ ] Security audit, dependency scan, secret hygiene and backup/restore rehearsal completed
-- [ ] Measured performance budgets (API p95 latency, public evaluate latency, DB query bounds) recorded
-- [ ] CI pipeline green and release evidence signed off
+- [x] Local end-to-end authenticated owner + public customer journeys verified between `apps/studio` and `apps/api`
+- [x] Local real PostgreSQL + RLS + two-tenant isolation denial tests passing
+- [x] Numerical boundary, decimal rounding and browser/server parity tests passing
+- [x] Local concurrency, `ETag` conflict, publish race, duplicate submission and queue retry/cancel tests passing
+- [x] Local rate-limit overload (`429`) and Redis-outage fail-closed tests passing
+- [x] Local security review, production dependency audit, secret scan and backup/restore rehearsal completed
+- [x] Measured local API/public-evaluation p95 and query-count baselines recorded (production load remains pending)
+- [ ] Remote CI green and owner release sign-off (local workflow/gates are implemented; awaits owner push and hosted verification)
+
+### BE-15 local evidence and pending release gates
+
+- Final controlled service suite: **99 passed / 25 files**, with the three performance cases intentionally run separately; then **3/3 measured performance cases passed**. Initial worker contention/timeouts were reproduced and resolved by pausing the competing normal worker and serializing checks; no feature assertions or existing timeouts were relaxed. See [local release record](docs/releases/BE15-LOCAL.md).
+- Local loopback HTTP p95, 30 samples after three warmups per endpoint: overview **49.30 ms**, public projection **41.82 ms**, public calculation **108.90 ms**, against the proposed 500 ms target. Maximum query events including transaction/setup statements: **64 / 12 / 8** respectively. [Measurement details](docs/releases/BE15-PERFORMANCE.json). These are not production load/SLO results.
+- Backup/restore: PostgreSQL 17.9 archive restored into a unique scratch database; all **38 table counts** matched, **33 RLS-enabled tables** restored, context-free restricted reads denied and scoped owner read succeeded. Existing 22-migration rollback rehearsal passed again. Original DB preserved.
+- Production dependency advisory audit: **0 reported advisories / 452 production dependencies** at run time. Pinned Gitleaks history scan: 48 commits scanned, no findings after the documented exact empty-setting false positive. Final staged-change hygiene is checked before commit.
+- Owner publishing and an independent public share/embed/review runtime are connected; the actual anonymous customer submission, lost-response retry, receipt and owner CRM journey passed against signed local auth and real PostgreSQL. All 9 source connected journeys passed (2.0 minutes); 9 targeted UI/security regressions passed (12.6 seconds). Final merged acceptance references follow on completion.
+- Hosted Supabase/Auth/Storage/Resend/Polar, hosted ingress, production load/availability, container image scanning, remote CI execution and existing manual screen-reader checks remain pending. Main merge and all deployments require the owner instruction.
 
 ## Backend audit and integration sequence
 
@@ -307,3 +316,6 @@ Backend full local suite: 96 tests / 24 files passed (317.33 seconds); final foc
 - Backend evidence: 96 tests / 24 files passed; final focused checks: 11 tests / 3 files passed. Source browser acceptance passed; all 3 existing UI-14 regressions passed, including axe and 320px layout. Actual mobile overflow found during acceptance was fixed and retested without weakening assertions or increasing timeouts. All 22 migrations passed the isolated rollback rehearsal. Changed-file credential-pattern scan and final diff checks passed.
 - Local API health returned 200 and the restricted delivery worker was restored. Existing premium components/styles were reused; no dependencies or infrastructure providers were added. Snapshot/query/job bounds and connection cleanup are documented; no production latency or bundle-budget claim is made.
 - Hosted Supabase MFA enrollment/challenge, actual hosted provider verification and prior hosted/manual screen-reader deferrals remain pending. Local signed fixtures are not hosted MFA verification. BE-15 is not started; no push was made.
+
+
+BE-15 source acceptance: API and Studio lint/types/build, 99 service regressions, 3 per-endpoint performance cases, 9 connected journeys, 9 targeted UI/security cases, dependency audit, Git-history/staged Gitleaks checks, 38-table backup/restore and 22-migration rollback passed. No hosted services were provisioned or tested and no main merge/push/deployment was performed. Combined development handoff remains pending the merged smoke below.

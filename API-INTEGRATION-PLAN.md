@@ -138,3 +138,8 @@ Owner-authorized administration connects existing UI-14 through the authenticate
 
 
 INT-10 local acceptance is complete: backend `ba00963` and frontend `1f134d2` merged into development (`16912a3`); merged Prisma generation, API/Studio production builds and the signed-auth admin browser journey passed (1 test, 16.2 seconds). Root checklist records 96 backend regressions, 11 focused checks, 3 admin UI regressions and 22-migration rollback evidence. Local API/worker restored. Existing hosted/manual deferrals remain pending. Stop here: INT-11 / BE-15 is not started. Owner handles pushes.
+
+
+### INT-11 / BE-15 local release verification
+
+The owner authorized local BE-15 only, with hosted checks pending and no main merge/deployment. Reused existing real-service and signed-auth browser suites; closed owner publication/BFF and public share/embed/secure-review gaps, fixed Supabase key-header compatibility, removed the unbounded process-local submission bucket and recorded actual query/latency/runtime-size evidence. Backend final run passed 99 service cases plus all 3 isolated performance cases. Local dump/restore and migration rollback passed; dependency/history-secret checks are recorded in the release record. Final frontend and combined development acceptance follow below when complete. Remote CI and hosted release approval are not claimed.

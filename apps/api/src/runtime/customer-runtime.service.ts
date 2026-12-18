@@ -1,8 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  HttpException,
-  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
@@ -44,36 +42,63 @@ function toBreakdown(value: unknown): { label: string; amount: number }[] {
     : [];
 }
 
+export function evaluateWithAddons(params: {
+  config: Record<string, unknown>;
+  inputs: Record<string, unknown>;
+  acceptedAddonIds: string[];
+  declinedAddonIds: string[];
+}) {
+  const rulesConfig = params.config as unknown as RulesWidgetConfig;
+  const baseEval = evaluateWidgetRules(rulesConfig, params.inputs);
+  const decimals = rulesConfig.pricing?.decimals ?? 2;
+  const rounding = rulesConfig.pricing?.roundingMode ?? "half_up";
+
+  const acceptedSet = new Set(params.acceptedAddonIds);
+  const declinedSet = new Set(params.declinedAddonIds);
+
+  // Separate FR-19 add-on rules from base total so add-ons are only charged if accepted and not declined
+  let adjustedTotal = baseEval.total;
+  const adjustedBreakdown = [...baseEval.breakdown];
+  const addonOffers: AddonOfferDto[] = [];
+
+  for (const d of baseEval.decisions) {
+    if (d.outcomeType !== "addon") continue;
+    const accepted = acceptedSet.has(d.id) && !declinedSet.has(d.id);
+    const declined = declinedSet.has(d.id);
+
+    // evaluateWidgetRules already added d.priceDelta when condition matched; remove if not accepted
+    if (!accepted && d.priceDelta !== 0) {
+      adjustedTotal = roundDecimal(
+        addMoney(adjustedTotal, -d.priceDelta, decimals),
+        decimals,
+        rounding,
+      );
+      const idx = adjustedBreakdown.findIndex((b) => b.label === d.label);
+      if (idx >= 0) adjustedBreakdown.splice(idx, 1);
+    }
+
+    addonOffers.push({
+      id: d.id,
+      label: d.label,
+      explanation: d.explanation,
+      priceDelta: d.priceDelta,
+      accepted,
+      declined,
+    });
+  }
+
+  return {
+    ...baseEval,
+    subtotal: adjustedTotal,
+    total: adjustedTotal,
+    breakdown: adjustedBreakdown,
+    addonOffers,
+  };
+}
+
 @Injectable()
 export class CustomerRuntimeService {
-  private readonly submissionRateBuckets = new Map<string, number[]>();
-
-  constructor(
-    @Inject(PrismaService)
-    private readonly prisma: PrismaService,
-  ) {}
-
-  private enforceSubmissionRateLimit(slug: string, clientIp: string): void {
-    const key = `${slug}:${clientIp}`;
-    const now = Date.now();
-    const windowMs = 60_000;
-    const maxRequests = 15;
-
-    const history = (this.submissionRateBuckets.get(key) ?? []).filter(
-      (ts) => now - ts < windowMs,
-    );
-    if (history.length >= maxRequests) {
-      throw new HttpException(
-        {
-          code: "RATE_LIMIT_EXCEEDED",
-          message: "Too many submissions. Please wait a minute and try again.",
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    history.push(now);
-    this.submissionRateBuckets.set(key, history);
-  }
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   private async loadPublishedWidgetAndVersion(slug: string) {
     const widget = await this.prisma.widget.findFirst({
@@ -103,60 +128,6 @@ export class CustomerRuntimeService {
     return { widget, version };
   }
 
-  private evaluateWithAddons(params: {
-    config: Record<string, unknown>;
-    inputs: Record<string, unknown>;
-    acceptedAddonIds: string[];
-    declinedAddonIds: string[];
-  }) {
-    const rulesConfig = params.config as unknown as RulesWidgetConfig;
-    const baseEval = evaluateWidgetRules(rulesConfig, params.inputs);
-    const decimals = rulesConfig.pricing?.decimals ?? 2;
-    const rounding = rulesConfig.pricing?.roundingMode ?? "half_up";
-
-    const acceptedSet = new Set(params.acceptedAddonIds);
-    const declinedSet = new Set(params.declinedAddonIds);
-
-    // Separate FR-19 add-on rules from base total so add-ons are only charged if accepted and not declined
-    let adjustedTotal = baseEval.total;
-    const adjustedBreakdown = [...baseEval.breakdown];
-    const addonOffers: AddonOfferDto[] = [];
-
-    for (const d of baseEval.decisions) {
-      if (d.outcomeType !== "addon") continue;
-      const accepted = acceptedSet.has(d.id) && !declinedSet.has(d.id);
-      const declined = declinedSet.has(d.id);
-
-      // evaluateWidgetRules already added d.priceDelta when condition matched; remove if not accepted
-      if (!accepted && d.priceDelta !== 0) {
-        adjustedTotal = roundDecimal(
-          addMoney(adjustedTotal, -d.priceDelta, decimals),
-          decimals,
-          rounding,
-        );
-        const idx = adjustedBreakdown.findIndex((b) => b.label === d.label);
-        if (idx >= 0) adjustedBreakdown.splice(idx, 1);
-      }
-
-      addonOffers.push({
-        id: d.id,
-        label: d.label,
-        explanation: d.explanation,
-        priceDelta: d.priceDelta,
-        accepted,
-        declined,
-      });
-    }
-
-    return {
-      ...baseEval,
-      subtotal: adjustedTotal,
-      total: adjustedTotal,
-      breakdown: adjustedBreakdown,
-      addonOffers,
-    };
-  }
-
   async evaluatePublicWidget(
     slug: string,
     input: PublicEvaluateInput,
@@ -181,23 +152,24 @@ export class CustomerRuntimeService {
         : "en");
     const localeContract = getLocaleContract(locale);
 
-    const evaluated = this.evaluateWithAddons({
+    const evaluated = evaluateWithAddons({
       config,
       inputs: input.inputs,
       acceptedAddonIds: input.acceptedAddonIds,
       declinedAddonIds: input.declinedAddonIds,
     });
 
-    await this.prisma.analyticsEvent.createMany({
-      data: [
-        {
-          id: randomUUID(),
-          workspaceId: widget.workspaceId,
-          widgetId: widget.id,
-          eventType: "calculate",
-        },
-      ],
-    });
+    if (input.recordAnalytics)
+      await this.prisma.analyticsEvent.createMany({
+        data: [
+          {
+            id: randomUUID(),
+            workspaceId: widget.workspaceId,
+            widgetId: widget.id,
+            eventType: "calculate",
+          },
+        ],
+      });
 
     return {
       slug: widget.slug,
@@ -254,7 +226,7 @@ export class CustomerRuntimeService {
       });
     }
 
-    this.enforceSubmissionRateLimit(slug, clientIp);
+    void clientIp; // DistributedRateGuard enforces the shared public submission bucket.
 
     const { widget, version } = await this.loadPublishedWidgetAndVersion(slug);
 
@@ -315,7 +287,7 @@ export class CustomerRuntimeService {
     }
 
     // Authoritative server-side recalculation
-    const evaluated = this.evaluateWithAddons({
+    const evaluated = evaluateWithAddons({
       config,
       inputs: input.inputs,
       acceptedAddonIds: input.acceptedAddonIds,

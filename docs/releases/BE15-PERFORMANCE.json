@@ -1,0 +1,31 @@
+{
+  "environment": "isolated loopback HTTP, PostgreSQL 17, Redis; single caller; 3 warmups then 30 samples per endpoint",
+  "results": [
+    {
+      "endpoint": "workspace overview",
+      "samples": 30,
+      "p50ms": 33.37,
+      "p95ms": 49.3,
+      "maxQueries": 64,
+      "maxQueriesIncludesTransactions": true
+    },
+    {
+      "endpoint": "public projection",
+      "samples": 30,
+      "p50ms": 26.94,
+      "p95ms": 41.82,
+      "maxQueries": 12,
+      "maxQueriesIncludesTransactions": true
+    },
+    {
+      "endpoint": "public evaluate",
+      "samples": 30,
+      "p50ms": 46.17,
+      "p95ms": 108.9,
+      "maxQueries": 8,
+      "maxQueriesIncludesTransactions": true
+    }
+  ],
+  "proposedP95BudgetMs": 500,
+  "notProductionLoadEvidence": true
+}

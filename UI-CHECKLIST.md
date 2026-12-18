@@ -373,3 +373,15 @@ Final combined development verification follows in BACKEND-CHECKLIST.md. BE-15 i
 
 
 BE-14 combined development acceptance passed on `16912a3`: backend `ba00963`, frontend `1f134d2`, merged production builds and connected admin browser journey (1 passed, 16.2 seconds). Existing admin UI tests include axe and responsive checks; long real IDs/health tables are contained at 390px. Hosted MFA/provider and prior manual checks remain pending. BE-15 is not started.
+
+
+## UI-15 / BE-15 connected local release verification
+
+- [x] Owner review/approval, version publication, rollback/unpublish, distribution links and expiring private review connect to authenticated backend APIs. New draft edits require a saved checkpoint for version publication.
+- [x] Independent public /w/:slug, safe iframe loader and private /preview/:token renderer use authoritative server calculations. Customer consent, stable retry payload/key, stale-version/reload handling, real receipts and owner CRM persistence are verified.
+- [x] All 9 signed-auth connected journeys passed against real local PostgreSQL/API (2.0 minutes); 9 targeted UI/security regressions passed (12.6 seconds), including malformed configs, XSS escaping/private-data exclusion, private-review isolation, RTL, publishing and customer flows.
+- [x] Local public customer journey includes axe, 390px layout and a lost server-response retry without duplicate inquiry. Existing narrow RTL/legacy publishing/customer UI regressions are retained.
+- [x] Frontend lint/types/production build passed. Standalone public scripts total 4892 gzip bytes (level 9), below the proposed 150000-byte JS budget; initial baseline and >10% growth check are recorded in docs/testing/public-runtime-baseline.json.
+- [ ] Existing manual screen-reader and hosted/provider/remote CI verification remain deferred. No production SLO or deployment claim.
+
+Final combined development references follow in BACKEND-CHECKLIST.md. Main merge and deployment remain explicitly owner-controlled.

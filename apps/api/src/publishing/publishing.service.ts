@@ -1,3 +1,9 @@
+import { evaluateWithAddons } from "../runtime/customer-runtime.service";
+import { getLocaleContract } from "../runtime/locale-contract";
+import type {
+  PublicEvaluateInput,
+  PublicEvaluationResponseDto,
+} from "../common/contracts";
 import { EntitlementsService } from "../billing/entitlements.service";
 import {
   BadRequestException,
@@ -49,7 +55,20 @@ function toRecord(value: unknown): Record<string, unknown> {
 
 function toOriginList(value: unknown): string[] {
   return Array.isArray(value)
-    ? value.filter((v): v is string => typeof v === "string")
+    ? value.filter((v): v is string => {
+        if (typeof v !== "string") return false;
+        try {
+          const url = new URL(v);
+          return (
+            url.origin === v &&
+            (url.protocol === "https:" ||
+              (url.protocol === "http:" &&
+                ["localhost", "127.0.0.1"].includes(url.hostname)))
+          );
+        } catch {
+          return false;
+        }
+      })
     : [];
 }
 
@@ -71,9 +90,10 @@ export class PublishingService {
     allowedEmbedOrigins: string[];
   }): DistributionConfigDto {
     const publicBase =
-      process.env.PUBLIC_WIDGET_ORIGIN ?? "https://app.buildkit.local";
-    const cdnBase =
-      process.env.PUBLIC_CDN_ORIGIN ?? "https://cdn.buildkit.local";
+      process.env.PUBLIC_WIDGET_ORIGIN ||
+      process.env.STUDIO_ORIGIN ||
+      "https://app.buildkit.local";
+    const cdnBase = process.env.PUBLIC_CDN_ORIGIN || publicBase;
     const publicUrl = `${publicBase}/w/${params.slug}`;
     return {
       widgetId: params.widgetId,
@@ -83,7 +103,7 @@ export class PublishingService {
       versionChecksum: params.checksum,
       publicUrl,
       qrDestinationUrl: `${publicUrl}?src=qr&v=${params.versionNumber}`,
-      embedScript: `<script src="${cdnBase}/widget.js" data-slug="${params.slug}" defer></script>`,
+      embedScript: `<script src="${cdnBase}/widget.js" data-slug="${params.slug}" data-widget-origin="${publicBase}" defer></script>`,
       iframeCode: `<iframe src="${publicUrl}?embed=1" title="${params.slug}" style="width:100%;border:0;min-height:520px" loading="lazy"></iframe>`,
       allowedEmbedOrigins: params.allowedEmbedOrigins,
     };
@@ -419,7 +439,9 @@ export class PublishingService {
     });
 
     const base =
-      process.env.PUBLIC_WIDGET_ORIGIN ?? "https://app.buildkit.local";
+      process.env.PUBLIC_WIDGET_ORIGIN ||
+      process.env.STUDIO_ORIGIN ||
+      "https://app.buildkit.local";
     return {
       id,
       widgetId,
@@ -476,7 +498,7 @@ export class PublishingService {
     }
 
     const access = await this.entitlements.read(widget.workspaceId);
-    const publicConfig = {...toRecord(version.config)};
+    const publicConfig = { ...toRecord(version.config) };
     if (!access.limits.brandingRemoval)
       publicConfig.branding = {
         ...toRecord(publicConfig.branding),
@@ -493,6 +515,34 @@ export class PublishingService {
         config: publicConfig,
       },
       allowedEmbedOrigins: toOriginList(widget.allowedEmbedOrigins),
+    };
+  }
+
+  async evaluateSecurePreview(
+    token: string,
+    input: PublicEvaluateInput,
+  ): Promise<PublicEvaluationResponseDto> {
+    const preview = await this.getSecurePreviewByToken(token);
+    if (
+      input.versionChecksum &&
+      input.versionChecksum !== preview.versionChecksum
+    )
+      throw new ConflictException({
+        code: "STALE_WIDGET_VERSION",
+        message: "Reload the review link before continuing.",
+      });
+    const result = evaluateWithAddons({
+      config: preview.config,
+      inputs: input.inputs,
+      acceptedAddonIds: input.acceptedAddonIds,
+      declinedAddonIds: input.declinedAddonIds,
+    });
+    return {
+      ...result,
+      slug: preview.slug,
+      versionNumber: preview.versionNumber,
+      versionChecksum: preview.versionChecksum,
+      localeContract: getLocaleContract(input.locale ?? "en"),
     };
   }
 
@@ -611,7 +661,9 @@ export class PublishingService {
     });
 
     const base =
-      process.env.PUBLIC_WIDGET_ORIGIN ?? "https://app.buildkit.local";
+      process.env.PUBLIC_WIDGET_ORIGIN ||
+      process.env.STUDIO_ORIGIN ||
+      "https://app.buildkit.local";
     return {
       id: created.id,
       widgetName: widget.name,

@@ -1,3 +1,4 @@
+import { supabaseHeaders } from "../infrastructure/supabase-headers";
 import {
   BadRequestException,
   Injectable,
@@ -73,7 +74,7 @@ export class PrivateUploadStore {
       const response = await fetch(config.base + path, {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + config.key,
+          ...supabaseHeaders(config.key),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ upsert: false }),
@@ -126,7 +127,9 @@ export class PrivateUploadStore {
         "/" +
         key,
       {
-        headers: { Authorization: "Bearer " + config.key },
+        headers: {
+          ...supabaseHeaders(config.key),
+        },
         signal: AbortSignal.timeout(15000),
         redirect: "error",
       },
@@ -170,7 +173,9 @@ export class PrivateUploadStore {
         key,
       {
         method: "HEAD",
-        headers: { Authorization: "Bearer " + config.key },
+        headers: {
+          ...supabaseHeaders(config.key),
+        },
         signal: AbortSignal.timeout(10000),
         redirect: "error",
       },
@@ -192,7 +197,7 @@ export class PrivateUploadStore {
       {
         method: "DELETE",
         headers: {
-          Authorization: "Bearer " + config.key,
+          ...supabaseHeaders(config.key),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ prefixes: [key] }),

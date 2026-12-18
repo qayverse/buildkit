@@ -133,6 +133,44 @@ describe.skipIf(process.env.FOUNDATION_REDIS_TESTS !== "true")(
         vi.unstubAllEnvs();
       }
     });
+    it("shares public evaluation and submission caps across instances", async () => {
+      vi.stubEnv("RATE_LIMIT_ENABLED", "true");
+      const ip = "public-release-" + randomUUID(),
+        headers = new Map<string, unknown>(),
+        one = new DistributedRateGuard(redis),
+        two = new DistributedRateGuard(redis);
+      try {
+        for (const [path, limit] of [
+          ["/api/v1/public/widgets/release/evaluate", 60],
+          ["/api/v1/public/widgets/release/submissions", 15],
+        ] as const) {
+          const context = {
+            switchToHttp: () => ({
+              getRequest: () => ({ path, method: "POST", ip, socket: {} }),
+              getResponse: () => ({
+                setHeader: (key: string, value: unknown) =>
+                  headers.set(key, value),
+              }),
+            }),
+          } as ExecutionContext;
+          for (let i = 0; i < limit; i++)
+            expect(await (i % 2 ? one : two).canActivate(context)).toBe(true);
+          await expect(one.canActivate(context)).rejects.toMatchObject({
+            status: 429,
+          });
+          expect(Number(headers.get("Retry-After"))).toBeGreaterThan(0);
+        }
+      } finally {
+        const id = createHash("sha256").update(ip).digest("hex");
+        await (
+          await redis.ready()
+        ).del(
+          "buildkit:limit:public-evaluation:" + id,
+          "buildkit:limit:public-submission:" + id,
+        );
+        vi.unstubAllEnvs();
+      }
+    });
     it("fails closed when the real Redis connection cannot be established", async () => {
       vi.stubEnv("RATE_LIMIT_ENABLED", "true");
       vi.stubEnv("REDIS_URL", "redis://127.0.0.1:63998");

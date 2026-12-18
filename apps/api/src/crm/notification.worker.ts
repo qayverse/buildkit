@@ -1,3 +1,4 @@
+import { supabaseHeaders } from "../infrastructure/supabase-headers";
 import { PrivateUploadStore } from "../authoring/private-upload.store";
 import { z } from "zod";
 import { createHmac, randomUUID, createHash } from "node:crypto";
@@ -105,8 +106,7 @@ export async function startNotificationWorker() {
                 {
                   method: "DELETE",
                   headers: {
-                    apikey: process.env.SUPABASE_SECRET_KEY,
-                    Authorization: "Bearer " + process.env.SUPABASE_SECRET_KEY,
+                    ...supabaseHeaders(process.env.SUPABASE_SECRET_KEY),
                   },
                   signal: AbortSignal.timeout(10000),
                   redirect: "error",

@@ -4,8 +4,6 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { NestFactory } from "@nestjs/core";
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
-import { AppModule } from "../src/app.module";
-import { configureApp } from "../src/main";
 
 async function main(): Promise<void> {
   if (process.env.ENABLE_LOCAL_AUTH_FIXTURE !== "true")
@@ -13,6 +11,11 @@ async function main(): Promise<void> {
   const db = new URL(process.env.DATABASE_URL || "");
   if (db.hostname !== "127.0.0.1" || db.pathname !== "/buildkit_local")
     throw Error("Fixture requires the isolated local database");
+  process.env.PUBLIC_WIDGET_ORIGIN="http://127.0.0.1:3097";
+  process.env.PUBLIC_CDN_ORIGIN="http://127.0.0.1:3097";
+  const compiled=process.env.BUILDKIT_FIXTURE_COMPILED === "true";
+  const {AppModule}=compiled?await import("../dist/app.module.js"):await import("../src/app.module");
+  const {configureApp}=compiled?await import("../dist/main.js"):await import("../src/main");
   const issuer = "http://127.0.0.1:3096/auth/v1";
   process.env.ALLOW_LOCAL_WEBHOOKS = "true";
   // Real Redis limiter behavior is verified independently from UI journeys.
