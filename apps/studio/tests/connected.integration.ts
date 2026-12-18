@@ -1,3 +1,4 @@
+import axe from "axe-core";
 import { test, expect, type Page } from "@playwright/test";
 
 async function login(page: Page, email = "owner@example.test") {
@@ -893,4 +894,182 @@ test("BE-14 signed admin completes scoped controls and audit", async ({
       })
     ).status(),
   ).toBe(403);
+});
+
+test("BE-15 owner publishes to an anonymous customer and receives the real inquiry", async ({
+  page,
+  browser,
+}) => {
+  await login(page);
+  await page
+    .getByLabel("New workspace name")
+    .fill("Release acceptance business");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await page.waitForURL(/workspace=/);
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  expect(workspace).toBeTruthy();
+  const root = "/api/workspaces/" + workspace;
+  const made = await page.request.post(root + "/widgets", {
+    headers: { Origin: "http://127.0.0.1:3097" },
+    data: {
+      source: "template",
+      templateId: "printing-quote",
+      name: "Signature printing estimate",
+      slug: "release-" + crypto.randomUUID(),
+    },
+  });
+  expect(made.status()).toBe(201);
+  const tool = await made.json();
+  await page.goto("/publishing?workspace=" + workspace + "&tool=" + tool.id);
+  await page
+    .getByRole("checkbox", {
+      name: "I have reviewed the inputs, prices and expected results",
+    })
+    .check();
+  await page
+    .getByRole("button", { name: "Approve this version", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "approved by your signed-in account",
+  );
+  await page
+    .getByRole("button", { name: "Create private review link", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Open private review", exact: true }),
+  ).toBeVisible();
+  const preview = await page
+    .getByRole("link", { name: "Open private review", exact: true })
+    .getAttribute("href");
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:3097",
+  });
+  const customer = await context.newPage();
+  try {
+    await customer.goto(preview!);
+    await expect(
+      customer.getByText("Private review - no submissions or analytics"),
+    ).toBeVisible();
+    await customer.getByRole("button", { name: /Calculate estimate/ }).click();
+    await expect(customer.locator("#total")).toHaveText("$30.00");
+    await expect(customer.locator("#contact")).toBeHidden();
+    const before = await page.request.get(root + "/leads");
+    expect((await before.json()).items).toHaveLength(0);
+    await page
+      .getByLabel("Allowed embed origins")
+      .fill("http://127.0.0.1:3097");
+    await page
+      .getByRole("button", { name: "Publish approved version", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Your approved version is live.",
+    );
+    const link = await page
+      .getByRole("link", { name: "Open published estimate", exact: true })
+      .getAttribute("href");
+    const response = await customer.goto(link!);
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["content-security-policy"]).toContain(
+      "frame-ancestors 'self' http://127.0.0.1:3097",
+    );
+    await customer.getByLabel("Quantity (copies)", { exact: true }).fill("200");
+    await customer.getByRole("button", { name: /Calculate estimate/ }).click();
+    await expect(customer.locator("#total")).toHaveText("$50.00");
+    await customer
+      .getByLabel("Your name", { exact: true })
+      .fill("Release customer");
+    await customer
+      .getByLabel("Email or phone", { exact: true })
+      .fill("release-customer@example.test");
+    await customer.locator("#consent").check();
+    let interrupted = false;
+    await customer.route(
+      "**/api/v1/public/widgets/*/submissions",
+      async (route) => {
+        if (!interrupted) {
+          interrupted = true;
+          const result = await route.fetch();
+          expect(result.status()).toBe(201);
+          await route.abort("failed");
+        } else await route.continue();
+      },
+    );
+    await customer
+      .getByRole("button", { name: "Send my request", exact: true })
+      .click();
+    await expect(customer.locator("#failure")).not.toBeEmpty();
+    await customer
+      .getByRole("button", { name: "Send my request", exact: true })
+      .click();
+    await expect(customer.locator("#receipt-code")).toContainText("Reference:");
+    expect(await customer.evaluate(() => localStorage.length)).toBe(0);
+    await customer.evaluate((source) => {
+      const config = document.querySelector("#widget-config");
+      if (!(config instanceof HTMLScriptElement)) throw Error();
+      const script = document.createElement("script");
+      script.nonce = config.nonce;
+      script.textContent = source;
+      document.head.append(script);
+    }, axe.source);
+    expect(
+      await customer.evaluate(async () =>
+        (await window.axe.run()).violations.map((item) => item.id),
+      ),
+    ).toEqual([]);
+    const initialScripts = await customer.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .filter(
+          (entry) =>
+            entry instanceof PerformanceResourceTiming &&
+            entry.initiatorType === "script",
+        )
+        .map((entry) => ({
+          name: entry.name,
+          bytes:
+            entry instanceof PerformanceResourceTiming
+              ? entry.encodedBodySize
+              : 0,
+        })),
+    );
+    expect(
+      initialScripts.every(
+        (item) => new URL(item.name).pathname === "/widget-runtime.js",
+      ),
+    ).toBe(true);
+    expect(
+      initialScripts.reduce((sum, item) => sum + item.bytes, 0),
+    ).toBeLessThanOrEqual(150000);
+
+    await page.goto("/workspaces/leads?workspace=" + workspace);
+    await expect(
+      page.getByText("Release customer", { exact: true }),
+    ).toBeVisible();
+    await customer.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await customer.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(390);
+    await customer.goto("/w/not-a-published-release");
+    await expect(
+      customer.getByRole("heading", {
+        name: "This estimate is no longer available",
+      }),
+    ).toBeVisible();
+    await page.goto("/publishing?workspace=" + workspace + "&tool=" + tool.id);
+    await page
+      .getByRole("button", { name: "Unpublish tool", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Confirm unpublish", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText(
+      "Public access stopped",
+    );
+    const gone = await customer.goto(link!);
+    expect(gone?.status()).toBe(404);
+  } finally {
+    await context.close();
+  }
 });

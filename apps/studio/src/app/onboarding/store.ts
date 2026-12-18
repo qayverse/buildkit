@@ -58,6 +58,7 @@ export async function api<T>(
   method = "GET",
   data?: object,
   revision?: number,
+  signal?: AbortSignal,
 ): Promise<T> {
   const res = await fetch("/api/workspaces" + path, {
     method,
@@ -67,7 +68,9 @@ export async function api<T>(
     },
     body: JSON.stringify(data),
     cache: "no-store",
-    signal: AbortSignal.timeout(16000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(16000)])
+      : AbortSignal.timeout(16000),
   });
   if (!res.ok) throw new Failure(res.status);
   return res.json();

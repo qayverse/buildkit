@@ -16,20 +16,32 @@ async function forward(
   const { method, headers } = request;
   const allowed =
     uuid.test(workspace) &&
-    ((resource === "billing" &&
-      ((path.length === 2 && ["GET", "POST"].includes(method)) ||
-        (path.length === 3 &&
-          ["checkout", "portal"].includes(id) &&
-          method === "POST") ||
-        (path.length === 4 &&
-          ["sessions", "invoices"].includes(id) &&
-          uuid.test(action) &&
-          method === "GET") ||
-        (path.length === 5 &&
-          id === "sessions" &&
-          uuid.test(action) &&
-          path[4] === "complete" &&
+    ((resource === "widgets" &&
+      uuid.test(id) &&
+      ((path.length === 4 &&
+        ["publish", "unpublish", "rollback", "preview-links"].includes(
+          action,
+        ) &&
+        method === "POST") ||
+        (path.length === 6 &&
+          action === "versions" &&
+          uuid.test(path[4]) &&
+          path[5] === "approve" &&
           method === "POST"))) ||
+      (resource === "billing" &&
+        ((path.length === 2 && ["GET", "POST"].includes(method)) ||
+          (path.length === 3 &&
+            ["checkout", "portal"].includes(id) &&
+            method === "POST") ||
+          (path.length === 4 &&
+            ["sessions", "invoices"].includes(id) &&
+            uuid.test(action) &&
+            method === "GET") ||
+          (path.length === 5 &&
+            id === "sessions" &&
+            uuid.test(action) &&
+            path[4] === "complete" &&
+            method === "POST"))) ||
       (resource === "settings" && path.length === 2 && method === "GET") ||
       (resource === "data" &&
         path.length === 3 &&
@@ -276,6 +288,13 @@ async function forward(
     if (
       resource === "widgets" &&
       ![
+        "publish",
+        "unpublish",
+        "rollback",
+        "preview-links",
+        "versions",
+      ].includes(action) &&
+      ![
         "simulate",
         "validate-rules",
         "checkpoints",
@@ -296,6 +315,18 @@ async function forward(
     if (
       action === "simulate" &&
       (payload.isSample !== true || payload.sideEffectsRecorded !== false)
+    )
+      return reply({}, 502);
+    if (
+      resource === "widgets" &&
+      [
+        "publish",
+        "unpublish",
+        "rollback",
+        "preview-links",
+        "versions",
+      ].includes(action) &&
+      payload.widgetId !== id
     )
       return reply({}, 502);
     const response = reply(payload, result.status);
