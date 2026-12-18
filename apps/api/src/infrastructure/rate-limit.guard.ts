@@ -24,12 +24,21 @@ export class DistributedRateGuard implements CanActivate {
       return true;
     const res = context.switchToHttp().getResponse<Response>();
     const sensitive = req.method !== "GET";
-    const limit = sensitive ? 30 : 120;
+    const billingWebhook = req.path.startsWith("/api/v1/webhooks/billing/");
+    const billingAction =
+      sensitive && /\/workspaces\/[^/]+\/billing(?:\/|$)/.test(req.path);
+    const limit = billingWebhook
+      ? 120
+      : billingAction
+        ? 10
+        : sensitive
+          ? 30
+          : 120;
     const identity = createHash("sha256")
       .update(req.ip ?? req.socket.remoteAddress ?? "unknown")
       .digest("hex");
     const window = 60000;
-    const key = `buildkit:limit:${sensitive ? "write" : "read"}:${identity}`;
+    const key = `buildkit:limit:${billingWebhook ? "billing-webhook" : billingAction ? "billing-action" : sensitive ? "write" : "read"}:${identity}`;
     try {
       const client = await this.redis.ready();
       const [count, ttl] = (await client.eval(SCRIPT, 1, key, window)) as [

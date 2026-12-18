@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import {
   ArgumentsHost,
   Catch,
@@ -109,6 +110,31 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    if (
+      exception instanceof Prisma.PrismaClientKnownRequestError ||
+      exception instanceof Prisma.PrismaClientUnknownRequestError
+    ) {
+      const marker = JSON.stringify({
+        message: exception.message,
+        meta: "meta" in exception ? exception.meta : null,
+      });
+      const limited = /\bBK402\b/.test(marker),
+        unconfigured = /\bBK503\b/.test(marker);
+      if (limited || unconfigured) {
+        response
+          .status(limited ? 402 : 503)
+          .json({
+            error: {
+              code: limited ? "PLAN_LIMIT_REACHED" : "BILLING_NOT_CONFIGURED",
+              message: limited
+                ? (request.path.includes("/public/") ? "This business cannot accept more inquiries right now. Please contact the business directly." : "Your current plan capacity has been reached. Review usage and plan options in workspace billing.")
+                : "Approved billing configuration is required",
+              requestId,
+            },
+          });
+        return;
+      }
+    }
     const envelope: ErrorEnvelopeDto = {
       error: {
         code: "INTERNAL_ERROR",

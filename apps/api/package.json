@@ -17,7 +17,9 @@
     "test:services": "node --env-file=.env --env-file-if-exists=.env.worker scripts/test-local-services.mjs",
     "openapi:export": "tsx scripts/export-openapi.ts",
     "notifications:setup-local": "tsx --env-file=.env scripts/setup-notifications-local.ts",
-    "notifications:start": "node --env-file=.env.worker dist/crm/notification.worker.js"
+    "notifications:start": "node --env-file=.env.worker dist/crm/notification.worker.js",
+    "billing:setup-local": "tsx --env-file=.env scripts/setup-billing-local.ts",
+    "billing:configure": "tsx --env-file=.env scripts/setup-billing-local.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.125",

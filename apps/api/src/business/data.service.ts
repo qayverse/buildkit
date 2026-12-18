@@ -34,6 +34,12 @@ const EXPORT_TABLES = [
   "team_invitations",
   "webhook_endpoints",
   "webhook_deliveries",
+  "billing_subscriptions",
+  "billing_operations",
+  "billing_invoices",
+  "billing_usage",
+  "billing_webhook_receipts",
+  "local_billing_states",
 ] as const;
 const PRIVATE_FIELDS = new Set([
   "token_hash",

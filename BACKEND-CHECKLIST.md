@@ -196,11 +196,11 @@ Manage reusable business facts, multi-workspace teams, outbound webhooks and dat
 
 Enforce plan limits, integrate payment provider webhooks and handle upgrades/downgrades safely.
 
-- [ ] Plan & entitlement configuration (Free, Creator, Business, Agency, White-label — widget limits, branding removal, AI credits, team seats)
-- [ ] Entitlement guard / quota enforcement middleware across widget creation, publishing, AI and leads
-- [ ] Checkout session & billing portal session endpoints
-- [ ] Signed billing webhook handler (signature verification, idempotent event log, out-of-order event safety)
-- [ ] Upgrade, downgrade (preserving existing drafts without data loss), cancellation and dunning state transitions
+- [x] Plan & entitlement configuration (Free, Creator, Business, Agency, White-label — widget limits, branding removal, AI credits, team seats)
+- [x] Entitlement guard / quota enforcement middleware across widget creation, publishing, AI and leads
+- [x] Checkout session & billing portal session endpoints
+- [x] Signed billing webhook handler (signature verification, idempotent event log, out-of-order event safety)
+- [x] Upgrade, downgrade (preserving existing drafts without data loss), cancellation and dunning state transitions
 - [ ] Phase verification and handoff
 
 ---
@@ -267,7 +267,7 @@ Backend CRM and notification delivery plus connected Studio screens are locally 
 
 The owner explicitly postponed analytics retention and trusted-country ingress. Both remain open as P1 items in [FUTURE-WORK.md](FUTURE-WORK.md), outside the accepted BE-11 local closure. Their implementation still requires a later instruction; no automatic deletion policy has been approved. No FORCE RLS control was removed; a rejected earlier design was replaced by scoped recipient-context helpers, and the real database test verifies FORCE remains enabled.
 
-The owner subsequently authorized BE-12 and weekly digest delivery, including connected frontend implementation and local tests. Stop after BE-12; do not start BE-13 or combine the remaining phases. Keep implementation simple, reuse existing code and run focused checks without repeating successful suites unless a subsequent change requires it.
+The owner subsequently authorized BE-12 and weekly digest delivery, including connected frontend implementation and local tests. BE-12 was closed first; the owner subsequently authorized BE-13 below. The current stop is before BE-14. Keep implementation simple, reuse existing code and run focused checks without repeating successful suites unless a subsequent change requires it.
 
 
 ### BE-12 / INT-08 local closure
@@ -279,3 +279,8 @@ The owner subsequently authorized BE-12 and weekly digest delivery, including co
 - Evidence: 75 tests across the complete 21-file local regression suite passed. Following final ownership/delivery guards, all 11 focused BE-12 tests passed (four domain/security and seven real PostgreSQL/Redis journeys). API/Studio lint, types and builds passed; the 15-migration transactional rollback rehearsal passed.
 - Both implementation branches are merged into development. The merged API/Studio builds and production browser Settings journey passed, including a second signed-in recipient, fact binding and impact application, persisted preferences, webhook setup, complete archive download, destructive confirmation and a 390px layout. Backend commit `ddc2776`; frontend commit `b858edd`.
 - Local API health returned 200 and the restricted delivery worker was restored. Hosted Supabase Auth/Storage/Resend verification and existing manual screen-reader listening remain deferred; no production-readiness or measured performance claim is made. Retention and trusted-country attribution remain P1 deferrals. BE-13 is not started. No push was made.
+
+
+### BE-13 scope and provider decision
+
+The owner approved Polar.sh plus a provider-neutral, explicitly local signed-event sandbox and env-configurable reasonable prices/limits. Implement only BE-13 and its frontend integration; BE-14 remains unauthorized. See [ADR-009](docs/architecture/decisions/ADR-009-polar-billing.md) and [BE13-LOCAL.md](apps/api/BE13-LOCAL.md). Local transport testing does not claim hosted payment verification. Retain all previous hosted/manual deferrals.

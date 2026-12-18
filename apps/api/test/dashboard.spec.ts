@@ -1,29 +1,29 @@
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
 import {
   createLocalJWKSet,
   exportJWK,
   generateKeyPair,
   type JWK,
   SignJWT,
-} from 'jose';
-import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module';
-import { SupabaseJwtVerifier } from '../src/auth/supabase-jwt.verifier';
-import { configureApp } from '../src/main';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { InMemoryPrismaService } from './helpers/in-memory-prisma';
+} from "jose";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AppModule } from "../src/app.module";
+import { SupabaseJwtVerifier } from "../src/auth/supabase-jwt.verifier";
+import { configureApp } from "../src/main";
+import { PrismaService } from "../src/prisma/prisma.service";
+import { InMemoryPrismaService } from "./helpers/in-memory-prisma";
 
-const ISSUER = 'https://test-project.supabase.co/auth/v1';
-const AUDIENCE = 'authenticated';
+const ISSUER = "https://test-project.supabase.co/auth/v1";
+const AUDIENCE = "authenticated";
 
-const OWNER_A = '11111111-1111-4111-8111-111111111111';
-const OWNER_B = '22222222-2222-4222-8222-222222222222';
+const OWNER_A = "11111111-1111-4111-8111-111111111111";
+const OWNER_B = "22222222-2222-4222-8222-222222222222";
 
-type SigningKey = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
+type SigningKey = Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
 
-describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
+describe("BE-04 Dashboard summaries, activity, usage, and search", () => {
   let app: INestApplication;
   let prisma: InMemoryPrismaService;
   let privateKey: SigningKey;
@@ -33,22 +33,22 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
 
   async function signUserToken(userId: string, email: string): Promise<string> {
     return new SignJWT({ email })
-      .setProtectedHeader({ alg: 'ES256', kid: 'test-key-1' })
+      .setProtectedHeader({ alg: "ES256", kid: "test-key-1" })
       .setIssuer(ISSUER)
       .setAudience(AUDIENCE)
       .setSubject(userId)
       .setIssuedAt()
-      .setExpirationTime('15m')
+      .setExpirationTime("15m")
       .sign(privateKey);
   }
 
   beforeAll(async () => {
-    const pair = await generateKeyPair('ES256');
+    const pair = await generateKeyPair("ES256");
     privateKey = pair.privateKey;
     const publicJwk: JWK = await exportJWK(pair.publicKey);
-    publicJwk.kid = 'test-key-1';
-    publicJwk.alg = 'ES256';
-    publicJwk.use = 'sig';
+    publicJwk.kid = "test-key-1";
+    publicJwk.alg = "ES256";
+    publicJwk.use = "sig";
 
     const verifier = new SupabaseJwtVerifier({
       config: {
@@ -74,13 +74,13 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
     configureApp(app);
     await app.init();
 
-    tokenA = await signUserToken(OWNER_A, 'owner-a@example.com');
-    tokenB = await signUserToken(OWNER_B, 'owner-b@example.com');
+    tokenA = await signUserToken(OWNER_A, "owner-a@example.com");
+    tokenB = await signUserToken(OWNER_B, "owner-b@example.com");
 
     const wsRes = await request(app.getHttpServer())
-      .post('/api/v1/workspaces')
-      .set('Authorization', `Bearer ${tokenA}`)
-      .send({ name: 'Lahore Solar', slug: 'lahore-solar-dash' })
+      .post("/api/v1/workspaces")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ name: "Lahore Solar", slug: "lahore-solar-dash" })
       .expect(201);
 
     workspaceAId = wsRes.body.id;
@@ -90,37 +90,39 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
     await app.close();
   });
 
-  it('derives overview metrics, recent tools, getting started, activity, usage, and search from workspace state', async () => {
+  it("derives overview metrics, recent tools, getting started, activity, usage, and search from workspace state", async () => {
     // 1. Initial overview before any widgets
     const initialOverview = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/overview`)
-      .set('Authorization', `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
       .expect(200);
 
     expect(initialOverview.body.counts.totalWidgets).toBe(0);
     expect(initialOverview.body.gettingStarted.completedCount).toBe(0);
     expect(initialOverview.body.metrics.views.current).toBe(0);
-    expect(initialOverview.body.metrics.conversionRate.currentPercent).toBeNull();
+    expect(
+      initialOverview.body.metrics.conversionRate.currentPercent,
+    ).toBeNull();
 
     // 2. Complete onboarding to create a widget + update profile + log event
     const sessionRes = await request(app.getHttpServer())
       .post(`/api/v1/workspaces/${workspaceAId}/discovery-sessions`)
-      .set('Authorization', `Bearer ${tokenA}`)
-      .send({ industryId: 'solar', answers: { goal: 'quote' } })
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ industryId: "solar", answers: { goal: "quote" } })
       .expect(201);
 
     const completeRes = await request(app.getHttpServer())
       .post(
         `/api/v1/workspaces/${workspaceAId}/discovery-sessions/${sessionRes.body.id}/complete`,
       )
-      .set('Authorization', `Bearer ${tokenA}`)
-      .set('If-Match', '"1"')
+      .set("Authorization", `Bearer ${tokenA}`)
+      .set("If-Match", '"1"')
       .send({
-        templateId: 'solar-estimator',
-        widgetName: 'Solar Quote Calculator',
-        widgetSlug: 'solar-quote-calc',
-        countryCode: 'PK',
-        currency: 'PKR',
+        templateId: "solar-estimator",
+        widgetName: "Solar Quote Calculator",
+        widgetSlug: "solar-quote-calc",
+        countryCode: "PK",
+        currency: "PKR",
       })
       .expect(200);
 
@@ -135,7 +137,7 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
           id: `00000000-0000-4000-8000-00000000001${i}`,
           workspaceId: workspaceAId,
           widgetId,
-          eventType: 'view',
+          eventType: "view",
           createdAt: new Date(now - 2 * dayMs),
         },
       });
@@ -146,7 +148,7 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
           id: `00000000-0000-4000-8000-00000000002${i}`,
           workspaceId: workspaceAId,
           widgetId,
-          eventType: 'view',
+          eventType: "view",
           createdAt: new Date(now - 40 * dayMs),
         },
       });
@@ -154,12 +156,12 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
 
     await prisma.lead.create({
       data: {
-        id: '00000000-0000-4000-8000-000000000031',
+        id: "00000000-0000-4000-8000-000000000031",
         workspaceId: workspaceAId,
         widgetId,
-        name: 'Bilal Ahmed',
-        contact: '+923001112233',
-        status: 'new',
+        name: "Bilal Ahmed",
+        contact: "+923001112233",
+        status: "new",
         createdAt: new Date(now - 1 * dayMs),
       },
     });
@@ -167,7 +169,7 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
     // 3. Updated overview
     const overviewRes = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/overview?days=30`)
-      .set('Authorization', `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
       .expect(200);
 
     expect(overviewRes.body.counts.totalWidgets).toBe(1);
@@ -185,32 +187,33 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
     // 4. Activity feed with pagination
     const act1 = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/activity?limit=1`)
-      .set('Authorization', `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
       .expect(200);
 
     expect(act1.body.items).toHaveLength(1);
-    expect(act1.body.items[0].action).toBe('onboarding.completed');
+    expect(act1.body.items[0].action).toBe("onboarding.completed");
     expect(act1.body.nextCursor).toBeTruthy();
 
     const act2 = await request(app.getHttpServer())
       .get(
         `/api/v1/workspaces/${workspaceAId}/activity?limit=5&cursor=${encodeURIComponent(act1.body.nextCursor)}`,
       )
-      .set('Authorization', `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
       .expect(200);
 
     expect(act2.body.items).toHaveLength(1);
-    expect(act2.body.items[0].action).toBe('workspace.created');
+    expect(act2.body.items[0].action).toBe("workspace.created");
     expect(act2.body.nextCursor).toBeNull();
 
     // 5. Usage summary
     const usageRes = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/usage`)
-      .set('Authorization', `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
       .expect(200);
 
-    expect(usageRes.body.planTier).toBe('free');
-    expect(usageRes.body.widgets).toEqual({ used: 1, limit: 1, remaining: 0 });
+    expect(usageRes.body.planTier).toBe("free");
+    // BE-13 distinguishes ten saved Free tools from its one published-tool slot.
+    expect(usageRes.body.widgets).toEqual({ used: 1, limit: 10, remaining: 9 });
     expect(usageRes.body.submissions).toEqual({
       used: 1,
       limit: 100,
@@ -220,7 +223,7 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
     // 6. Global workspace search across tools, templates, and leads
     const searchSolar = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/search?q=solar`)
-      .set('Authorization', `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
       .expect(200);
 
     expect(searchSolar.body.tools).toHaveLength(1);
@@ -228,16 +231,16 @@ describe('BE-04 Dashboard summaries, activity, usage, and search', () => {
 
     const searchLead = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/search?q=bilal`)
-      .set('Authorization', `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
       .expect(200);
 
     expect(searchLead.body.leads).toHaveLength(1);
-    expect(searchLead.body.leads[0].name).toBe('Bilal Ahmed');
+    expect(searchLead.body.leads[0].name).toBe("Bilal Ahmed");
 
     // Cross-tenant denial
     await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/overview`)
-      .set('Authorization', `Bearer ${tokenB}`)
+      .set("Authorization", `Bearer ${tokenB}`)
       .expect(404);
   });
 });

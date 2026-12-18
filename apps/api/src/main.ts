@@ -4,7 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ApiExceptionFilter } from "./common/http-exception.filter";
 import { requestContextMiddleware } from "./common/request-context";
-import { json, urlencoded } from "express";
+import { json, urlencoded, raw } from "express";
 import helmet from "helmet";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 
@@ -19,6 +19,10 @@ export function configureApp(app: INestApplication): INestApplication {
       },
       frameguard: false,
     }),
+  );
+  app.use(
+    "/api/v1/webhooks/billing",
+    raw({ type: "application/json", limit: "64kb" }),
   );
   app.use(json({ limit: "256kb" }));
   app.use(urlencoded({ extended: false, limit: "32kb" }));

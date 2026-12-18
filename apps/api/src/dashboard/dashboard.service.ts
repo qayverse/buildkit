@@ -1,3 +1,4 @@
+import { EntitlementsService } from "../billing/entitlements.service";
 import {
   BadRequestException,
   Inject,
@@ -9,7 +10,6 @@ import {
   type ActivityQueryInput,
   type OverviewQueryInput,
   type PageDto,
-  type PlanTier,
   type SearchQueryInput,
   UuidSchema,
   type WorkspaceActivityItemDto,
@@ -20,21 +20,6 @@ import {
 import { listSystemTemplates } from "../discovery/template-catalogue";
 import { PrismaService } from "../prisma/prisma.service";
 import type { TenantContext } from "../tenancy/tenant-context";
-
-const PLAN_QUOTAS: Record<
-  PlanTier,
-  {
-    widgets: number | null;
-    aiCredits: number | null;
-    submissions: number | null;
-  }
-> = {
-  free: { widgets: 1, aiCredits: 10, submissions: 100 },
-  creator: { widgets: 5, aiCredits: 100, submissions: 1000 },
-  business: { widgets: 25, aiCredits: 500, submissions: 10000 },
-  agency: { widgets: 100, aiCredits: 2000, submissions: 50000 },
-  white_label: { widgets: null, aiCredits: null, submissions: null },
-};
 
 interface ActivityCursorPayload {
   createdAt: string;
@@ -95,6 +80,8 @@ function toRecord(value: unknown): Record<string, unknown> {
 @Injectable()
 export class DashboardService {
   constructor(
+    @Inject(EntitlementsService)
+    private readonly entitlements: EntitlementsService,
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
   ) {}
@@ -365,8 +352,13 @@ export class DashboardService {
       });
     }
 
-    const planTier: PlanTier = workspace.planTier ?? "free";
-    const quota = PLAN_QUOTAS[planTier];
+    const access = await this.entitlements.read(tenant.workspaceId);
+    const planTier = access.planId;
+    const quota = {
+      widgets: access.limits.widgets,
+      aiCredits: access.limits.aiCredits,
+      submissions: access.limits.leads,
+    };
 
     const monthStart = new Date();
     monthStart.setUTCDate(1);

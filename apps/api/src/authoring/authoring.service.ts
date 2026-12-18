@@ -1,3 +1,4 @@
+import { EntitlementsService } from "../billing/entitlements.service";
 import {
   BadRequestException,
   ConflictException,
@@ -15,7 +16,6 @@ import {
   type DocumentJobDto,
   type GenerateDraftInput,
   type GenerateDraftResponseDto,
-  type PlanTier,
   type ProcessDocumentInput,
   type ProposeEditInput,
   type ProposeEditResponseDto,
@@ -39,14 +39,6 @@ import {
 } from "./document-parser";
 import { computeRateCardDiff } from "./rate-card-diff";
 
-const AI_CREDIT_LIMITS: Record<PlanTier, number | null> = {
-  free: 10,
-  creator: 100,
-  business: 500,
-  agency: 2000,
-  white_label: null,
-};
-
 function toRecord(value: unknown): Record<string, unknown> {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
@@ -69,6 +61,8 @@ function toConfidenceFlags(
 @Injectable()
 export class AuthoringService {
   constructor(
+    @Inject(EntitlementsService)
+    private readonly entitlements: EntitlementsService,
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
     @Inject(AiProviderAdapter)
@@ -88,7 +82,8 @@ export class AuthoringService {
         where: { id: tenant.workspaceId },
       });
       if (!workspace) throw new NotFoundException("Workspace not found");
-      const limit = AI_CREDIT_LIMITS[workspace.planTier ?? "free"];
+      const limit = (await this.entitlements.read(tenant.workspaceId)).limits
+        .aiCredits;
       const monthStart = new Date();
       monthStart.setUTCDate(1);
       monthStart.setUTCHours(0, 0, 0, 0);

@@ -1,3 +1,4 @@
+import { localCatalogue } from "../../src/billing/local-catalogue";
 import type {
   AnalyticsEventType,
   DiscoverySessionStatus,
@@ -272,6 +273,19 @@ export class InMemoryPrismaService {
     return new Date(1_760_000_000_000 + this.clockTick);
   }
 
+  async $queryRaw(query: { sql: string; values: unknown[] }) {
+    if (query.sql.includes("buildkit_private.entitlements")) {
+      const id = query.values[0];
+      if (typeof id !== "string" || !this.workspaces.has(id)) return [];
+      const plan = localCatalogue.find((plan) => plan.id === "free");
+      return plan
+        ? [{ planId: plan.id, limits: plan.limits, fixture: true }]
+        : [];
+    }
+    throw Error(
+      "Unsupported in-memory SQL query; add a real-database test for new behavior",
+    );
+  }
   async $transaction<T>(fn: (tx: this) => Promise<T>): Promise<T> {
     return fn(this);
   }
