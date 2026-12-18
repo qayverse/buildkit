@@ -100,6 +100,7 @@ export function Dashboard({
     <>
       <Brand />
       <Link href={"/workspaces/settings?workspace=" + workspace}>Settings</Link>
+      <Link href={"/billing?workspace=" + workspace}>Plans &amp; billing</Link>
       <a href="/resources">Device resources</a>
       <a href="/workspaces" className="workspace">
         <span className="tile">

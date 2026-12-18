@@ -16,7 +16,21 @@ async function forward(
   const { method, headers } = request;
   const allowed =
     uuid.test(workspace) &&
-    ((resource === "settings" && path.length === 2 && method === "GET") ||
+    ((resource === "billing" &&
+      ((path.length === 2 && ["GET", "POST"].includes(method)) ||
+        (path.length === 3 &&
+          ["checkout", "portal"].includes(id) &&
+          method === "POST") ||
+        (path.length === 4 &&
+          ["sessions", "invoices"].includes(id) &&
+          uuid.test(action) &&
+          method === "GET") ||
+        (path.length === 5 &&
+          id === "sessions" &&
+          uuid.test(action) &&
+          path[4] === "complete" &&
+          method === "POST"))) ||
+      (resource === "settings" && path.length === 2 && method === "GET") ||
       (resource === "data" &&
         path.length === 3 &&
         ((id === "export" && method === "GET") ||
@@ -129,6 +143,17 @@ async function forward(
   if (method !== "GET") {
     if (headers.get("origin") !== auth.config.studio) return reply({}, 403);
     if (
+      resource === "billing" &&
+      (path.length === 2 || ["checkout", "portal"].includes(id))
+    ) {
+      const key = headers.get("idempotency-key"),
+        revision = headers.get("if-match");
+      if (!key || !uuid.test(key)) return reply({}, 400);
+      if (!revision || !/^"[1-9]\d*"$/.test(revision)) return reply({}, 428);
+      outbound.set("Idempotency-Key", key);
+      outbound.set("If-Match", revision);
+    }
+    if (
       (resource === "profile" && method !== "GET") ||
       (resource === "members" && uuid.test(id)) ||
       (resource === "invitations" && uuid.test(id)) ||
@@ -212,6 +237,15 @@ async function forward(
     if (result.status === 401) auth.clear();
     if (!result.ok)
       return withUpstreamHeaders(reply({}, result.status), result);
+    if (resource === "billing" && id === "invoices" && result.ok)
+      return new Response(result.body, {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Content-Disposition":
+            "attachment; filename=buildkit-local-invoice.txt",
+          "Cache-Control": "no-store",
+        },
+      });
     if (resource === "data" && id === "export")
       return new Response(result.body, {
         headers: {

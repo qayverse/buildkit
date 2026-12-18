@@ -194,7 +194,9 @@ export function DataControls({ base, data, busy, act }: Context) {
         <h2>Delete with care</h2>
         <p>
           Deletion is permanent. A confirmation is required before records and
-          private files are removed. Export anything you need first.
+          private files are removed. Export anything you need first. Cancel
+          active subscriptions and resolve pending Polar checkouts before
+          deleting a workspace.
         </p>
         <div className="bk-line">
           {data.permissions.deleteWorkspace && (

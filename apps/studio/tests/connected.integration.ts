@@ -675,3 +675,150 @@ test("BE-12 Settings connects business facts, teams, preferences and data contro
     ),
   ).toBe(true);
 });
+
+test("BE-13 billing upgrades through signed local settlement and preserves paid drafts on downgrade", async ({
+  page,
+}) => {
+  await login(page);
+  const origin = "http://127.0.0.1:3097";
+  const created = await page.request.post("/api/workspaces", {
+    headers: { Origin: origin },
+    data: {
+      name: "Connected billing workspace",
+      slug: "billing-" + crypto.randomUUID(),
+    },
+  });
+  expect(created.status()).toBe(201);
+  const workspace = (await created.json()).id;
+  await page.goto("/billing?workspace=" + workspace);
+  await expect(
+    page.getByRole("heading", { name: "Room to grow", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".billing-notice")).toContainText("Local sandbox");
+  await page.getByRole("button", { name: "Plans", exact: true }).click();
+  const business = page
+    .locator(".billing-plan")
+    .filter({
+      has: page.getByRole("heading", { name: "Business", exact: true }),
+    });
+  await business
+    .getByRole("button", { name: "Choose plan", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Continue securely", exact: true }),
+  ).toBeDisabled();
+  await page.getByLabel("I reviewed this billing change.").check();
+  await page
+    .getByRole("button", { name: "Continue securely", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Open local billing sandbox" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Try your billing journey",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Confirm sandbox change", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("signed event");
+  await page
+    .getByRole("link", { name: "Return to workspace billing", exact: true })
+    .click();
+  await expect(
+    page
+      .locator(".billing-grid")
+      .getByRole("heading", { name: "Business", exact: true }),
+  ).toBeVisible();
+  const tool = await page.request.post(
+    "/api/workspaces/" + workspace + "/widgets",
+    {
+      headers: { Origin: origin },
+      data: {
+        source: "template",
+        templateId: "printing-quote",
+        name: "Preserved paid draft",
+        slug: "paid-draft-" + crypto.randomUUID(),
+      },
+    },
+  );
+  expect(tool.status()).toBe(201);
+  const toolId = (await tool.json()).id;
+  await page
+    .getByRole("button", { name: "Payment & invoices", exact: true })
+    .click();
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("link", { name: "Download local invoice", exact: true })
+    .first()
+    .click();
+  expect((await download).suggestedFilename()).toBe(
+    "buildkit-local-invoice.txt",
+  );
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Cancel subscription", exact: true })
+    .click();
+  await page.getByLabel("I reviewed this billing change.").check();
+  await page
+    .getByRole("button", { name: "Continue securely", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Open local billing sandbox" }).click();
+  await page
+    .getByRole("button", { name: "Confirm sandbox change", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("signed event");
+  await page
+    .getByRole("link", { name: "Return to workspace billing", exact: true })
+    .click();
+  await expect(page.getByText(/Cancellation is scheduled/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Keep subscription", exact: true })
+    .click();
+  await page.getByLabel("I reviewed this billing change.").check();
+  await page
+    .getByRole("button", { name: "Continue securely", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Open local billing sandbox" }).click();
+  await page
+    .getByRole("button", { name: "Confirm sandbox change", exact: true })
+    .click();
+  await page
+    .getByRole("link", { name: "Return to workspace billing", exact: true })
+    .click();
+  await expect(page.getByText(/Cancellation is scheduled/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Plans", exact: true }).click();
+  const free = page
+    .locator(".billing-plan")
+    .filter({ has: page.getByRole("heading", { name: "Free", exact: true }) });
+  await free
+    .getByRole("button", { name: "Review downgrade", exact: true })
+    .click();
+  await page.getByLabel("I reviewed this billing change.").check();
+  await page
+    .getByRole("button", { name: "Continue securely", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Open local billing sandbox" }).click();
+  await page
+    .getByRole("button", { name: "Confirm sandbox change", exact: true })
+    .click();
+  await page
+    .getByRole("link", { name: "Return to workspace billing", exact: true })
+    .click();
+  await expect(
+    page.getByText(/Your switch to Free is scheduled/),
+  ).toBeVisible();
+  expect(
+    (
+      await page.request.get(
+        "/api/workspaces/" + workspace + "/widgets/" + toolId,
+      )
+    ).status(),
+  ).toBe(200);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBe(true);
+});
