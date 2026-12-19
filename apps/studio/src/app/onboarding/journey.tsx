@@ -1,4 +1,5 @@
 "use client";
+import { useWorkspaceRefresh } from "../workspaces/refresh";
 import {
   useCallback,
   useEffect,
@@ -106,6 +107,17 @@ function SetupJourney({
     blocked = useRef(false),
     cancelling = useRef(false),
     reached = useRef(0);
+  const [refreshKey, refresh] = useState(0);
+  useWorkspaceRefresh(() => {
+    if (dirty || busy || reading) {
+      warn("Finish saving your changes before refreshing.");
+      return;
+    }
+    if (saved.current || session) {
+      stop("");
+      refresh((n) => n + 1);
+    }
+  });
   const destination = workspace
     ? "/workspaces?workspace=" + encodeURIComponent(workspace)
     : "/";
@@ -115,7 +127,7 @@ function SetupJourney({
       location.replace(`/workspaces/tools?workspace=${workspace}&library=1`);
       return;
     }
-    load(workspace, session)
+    load(workspace, refreshKey ? (saved.current?.id ?? session) : session)
       .then((record) => {
         if (active) {
           saved.current = record;
@@ -140,7 +152,7 @@ function SetupJourney({
     return () => {
       active = false;
     };
-  }, [workspace, session, access.businessReady]);
+  }, [workspace, session, access.businessReady, refreshKey]);
   useEffect(() => {
     function back() {
       const step = Number(new URLSearchParams(location.search).get("step"));
@@ -331,10 +343,19 @@ function SetupJourney({
           <details className="ob-menu">
             <summary aria-label="More setup actions">•••</summary>
             <div className="ob-menu-panel">
-              <button type="button" disabled={busy || reading} onClick={() => abandon(true)}>
+              <button
+                type="button"
+                disabled={busy || reading}
+                onClick={() => abandon(true)}
+              >
                 Start fresh
               </button>
-              <button type="button" className="danger" disabled={busy || reading} onClick={() => abandon(false)}>
+              <button
+                type="button"
+                className="danger"
+                disabled={busy || reading}
+                onClick={() => abandon(false)}
+              >
                 Cancel setup
               </button>
             </div>
@@ -595,16 +616,47 @@ function SetupJourney({
                   onChange={(e) => edit({ brand: e.target.value })}
                 />
                 <strong>Brand color</strong>
-                <ColorPicker value={s.color} presets={colors} onChange={(color) => edit({ color })} />
-                <div className="bk-tabs" role="group" aria-label="Text color on brand color">
+                <ColorPicker
+                  value={s.color}
+                  presets={colors}
+                  onChange={(color) => edit({ color })}
+                />
+                <div
+                  className="bk-tabs"
+                  role="group"
+                  aria-label="Text color on brand color"
+                >
                   {["auto", "light", "dark"].map((mode) => (
-                    <button key={mode} type="button" aria-selected={s.textColor === mode} onClick={() => edit({ textColor: mode })}>
-                      {mode === "auto" ? "Auto text" : mode === "light" ? "Light text" : "Dark text"}
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-selected={s.textColor === mode}
+                      onClick={() => edit({ textColor: mode })}
+                    >
+                      {mode === "auto"
+                        ? "Auto text"
+                        : mode === "light"
+                          ? "Light text"
+                          : "Dark text"}
                     </button>
                   ))}
                 </div>
-                <small>Auto picks readable text for your brand color. Override it if your brand needs light or dark text.</small>
-                <div className="ob-brand" style={{ backgroundColor: s.color, color: s.textColor === "light" ? "#ffffff" : s.textColor === "dark" ? "#14161f" : readableOn(s.color) }}>
+                <small>
+                  Auto picks readable text for your brand color. Override it if
+                  your brand needs light or dark text.
+                </small>
+                <div
+                  className="ob-brand"
+                  style={{
+                    backgroundColor: s.color,
+                    color:
+                      s.textColor === "light"
+                        ? "#ffffff"
+                        : s.textColor === "dark"
+                          ? "#14161f"
+                          : readableOn(s.color),
+                  }}
+                >
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name || t.title}</strong>
                 </div>
@@ -612,12 +664,41 @@ function SetupJourney({
             )}
             {n === 5 && (
               <>
-                <h2>{t.unit === "kg" ? "Configure your shipping rates" : "Set your " + t.title.toLowerCase() + " rates"}</h2>
-                <p>These are your real business rates. Customers see an estimate from them, never your costs.</p>
+                <h2>
+                  {t.unit === "kg"
+                    ? "Configure your shipping rates"
+                    : "Set your " + t.title.toLowerCase() + " rates"}
+                </h2>
+                <p>
+                  These are your real business rates. Customers see an estimate
+                  from them, never your costs.
+                </p>
                 {money && <RateCard s={s} edit={edit} busy={read} />}
                 <Field
-                  label={money ? "Rate per " + (t.unit === "kg" ? "kilogram" : t.unit.replace(/s$/, "")) + " (" + s.currency + ")" : s.template === 4 ? "Minimum order (items)" : "Premium budget threshold (" + s.currency + ")"}
-                  hint={money ? "What you charge for each " + t.unit.replace(/s$/, "") + ". Example: 2.50 means " + s.currency + " 2.50 per " + t.unit + "." : "Only this threshold is used."}
+                  label={
+                    money
+                      ? "Rate per " +
+                        (t.unit === "kg"
+                          ? "kilogram"
+                          : t.unit.replace(/s$/, "")) +
+                        " (" +
+                        s.currency +
+                        ")"
+                      : s.template === 4
+                        ? "Minimum order (items)"
+                        : "Premium budget threshold (" + s.currency + ")"
+                  }
+                  hint={
+                    money
+                      ? "What you charge for each " +
+                        t.unit.replace(/s$/, "") +
+                        ". Example: 2.50 means " +
+                        s.currency +
+                        " 2.50 per " +
+                        t.unit +
+                        "."
+                      : "Only this threshold is used."
+                  }
                   placeholder="2.50"
                   maxLength={9}
                   inputMode="decimal"
@@ -636,15 +717,50 @@ function SetupJourney({
                   />
                 )}
                 {money && (
-                  <section className="bk-card ob-preview" aria-label="Live calculation preview">
-                    <div className="kit-tool-top"><strong>Live preview</strong><span className="bk-badge draft">Example only</span></div>
-                    <Field label={"Example quantity (" + t.unit + ")"} inputMode="decimal" value={exampleQty} onChange={(e) => setExampleQty(e.target.value)} />
-                    {(() => { const q = Number(exampleQty) || 0, r = Number(s.rate) || 0, f = Number(s.fee) || 0; return (
-                      <dl className="ob-breakdown">
-                        <div><dt>{q} {t.unit} × {s.currency} {r.toFixed(2)}/{t.unit}</dt><dd>{s.currency} {(q * r).toFixed(2)}</dd></div>
-                        <div><dt>Fixed handling fee</dt><dd>{s.currency} {f.toFixed(2)}</dd></div>
-                        <div className="total"><dt>Estimated total</dt><dd>{s.currency} {(q * r + f).toFixed(2)}</dd></div>
-                      </dl> ); })()}
+                  <section
+                    className="bk-card ob-preview"
+                    aria-label="Live calculation preview"
+                  >
+                    <div className="kit-tool-top">
+                      <strong>Live preview</strong>
+                      <span className="bk-badge draft">Example only</span>
+                    </div>
+                    <Field
+                      label={"Example quantity (" + t.unit + ")"}
+                      inputMode="decimal"
+                      value={exampleQty}
+                      onChange={(e) => setExampleQty(e.target.value)}
+                    />
+                    {(() => {
+                      const q = Number(exampleQty) || 0,
+                        r = Number(s.rate) || 0,
+                        f = Number(s.fee) || 0;
+                      return (
+                        <dl className="ob-breakdown">
+                          <div>
+                            <dt>
+                              {q} {t.unit} × {s.currency} {r.toFixed(2)}/
+                              {t.unit}
+                            </dt>
+                            <dd>
+                              {s.currency} {(q * r).toFixed(2)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Fixed handling fee</dt>
+                            <dd>
+                              {s.currency} {f.toFixed(2)}
+                            </dd>
+                          </div>
+                          <div className="total">
+                            <dt>Estimated total</dt>
+                            <dd>
+                              {s.currency} {(q * r + f).toFixed(2)}
+                            </dd>
+                          </div>
+                        </dl>
+                      );
+                    })()}
                     <small>Example values are never saved as your rates.</small>
                   </section>
                 )}
@@ -652,7 +768,18 @@ function SetupJourney({
             )}
             {n === 6 && (
               <>
-                <div className="ob-brand" style={{ backgroundColor: s.color, color: s.textColor === "light" ? "#ffffff" : s.textColor === "dark" ? "#14161f" : readableOn(s.color) }}>
+                <div
+                  className="ob-brand"
+                  style={{
+                    backgroundColor: s.color,
+                    color:
+                      s.textColor === "light"
+                        ? "#ffffff"
+                        : s.textColor === "dark"
+                          ? "#14161f"
+                          : readableOn(s.color),
+                  }}
+                >
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name}</strong>
                 </div>

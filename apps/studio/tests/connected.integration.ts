@@ -408,7 +408,7 @@ test("Connected template library persists favorites and the complete tool lifecy
   ).toBeVisible();
 });
 
-test("Canonical builder autosaves, restores checkpoints and protects stale drafts", async ({
+test("Canonical builder saves manually, restores checkpoints and protects stale drafts", async ({
   page,
 }) => {
   await login(page);
@@ -440,7 +440,24 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .click();
   await page
     .getByLabel("Question label", { exact: true })
+    .fill("Temporary label");
+  await expect(
+    page.getByText("Unsaved changes", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await expect(page.getByLabel("Question label", { exact: true })).toHaveValue(
+    "Quantity (copies)",
+  );
+  await page
+    .getByLabel("Question label", { exact: true })
     .fill("Print quantity");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("All changes saved");
   await page.getByRole("button", { name: "Save version", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Version saved");
@@ -453,6 +470,7 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .filter({ hasText: /^pricing$/ })
     .click();
   await page.getByLabel("Unit Rate", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("All changes saved");
 
   await page
@@ -480,6 +498,7 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .click();
   await page.getByRole("option", { name: "Appearance", exact: true }).click();
   await page.getByLabel("Currency", { exact: true }).fill("GBP");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "A newer draft exists", exact: true }),
   ).toBeVisible();
@@ -765,6 +784,10 @@ test("BE-12 Settings connects business facts, teams, preferences and data contro
     "Business profile saved",
   );
   await page
+    .locator("summary")
+    .filter({ hasText: "Reusable business details" })
+    .click();
+  await page
     .getByRole("button", { name: "Add business fact", exact: true })
     .click();
   await page.getByLabel("Fact key 1", { exact: true }).fill("brandCurrency");
@@ -778,6 +801,10 @@ test("BE-12 Settings connects business facts, teams, preferences and data contro
   await expect(page.getByLabel("Business name", { exact: true })).toHaveValue(
     "Premium connected business",
   );
+  await page
+    .locator("summary")
+    .filter({ hasText: "Reusable business details" })
+    .click();
   await expect(page.getByLabel("Fact value 1", { exact: true })).toHaveValue(
     "USD",
   );
@@ -909,15 +936,16 @@ test("BE-12 Settings connects business facts, teams, preferences and data contro
   await page
     .getByRole("button", { name: "Data & security", exact: true })
     .click();
-  const download = page.waitForEvent("download");
-  await page
-    .getByRole("button", { name: "Export workspace data", exact: true })
-    .click();
-  expect((await download).suggestedFilename()).toBe(
-    "buildkit-workspace.ndjson",
+  await expect(
+    page.getByRole("button", { name: "Export workspace data", exact: true }),
+  ).toBeDisabled();
+  await expect(page.locator("#export-note")).toHaveText("Coming soon");
+  const exported = await page.request.get(
+    "/api/workspaces/" + workspace + "/data/export",
   );
-  await expect(page.locator(".settings-content > [role=status]")).toContainText(
-    "Complete workspace export downloaded",
+  expect(exported.ok()).toBe(true);
+  expect(exported.headers()["content-disposition"]).toContain(
+    "buildkit-workspace.ndjson",
   );
   await page
     .getByRole("button", { name: "Delete workspace", exact: true })
@@ -1404,6 +1432,7 @@ test("Saved workspace and edits survive reload, sign out and independent Firefox
   await page
     .getByLabel("Question label", { exact: true })
     .fill("Persisted quantity");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("All changes saved");
   await page.reload();
   await expect(
@@ -1449,6 +1478,9 @@ test("Saved workspace and edits survive reload, sign out and independent Firefox
     await second
       .getByLabel("Question label", { exact: true })
       .fill("Cross-browser quantity");
+    await second
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
     await expect(second.getByRole("status")).toHaveText("All changes saved");
     await page.reload();
     await expect(
@@ -1720,6 +1752,9 @@ for (const role of ["analyst", "editor", "admin"] as const) {
         await member
           .getByLabel("Question label", { exact: true })
           .fill(`${role} quantity`);
+        await member
+          .getByRole("button", { name: "Save changes", exact: true })
+          .click();
         await expect(
           member.getByRole("status").filter({ hasText: "All changes saved" }),
         ).toBeVisible();

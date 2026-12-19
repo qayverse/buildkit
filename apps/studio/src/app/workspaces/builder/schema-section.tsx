@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Button } from "../../controls";
+import { ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useFeedback } from "../../feedback";
 import { Dropdown } from "../../dropdown";
 type Schema = {
   type?: string | string[];
@@ -101,7 +103,7 @@ export function SchemaSection({
       ? root?.properties?.fields?.items?.properties?.options
       : root?.properties?.[name];
   return (
-    <details>
+    <details className="schema-section">
       <summary>{label}</summary>
       {error && <p role="alert">{error}</p>}
       {root && schema ? (
@@ -139,6 +141,7 @@ function Editor({
   change: (value: unknown) => void;
   depth?: number;
 }) {
+  const { confirm } = useFeedback();
   const schema = resolve(raw, root);
   if (raw.anyOf?.some((choice) => choice.type === "null"))
     return (
@@ -238,17 +241,28 @@ function Editor({
                 depth={depth + 1}
               />
               <Button
-                onClick={() => {
+                variant="danger"
+                onClick={async () => {
+                  if (
+                    !(await confirm({
+                      title: "Remove field?",
+                      description: "Remove " + key + " from this draft?",
+                      label: "Remove field",
+                      danger: true,
+                    }))
+                  )
+                    return;
                   const next = { ...record };
                   delete next[key];
                   change(next);
                 }}
               >
-                Remove {key}
+                <Trash2 size={15} /> Remove {key}
               </Button>
             </div>
           ))}
           <Button
+            variant="outline"
             disabled={Object.keys(record).length >= 100}
             onClick={() => {
               const key = "field_" + crypto.randomUUID().slice(0, 8);
@@ -263,7 +277,7 @@ function Editor({
               });
             }}
           >
-            Add match field
+            <Plus size={15} /> Add match field
           </Button>
         </fieldset>
       );
@@ -287,13 +301,19 @@ function Editor({
   if (schema.type === "array") {
     const list = Array.isArray(value) ? value : [];
     const item = schema.items ?? {};
+    const noun =
+      label === "Steps and question order"
+        ? "Step"
+        : label === "Field Ids"
+          ? "Question ID"
+          : label;
     return (
       <fieldset>
         <legend>{label}</legend>
         {list.map((entry, index) => (
-          <div className="panel lib-card" key={index}>
+          <div className="schema-item" key={index}>
             <Editor
-              label={label + " " + (index + 1)}
+              label={noun + " " + (index + 1)}
               schema={item}
               root={root}
               value={entry}
@@ -306,7 +326,9 @@ function Editor({
             />
             <div className="lib-actions">
               <Button
+                variant="outline"
                 disabled={index === 0}
+                aria-label={"Move " + noun + " " + (index + 1) + " up"}
                 onClick={() => {
                   const next = [...list];
                   [next[index - 1], next[index]] = [
@@ -316,21 +338,40 @@ function Editor({
                   change(next);
                 }}
               >
-                Move {label} {index + 1} up
+                <ArrowUp size={15} /> Move up
               </Button>
               <Button
-                onClick={() => change(list.filter((_, i) => i !== index))}
+                variant="danger"
+                disabled={list.length <= (schema.minItems ?? 0)}
+                aria-label={"Remove " + noun + " " + (index + 1)}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: "Remove item?",
+                      description:
+                        "Remove " +
+                        noun +
+                        " " +
+                        (index + 1) +
+                        " from this draft?",
+                      label: "Remove",
+                      danger: true,
+                    })
+                  )
+                    change(list.filter((_, i) => i !== index));
+                }}
               >
-                Remove {label} {index + 1}
+                <Trash2 size={15} /> Remove
               </Button>
             </div>
           </div>
         ))}
         <Button
+          variant="outline"
           disabled={list.length >= (schema.maxItems ?? 100)}
           onClick={() => change([...list, initial(item, root)])}
         >
-          Add {label}
+          <Plus size={15} /> Add {noun}
         </Button>
       </fieldset>
     );
