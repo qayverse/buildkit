@@ -18,7 +18,7 @@ Reuse the shared [Dropdown](src/app/dropdown.tsx), controls and tokens. Preserve
 
 ## UI-02 account access
 
-Copy .env.example to .env.local in apps/studio. Supply exact origins without trailing slashes, HTTPS outside loopback, and the Supabase project URL and sb_publishable_ key. Never use a service role. Match the Studio hostname and port in the browser. Configure the API independently for the same issuer, JWKS and database. Restart Studio after changing settings.
+Copy .env.example to .env.local in apps/studio. Supply exact origins without trailing slashes, HTTPS outside loopback, and the Supabase project URL and sb_publishable_ key. Never use a service role. Hosted origins must match exactly. Local HTTP allows localhost and 127.0.0.1 on the configured port; other ports and origins are rejected. Configure the API independently for the same issuer, JWKS and database. Restart Studio after changing settings.
 
 Enable email confirmations. Include {{ .Token }} in both Confirm signup and Reset password email templates using 6–10 digit codes. Google sign-in is intentionally disabled until V2, both in the form and at the initiation endpoint. Its availability tooltip supports pointer and keyboard access. Provider setup below is future V2 guidance. See [templates](https://supabase.com/docs/guides/auth/auth-email-templates) and [Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
 

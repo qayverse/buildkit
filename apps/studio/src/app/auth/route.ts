@@ -1,3 +1,4 @@
+import { isStudioOrigin } from "./server";
 import { createClient, type AuthError } from "@supabase/supabase-js";
 import { settings, provider, uncached } from "./server";
 import { verifySession } from "./session";
@@ -31,7 +32,7 @@ function problem(error: AuthError) {
 export async function POST(request: Request) {
   const config = settings();
   if (!config) return offline();
-  if (request.headers.get("origin") !== config.studio)
+  if (!isStudioOrigin(request.headers.get("origin"), config.studio))
     return fail("Invalid origin.", 403);
   if (request.headers.get("content-type") !== "application/json")
     return fail("Expected JSON.", 415);

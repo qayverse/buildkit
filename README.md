@@ -12,3 +12,5 @@ The pnpm workspace now provides `pnpm dev:studio`, `pnpm lint:studio`, `pnpm typ
 
 No open-source license has been selected or granted. Ownership and licensing terms remain pending the project owner's decision.
 
+
+For local versus Railway variables and delivery worker commands, see the [API environment file map](apps/api/ENVIRONMENT.md). Never commit private env files.

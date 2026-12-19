@@ -1,3 +1,4 @@
+import { isStudioOrigin } from "../../../auth/server";
 import { uncached } from "../../../auth/server";
 import { resolveAccessToken, reply } from "../session";
 import {
@@ -160,7 +161,8 @@ async function forward(
   const outbound = new Headers({ Authorization: "Bearer " + auth.token });
   let body: string | ArrayBuffer | undefined;
   if (method !== "GET") {
-    if (headers.get("origin") !== auth.config.studio) return reply({}, 403);
+    if (!isStudioOrigin(headers.get("origin"), auth.config.studio))
+      return reply({}, 403);
     if (
       resource === "billing" &&
       (path.length === 2 || ["checkout", "portal"].includes(id))

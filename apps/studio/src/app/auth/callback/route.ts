@@ -1,9 +1,15 @@
-import { provider, settings } from "../server";
+import { provider, settings, isStudioOrigin } from "../server";
 export async function GET(request: Request) {
   const config = settings();
   if (!config)
     return new Response("Account access unavailable", { status: 503 });
-  const code = new URL(request.url).searchParams.get("code");
+  // Preserve the validated loopback Host for host-bound PKCE cookies.
+  const url = new URL(request.url);
+  const host = request.headers.get("host");
+  const studio = host ? `${url.protocol}//${host}` : url.origin;
+  if (!isStudioOrigin(studio, config.studio))
+    return new Response("Invalid Studio origin", { status: 403 });
+  const code = url.searchParams.get("code");
   let destination = "/sign-in?step=failed";
   if (code && code.length <= 2048) {
     try {
@@ -17,7 +23,7 @@ export async function GET(request: Request) {
   return new Response(null, {
     status: 303,
     headers: {
-      Location: config.studio + destination,
+      Location: studio + destination,
       "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",
     },

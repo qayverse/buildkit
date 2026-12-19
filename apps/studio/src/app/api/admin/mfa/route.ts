@@ -1,10 +1,11 @@
+import { isStudioOrigin } from "../../../auth/server";
 import { provider } from "../../../auth/server";
 import { reply, resolveAccessToken } from "../../workspaces/session";
 import { readWorkspaceBody } from "../../workspaces/transport";
 export async function POST(request: Request) {
   const session = await resolveAccessToken();
   if ("error" in session) return session.error;
-  if (request.headers.get("origin") !== session.config.studio)
+  if (!isStudioOrigin(request.headers.get("origin"), session.config.studio))
     return reply({}, 403);
   const body = await readWorkspaceBody(request, 256);
   if ("error" in body) return body.error;

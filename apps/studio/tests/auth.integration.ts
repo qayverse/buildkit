@@ -662,3 +662,40 @@ test("forged cookies never unlock private pages and public resources stay public
   expect(publicResult.status()).toBe(200);
   expect(publicResult.headers().location).toBeUndefined();
 });
+
+test("loopback aliases accept the configured port and reject foreign origins", async ({
+  request,
+}) => {
+  for (const [origin, status] of [
+    ["http://localhost:3091", 200],
+    ["http://127.0.0.1:3091", 200],
+    ["http://localhost:3099", 403],
+    ["https://localhost:3091", 403],
+    ["https://example.test", 403],
+    ["null", 403],
+  ] as const) {
+    const response = await request.post("/auth", {
+      headers: { Origin: origin },
+      data: { action: "logout" },
+    });
+    expect(response.status(), origin).toBe(status);
+  }
+});
+
+test("callback preserves the validated loopback alias and rejects foreign hosts", async ({
+  request,
+}) => {
+  const response = await request.get("/auth/callback?error=denied", {
+    headers: { Host: "localhost:3091" },
+    maxRedirects: 0,
+  });
+  expect(response.status()).toBe(303);
+  expect(
+    new URL(response.headers().location, "http://localhost:3091").href,
+  ).toBe("http://localhost:3091/sign-in?step=failed");
+  const foreign = await request.get("/auth/callback?error=denied", {
+    headers: { Host: "example.test" },
+    maxRedirects: 0,
+  });
+  expect(foreign.status()).toBe(403);
+});

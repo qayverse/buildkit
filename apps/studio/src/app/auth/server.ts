@@ -13,6 +13,23 @@ function origin(value?: string) {
   )
     return value;
 }
+// The two loopback names are equivalent local entry points, on the configured port only.
+// Hosted Studio origins still require an exact match.
+export function isStudioOrigin(value: string | null, studio: string) {
+  if (!origin(studio) || !value || !origin(value)) return false;
+  if (value === studio) return true;
+  const expected = new URL(studio);
+  const actual = new URL(value);
+  const loopback = ["localhost", "127.0.0.1"];
+  return (
+    expected.protocol === "http:" &&
+    actual.protocol === "http:" &&
+    loopback.includes(expected.hostname) &&
+    loopback.includes(actual.hostname) &&
+    expected.port === actual.port
+  );
+}
+
 export function settings() {
   const studio = origin(process.env.STUDIO_ORIGIN),
     api = origin(process.env.BUILDKIT_API_URL),
@@ -26,7 +43,9 @@ export const uncached: typeof fetch = (input, init) =>
     ...init,
     cache: "no-store",
     redirect: "error",
-    signal: init?.signal ?? AbortSignal.timeout(10000),
+    signal: init?.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(10000)])
+      : AbortSignal.timeout(10000),
   });
 type CookieStore = {
   getAll(): { name: string; value: string }[];
