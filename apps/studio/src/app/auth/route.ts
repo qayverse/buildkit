@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { recoveryAccess } from "./recovery";
 import { settings, provider } from "./server";
 import { verifySession } from "./session";
-import { returnDestination } from "./paths";
+import { returnDestination, signupDestination } from "./paths";
 
 function reply(body: object, status = 200) {
   return Response.json(body, {
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
             emailRedirectTo:
               studio +
               "/auth/callback?returnTo=" +
-              encodeURIComponent(returnDestination(body.returnTo)),
+              encodeURIComponent(signupDestination(body.returnTo)),
           },
         });
         (await cookies()).set("bk-email-flow", "auth", {
@@ -159,7 +159,7 @@ export async function POST(request: Request) {
         }
         return reply(
           data.session
-            ? { redirect: returnDestination(body.returnTo) }
+            ? { redirect: signupDestination(body.returnTo) }
             : { step: "verify" },
         );
       }
@@ -178,7 +178,12 @@ export async function POST(request: Request) {
           : await auth.resend({
               type: "signup",
               email,
-              options: { emailRedirectTo: studio + "/auth/callback" },
+              options: {
+                emailRedirectTo:
+                  studio +
+                  "/auth/callback?returnTo=" +
+                  encodeURIComponent(signupDestination(body.returnTo)),
+              },
             });
         if (
           error &&
