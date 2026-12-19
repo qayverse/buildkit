@@ -1,90 +1,68 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import {
+  BarChart3,
+  CreditCard,
+  Layers,
+  LayoutDashboard,
+  Settings2,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { isId } from "./onboarding/store";
+import { Brand } from "./shared";
 
 const destinations = [
-  ["/workspaces", "Overview"],
-  ["/workspaces/tools", "Tools"],
-  ["/workspaces/leads", "Leads"],
-  ["/workspaces/resources", "Resources"],
-  ["/workspaces/settings", "Settings"],
+  ["/workspaces", "Overview", LayoutDashboard],
+  ["/workspaces/tools", "My tools", Layers],
+  ["/workspaces/leads", "Leads", Users],
+  ["/workspaces/resources", "Business resources", Layers],
+  ["/workspaces/settings", "Settings", Settings2],
 ] as const;
-const titles: Record<string, string> = {
-  "/workspaces/builder": "Builder",
-  "/publishing": "Publishing",
-  "/billing": "Billing",
-  "/account": "Your account",
-};
-export function WorkspaceNavigation() {
+
+/** One authoritative shell for connected routes. /workspaces renders its
+ * own directory/dashboard shell, so it opts out here. */
+export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
     params = useSearchParams();
-  const connected =
-    path === "/workspaces" || path.startsWith("/workspaces/") || path in titles;
-  if (!connected) return null;
   const workspace = params.get("workspace") ?? "";
-  // /workspaces renders its own header and sidebar shell in both the
-  // directory and dashboard states; the connected header would duplicate it.
-  if (path === "/workspaces") return null;
   const scoped = isId(workspace);
+  const connected =
+    path.startsWith("/workspaces/") ||
+    ["/publishing", "/billing", "/account", "/analytics"].includes(path);
+  if (!connected || path === "/workspaces") return <>{children}</>;
   const href = (target: string) =>
     target + (scoped ? "?workspace=" + workspace : "");
-  const title =
-    destinations.find(([url]) => url === path)?.[1] ??
-    titles[path] ??
-    "Workspace";
   return (
-    <header className="workspace-shell">
-      <div className="workspace-shell-top">
-        <Link
-          className="workspace-wordmark"
-          href="/workspaces"
-          aria-label="BuildKit workspaces"
-        >
-          BuildKit<span className="dot">.</span>
-        </Link>
-        <Link href="/account">Your account</Link>
-      </div>
-      <nav aria-label="Breadcrumb">
-        <ol>
-          <li>
-            {path === "/workspaces" && !scoped ? (
-              <span aria-current="page">Workspaces</span>
-            ) : (
-              <Link href="/workspaces">Workspaces</Link>
-            )}
-          </li>
-          {scoped && (
-            <li>
-              <ChevronRight aria-hidden="true" />
-              <Link href={href("/workspaces")}>Workspace</Link>
-            </li>
-          )}
-          {(path !== "/workspaces" || scoped) && (
-            <li>
-              <ChevronRight aria-hidden="true" />
-              <span aria-current="page">{title}</span>
-            </li>
-          )}
-        </ol>
-      </nav>
-      {scoped && (
-        <nav
-          className="workspace-destinations"
-          aria-label="Workspace navigation"
-        >
-          {destinations.map(([url, label]) => (
-            <Link
+    <div className="app-shell">
+      <aside className="rail app-rail">
+        <Brand />
+        <nav aria-label="Workspace">
+          {destinations.map(([url, label, Icon]) => (
+            <a
               key={url}
               href={href(url)}
               aria-current={path === url ? "page" : undefined}
             >
-              {label}
-            </Link>
+              <Icon /> {label}
+            </a>
           ))}
+          <a href={href("/analytics")} aria-current={path === "/analytics" ? "page" : undefined}>
+            <BarChart3 /> Analytics
+          </a>
+          <a href={href("/billing")} aria-current={path === "/billing" ? "page" : undefined}>
+            <CreditCard /> Plan & usage
+          </a>
         </nav>
-      )}
-    </header>
+        <div className="bottom">
+          <Link href="/account">
+            <UserRound /> Your account
+          </Link>
+          <Link href="/workspaces">Switch workspace</Link>
+        </div>
+      </aside>
+      <div className="app-main">{children}</div>
+    </div>
   );
 }
