@@ -249,11 +249,9 @@ function Builder({ access }: { access: Access }) {
         </p>
       )}
       <p role="status">
-        {busy
-          ? "Saving…"
-          : dirty
-            ? "Unsaved changes"
-            : message || "All changes saved"}
+        <span className={"bk-badge " + (dirty ? "draft" : "published")}>
+          {busy ? "Saving…" : dirty ? "Unsaved changes" : message || "All changes saved"}
+        </span>
       </p>
       {error && <p role="alert">{error}</p>}
       {conflict && (
