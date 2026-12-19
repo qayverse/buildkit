@@ -1394,3 +1394,9 @@ h1{letter-spacing:-.02em}
 .bk-question-row{width:100%;justify-content:flex-start;text-align:start;padding:10px 12px;border-radius:9px}
 .bk-question-row[aria-pressed='true']{background:#efeaff;border-color:#c9bdf5;color:#4c2fb3}
 .ob-directory{width:100%;box-sizing:border-box;padding:16px}
+/* Polish pass: dashboard, tables, focus */
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:start;font-size:14px}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+@media (max-width:720px){#main{padding:12px}.lib{padding:12px}.lib-grid{grid-template-columns:1fr}}
