@@ -1,5 +1,8 @@
 // Restrict post-auth destinations to existing private Studio routes.
 const routes = [
+  "/overview",
+  "/viewplans",
+  "/billings",
   "/workspaces",
   "/onboarding",
   "/publishing",

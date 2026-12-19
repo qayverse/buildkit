@@ -146,3 +146,95 @@
 .billing-sandbox header {
   margin: 36px 0;
 }
+
+/* Billing uses the same historical cards and restrained violet emphasis. */
+.billing .billing-grid {
+  gap: 24px;
+  align-items: stretch;
+}
+.billing .billing-plan {
+  border-radius: 20px;
+  padding: clamp(22px, 3vw, 32px);
+  gap: 12px;
+}
+.billing .billing-current {
+  border-color: #9b88df;
+  box-shadow: 0 8px 30px #5332930d;
+  background: linear-gradient(155deg, #f2edff, var(--surface) 65%);
+}
+.billing .billing-price {
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+}
+.billing .billing-cycle {
+  border: 1px solid var(--border);
+  max-width: 100%;
+}
+.billing .billing-cycle button {
+  min-height: 44px;
+}
+.billing .billing-plan ul {
+  padding: 0;
+  list-style: none;
+}
+.billing .billing-plan li {
+  line-height: 1.6;
+  gap: 10px;
+}
+.billing .billing-table {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.billing th {
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  padding: 16px;
+}
+.billing td {
+  padding: 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.billing tbody tr:last-child td {
+  border-bottom: 0;
+}
+.billing .billing-notice {
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+@media (max-width: 720px) {
+  .billing .billing-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .billing .billing-cycle button {
+    padding-inline: 16px;
+  }
+}
+
+.billing .billing-tabs {
+  padding: 6px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: fit-content;
+  max-width: 100%;
+  gap: 6px;
+  margin-block: 20px 24px;
+}
+.billing .billing-tabs button {
+  border-radius: 10px;
+  padding: 12px 18px;
+  min-height: 44px;
+}
+.billing .billing-tabs button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--purple);
+  box-shadow: 0 2px 8px #33245612;
+  font-weight: 650;
+}

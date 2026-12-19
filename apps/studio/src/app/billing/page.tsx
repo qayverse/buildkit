@@ -45,7 +45,8 @@ function BillingPageContent() {
   );
 }
 function BillingPageBody() {
-  const workspace = useSearchParams().get("workspace") ?? "";
+  const query = useSearchParams();
+  const workspace = query.get("workspace") ?? "";
   const endpoint = /^[0-9a-f-]{36}$/.test(workspace)
     ? "/api/workspaces/" + workspace + "/billing"
     : "/api/billing";
@@ -53,7 +54,9 @@ function BillingPageBody() {
   const [loading, wait] = useState(true);
   const [error, warn] = useState("");
   const [interval, period] = useState<"monthly" | "yearly">("monthly");
-  const [tab, show] = useState("Overview");
+  const [tab, show] = useState(
+    query.get("tab") === "Plans" ? "Plans" : "Overview",
+  );
   const [chosen, choose] = useState<Plan>();
   const [action, setAction] = useState("checkout");
   const [confirmed, confirm] = useState(false);

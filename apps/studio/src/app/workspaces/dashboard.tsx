@@ -237,30 +237,32 @@ export function Dashboard({
               </div>
             </section>
           )}
-          {section !== "Overview" && (<div className="heading db-page-heading">
-            <div>
-              <h1>
-                {section === "Overview" ? "Workspace dashboard" : section}
-              </h1>
-              <p>{name}</p>
-            </div>
-            <a
-              className="bk-button outline bk-danger-outline"
-              href={`/workspaces/settings?workspace=${workspace}#danger-zone`}
-            >
-              Delete workspace
-            </a>
-            {access.editTools && (
-              <a className="primary" href={next}>
-                <Plus />
-                {access.businessReady
-                  ? "Create tool"
-                  : pending
-                    ? "Resume setup"
-                    : "Set up workspace"}
+          {section !== "Overview" && (
+            <div className="heading db-page-heading">
+              <div>
+                <h1>
+                  {section === "Overview" ? "Workspace dashboard" : section}
+                </h1>
+                <p>{name}</p>
+              </div>
+              <a
+                className="bk-button outline bk-danger-outline"
+                href={`/workspaces/settings?workspace=${workspace}#danger-zone`}
+              >
+                Delete workspace
               </a>
-            )}
-          </div>)}
+              {access.editTools && (
+                <a className="primary" href={next}>
+                  <Plus />
+                  {access.businessReady
+                    ? "Create tool"
+                    : pending
+                      ? "Resume setup"
+                      : "Set up workspace"}
+                </a>
+              )}
+            </div>
+          )}
           {access.editTools && access.businessReady && pending && (
             <p>
               Unfinished setup saved.{" "}
@@ -288,11 +290,22 @@ export function Dashboard({
                   <div className="db-cards db-live-cards">
                     {(
                       [
-                        ["Total views", overview.data.metrics.views.current, overview.data.metrics.views.changePercent, "eye"],
-                        ["Leads captured", overview.data.metrics.leads.current, overview.data.metrics.leads.changePercent, "users"],
+                        [
+                          "Total views",
+                          overview.data.metrics.views.current,
+                          overview.data.metrics.views.changePercent,
+                          "eye",
+                        ],
+                        [
+                          "Leads captured",
+                          overview.data.metrics.leads.current,
+                          overview.data.metrics.leads.changePercent,
+                          "users",
+                        ],
                         [
                           "Conversion rate",
-                          overview.data.metrics.conversionRate.currentPercent === null
+                          overview.data.metrics.conversionRate
+                            .currentPercent === null
                             ? "—"
                             : `${overview.data.metrics.conversionRate.currentPercent}%`,
                           null,
@@ -302,7 +315,10 @@ export function Dashboard({
                     ).map(([label, value, change, icon]) => (
                       <section className="panel db-stat" key={label}>
                         <span className="db-stat-label">
-                          <i className={`db-stat-icon ${icon}`} aria-hidden="true" />
+                          <i
+                            className={`db-stat-icon ${icon}`}
+                            aria-hidden="true"
+                          />
                           {label}
                         </span>
                         <strong>
@@ -311,7 +327,11 @@ export function Dashboard({
                             : value}
                         </strong>
                         {change !== null && change !== undefined && (
-                          <small className={change >= 0 ? "db-delta up" : "db-delta down"}>
+                          <small
+                            className={
+                              change >= 0 ? "db-delta up" : "db-delta down"
+                            }
+                          >
                             {change >= 0 ? "↗" : "↘"} {Math.abs(change)}%{" "}
                             <span>vs prior period</span>
                           </small>
@@ -400,18 +420,35 @@ export function Dashboard({
                 </div>
               )}
               {section === "Analytics" && (
-                <section className="panel db-box">
-                  <h2>Tools</h2>
+                <section
+                  className="panel db-box db-analytics-summary"
+                  aria-labelledby="analytics-summary-title"
+                >
+                  <h2 id="analytics-summary-title">Your tool portfolio</h2>
                   <p>
-                    {overview.data.counts.totalWidgets} total ·{" "}
-                    {overview.data.counts.publishedWidgets} published ·{" "}
-                    {overview.data.counts.draftWidgets} drafts ·{" "}
-                    {overview.data.counts.archivedWidgets} archived
+                    See how your workspace is growing, then explore customer
+                    activity and lead performance.
                   </p>
+                  <dl className="db-analytics-metrics">
+                    {(
+                      [
+                        ["Total tools", overview.data.counts.totalWidgets],
+                        ["Published", overview.data.counts.publishedWidgets],
+                        ["Drafts", overview.data.counts.draftWidgets],
+                        ["Archived", overview.data.counts.archivedWidgets],
+                      ] as const
+                    ).map(([label, count]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{count.toLocaleString()}</dd>
+                      </div>
+                    ))}
+                  </dl>
                   <a
+                    className="primary"
                     href={`/workspaces/leads?workspace=${workspace}&view=analytics`}
                   >
-                    Open detailed analytics →
+                    Explore customer analytics →
                   </a>
                 </section>
               )}
