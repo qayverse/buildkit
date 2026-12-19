@@ -1,4 +1,5 @@
 "use client";
+import { WorkspaceAccess, type Access } from "../access";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Brand } from "../../shared";
@@ -34,6 +35,13 @@ type Card = {
   versions?: { versionNumber: number; status: string }[];
 };
 export default function ConnectedResources() {
+  return (
+    <WorkspaceAccess>
+      {(access) => <ConnectedResourcesContent access={access} />}
+    </WorkspaceAccess>
+  );
+}
+function ConnectedResourcesContent({ access }: { access: Access }) {
   const [workspace, setWorkspace] = useState(""),
     [cards, setCards] = useState<Card[]>([]),
     [job, setJob] = useState<Job>(),
@@ -124,6 +132,7 @@ export default function ConnectedResources() {
     };
   }, [jobId, jobStatus, workspace]);
   async function startExtraction(id: string) {
+    if (!access.editTools) return;
     const result = await api<Job>(
       "/" + workspace + "/rate-cards/jobs/" + id + "/process",
       "POST",
@@ -135,7 +144,7 @@ export default function ConnectedResources() {
     });
   }
   async function start(file: File | undefined) {
-    if (!file || busy || !workspace) return;
+    if (!access.editTools || !file || busy || !workspace) return;
     warn("");
     tell("");
     approve(false);
@@ -247,6 +256,9 @@ export default function ConnectedResources() {
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
+      {!access.editTools && (
+        <p>Your role has view-only access to business resources.</p>
+      )}
       <p role="status">{message}</p>
       <div className="lib-grid">
         <section className="panel lib-card">
@@ -269,7 +281,7 @@ export default function ConnectedResources() {
             <input
               type="file"
               accept=".csv,.pdf,.xlsx"
-              disabled={!workspace || busy}
+              disabled={!access.editTools || !workspace || busy}
               onChange={(e) => start(e.target.files?.[0])}
             />
           </label>
@@ -296,7 +308,7 @@ export default function ConnectedResources() {
               {job.errorMessage && <p>{job.errorMessage}</p>}
               {["failed", "pending_upload"].includes(job.status) && (
                 <Button
-                  disabled={busy}
+                  disabled={!access.editTools || busy}
                   onClick={() =>
                     startExtraction(job.id).catch((error) =>
                       warn(reason(error)),
@@ -308,7 +320,9 @@ export default function ConnectedResources() {
               )}
               {!job.extractedVersion && job.status !== "cancelled" && (
                 <Button
+                  disabled={!access.editTools}
                   onClick={async () => {
+                    if (!access.editTools) return;
                     upload.current?.abort();
                     try {
                       applyJob(
@@ -345,6 +359,7 @@ export default function ConnectedResources() {
                 Confirmed version {card.currentVersion || "not yet reviewed"}
               </p>
               <Button
+                disabled={!access.editTools}
                 onClick={() => {
                   setReplace(card.id);
                   tell("Choose a file to add a reviewed version.");
@@ -392,7 +407,8 @@ export default function ConnectedResources() {
         </section>
       </div>
       {job?.extractedVersion && (
-        <section className="panel lib-card">
+        <fieldset disabled={!access.editTools} className="panel lib-card">
+          <legend className="sr-only">Review extracted rates</legend>
           <h2>Review extracted rates</h2>
           <p>
             Check every label, unit and amount before confirming version{" "}
@@ -529,9 +545,11 @@ export default function ConnectedResources() {
           >
             Confirm reviewed rates
           </Button>
-        </section>
+        </fieldset>
       )}
-      {workspace && <ConnectedAssistant workspace={workspace} />}
+      {workspace && access.editTools && (
+        <ConnectedAssistant workspace={workspace} />
+      )}
     </main>
   );
 }

@@ -58,6 +58,26 @@ test("Studio completes onboarding through signed auth, NestJS and real PostgreSQ
       (item: { status: string }) => item.status === "completed",
     ),
   ).toBe(true);
+  const profileBefore = await (
+    await page.request.get(`/api/workspaces/${id}/profile`)
+  ).json();
+  await page.getByRole("link", { name: "Create tool", exact: true }).click();
+  await expect(page).toHaveURL(/workspaces\/tools.*library=1/);
+  await page
+    .getByRole("button", { name: "Start from scratch", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Untitled tool", exact: true }),
+  ).toBeVisible();
+  const profileAfter = await (
+    await page.request.get(`/api/workspaces/${id}/profile`)
+  ).json();
+  expect(profileAfter.revision).toBe(profileBefore.revision);
+  await page.goto(`/onboarding?workspace=${id}`);
+  await expect(page).toHaveURL(/workspaces\/tools.*library=1/);
+  await page
+    .getByRole("link", { name: "Workspace dashboard", exact: true })
+    .click();
   await page.getByRole("link", { name: "My tools", exact: true }).click();
   await page
     .getByRole("button", { name: "Test Connected quote", exact: true })
@@ -1191,4 +1211,443 @@ test("Saved workspace and edits survive reload, sign out and independent Firefox
     await context.close();
     await secondBrowser.close();
   }
+});
+
+test("Onboarding resumes saved steps, supports browser history and explicitly cancels or starts fresh", async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("Resumable setup workspace");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Get started", exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.addScriptTag({ content: axe.source });
+  expect(
+    await page.evaluate(
+      async () =>
+        (
+          await window.axe.run(document, {
+            runOnly: {
+              type: "tag",
+              values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+            },
+          })
+        ).violations,
+    ),
+  ).toEqual([]);
+  await page.screenshot({
+    path: test.info().outputPath("onboarding-320-rtl.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => {
+    document.documentElement.dir = "ltr";
+  });
+  await page.getByRole("button", { name: "Get started", exact: true }).click();
+  await page.getByRole("combobox", { name: "Industry", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Printing & packaging", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  const first = new URL(page.url()).searchParams.get("session");
+  expect(first).toBeTruthy();
+  await expect(page).toHaveURL(/step=2/);
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", {
+      name: "Tell us about your business",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.goForward();
+  await expect(
+    page.getByRole("heading", {
+      name: "What do your customers need?",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save & exit", exact: true }).click();
+  await page.getByRole("link", { name: "Resume setup", exact: true }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "What do your customers need?",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "What do your customers need?",
+      exact: true,
+    }),
+  ).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Start fresh", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Get started", exact: true }),
+  ).toBeVisible();
+  expect(
+    (
+      await (
+        await page.request.get(
+          `/api/workspaces/${workspace}/discovery-sessions/${first}`,
+        )
+      ).json()
+    ).status,
+  ).toBe("abandoned");
+  await page.getByRole("button", { name: "Get started", exact: true }).click();
+  await expect(page).toHaveURL(/session=/);
+  const second = new URL(page.url()).searchParams.get("session");
+  expect(second).toBeTruthy();
+  expect(second).not.toBe(first);
+  // A CAS failure must keep the session visible and never silently discard it.
+  await page.route(`**/discovery-sessions/${second}`, async (route) => {
+    if (
+      route.request().method() === "PATCH" &&
+      route.request().postDataJSON().status === "abandoned"
+    ) {
+      await route.fulfill({ status: 409, json: {} });
+    } else await route.continue();
+  });
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Cancel setup", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Setup paused", exact: true }),
+  ).toBeVisible();
+  expect(
+    (
+      await (
+        await page.request.get(
+          `/api/workspaces/${workspace}/discovery-sessions/${second}`,
+        )
+      ).json()
+    ).status,
+  ).toBe("in_progress");
+  await page.unroute(`**/discovery-sessions/${second}`);
+  await page
+    .getByRole("button", { name: "Reload saved version", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Cancel setup", exact: true }),
+  ).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Cancel setup", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Workspace dashboard", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Resume setup", exact: true }),
+  ).toHaveCount(0);
+  expect(
+    (
+      await (
+        await page.request.get(
+          `/api/workspaces/${workspace}/discovery-sessions/${second}`,
+        )
+      ).json()
+    ).status,
+  ).toBe("abandoned");
+});
+
+for (const role of ["analyst", "editor", "admin"] as const) {
+  test(`Invited ${role} receives appropriate dashboard, builder and publication controls`, async ({
+    page,
+    browser,
+  }) => {
+    await login(page);
+    const headers = { Origin: "http://127.0.0.1:3097" };
+    const created = await page.request.post("/api/workspaces", {
+      headers,
+      data: {
+        name: `${role} permission workspace`,
+        slug: `roles-${crypto.randomUUID()}`,
+      },
+    });
+    expect(created.status()).toBe(201);
+    const workspace = (await created.json()).id;
+    const toolResponse = await page.request.post(
+      `/api/workspaces/${workspace}/widgets`,
+      {
+        headers,
+        data: {
+          source: "template",
+          templateId: "printing-quote",
+          name: "Permission check",
+          slug: `roles-${crypto.randomUUID()}`,
+        },
+      },
+    );
+    expect(toolResponse.status()).toBe(201);
+    const tool = await toolResponse.json();
+    const invitation = await page.request.post(
+      `/api/workspaces/${workspace}/invitations`,
+      { headers, data: { email: "other@example.test", role } },
+    );
+    expect(invitation.ok()).toBe(true);
+    const token = new URL((await invitation.json()).inviteUrl).searchParams.get(
+      "token",
+    );
+    const context = await browser.newContext({
+      baseURL: "http://127.0.0.1:3097",
+    });
+    try {
+      const member = await context.newPage();
+      await login(member, "other@example.test");
+      await member.goto(`/join?token=${token}`);
+      await member
+        .getByRole("button", { name: "Accept invitation", exact: true })
+        .click();
+      await expect(
+        member.getByRole("heading", {
+          name: "Workspace dashboard",
+          exact: true,
+        }),
+      ).toBeVisible();
+      if (role === "analyst")
+        await expect(
+          member.getByRole("link", { name: "Set up workspace", exact: true }),
+        ).toHaveCount(0);
+      await member.goto(
+        `/workspaces/builder?workspace=${workspace}&tool=${tool.id}`,
+      );
+      await member
+        .getByRole("button", { name: "Quantity (copies)", exact: true })
+        .click();
+      if (role === "analyst") {
+        await expect(
+          member.getByLabel("Question label", { exact: true }),
+        ).toBeDisabled();
+        await expect(
+          member.getByRole("button", { name: "Add question", exact: true }),
+        ).toBeDisabled();
+        expect(
+          (
+            await member.request.patch(
+              `/api/workspaces/${workspace}/widgets/${tool.id}/draft`,
+              {
+                headers: { ...headers, "If-Match": `"${tool.revision}"` },
+                data: tool.config,
+              },
+            )
+          ).status(),
+        ).toBe(403);
+      } else {
+        await expect(
+          member.getByLabel("Question label", { exact: true }),
+        ).toBeEnabled();
+        await member
+          .getByLabel("Question label", { exact: true })
+          .fill(`${role} quantity`);
+        await expect(
+          member.getByText("All changes saved", { exact: true }),
+        ).toBeVisible();
+      }
+      if (role === "analyst") {
+        await member
+          .getByRole("combobox", { name: "Editor section", exact: true })
+          .click();
+        await member
+          .getByRole("option", { name: "Rules", exact: true })
+          .click();
+        await member
+          .locator("summary")
+          .filter({ hasText: /^pricing$/ })
+          .click();
+        await expect(
+          member.getByLabel("Unit Rate", { exact: true }),
+        ).toBeDisabled();
+        await member
+          .getByRole("combobox", { name: "Editor section", exact: true })
+          .click();
+        await member
+          .getByRole("option", { name: "Customer test", exact: true })
+          .click();
+        await member
+          .getByRole("button", { name: "Calculate sample", exact: true })
+          .click();
+        await expect(member.locator("output")).toContainText("$");
+        await member.screenshot({
+          path: test.info().outputPath("analyst-builder.png"),
+          fullPage: true,
+        });
+      }
+      await member.goto(`/publishing?workspace=${workspace}&tool=${tool.id}`);
+      await expect(
+        member.getByRole("button", {
+          name: "Approve this version",
+          exact: true,
+        }),
+      ).toBeDisabled();
+      if (role === "admin") {
+        await member.getByRole("checkbox").check();
+        await expect(
+          member.getByRole("button", {
+            name: "Approve this version",
+            exact: true,
+          }),
+        ).toBeEnabled();
+        await member
+          .getByRole("button", { name: "Approve this version", exact: true })
+          .click();
+        await expect(
+          member.getByRole("button", {
+            name: "Publish approved version",
+            exact: true,
+          }),
+        ).toBeEnabled();
+      } else {
+        await expect(member.getByRole("checkbox")).toBeDisabled();
+        await expect(
+          member.getByRole("button", {
+            name: "Publish approved version",
+            exact: true,
+          }),
+        ).toBeDisabled();
+        expect(
+          (
+            await member.request.post(
+              `/api/workspaces/${workspace}/widgets/${tool.id}/versions/${tool.versions[0].id}/approve`,
+              {
+                headers: { ...headers, "If-Match": `"${tool.revision}"` },
+                data: {},
+              },
+            )
+          ).status(),
+        ).toBe(403);
+      }
+      if (role === "analyst") {
+        await expect(
+          member.getByRole("button", {
+            name: "Create private review link",
+            exact: true,
+          }),
+        ).toBeDisabled();
+        await member.goto(`/onboarding?workspace=${workspace}`);
+        await expect(
+          member.getByRole("heading", {
+            name: "Access restricted",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await member.goto(`/workspaces/leads?workspace=${workspace}`);
+        await expect(
+          member.getByRole("heading", {
+            name: "Understand your customer journey.",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(
+          member.getByRole("button", { name: "Inbox", exact: true }),
+        ).toHaveCount(0);
+        expect(
+          (
+            await member.request.get(`/api/workspaces/${workspace}/leads`)
+          ).status(),
+        ).toBe(403);
+        await member.goto(`/workspaces/resources?workspace=${workspace}`);
+        await expect(
+          member.getByLabel("Choose rate card", { exact: true }),
+        ).toBeDisabled();
+      } else {
+        await member
+          .getByRole("button", {
+            name: "Create private review link",
+            exact: true,
+          })
+          .click();
+        await expect(
+          member.getByRole("link", {
+            name: "Open private review",
+            exact: true,
+          }),
+        ).toBeVisible();
+      }
+      if (role === "editor") {
+        const members = await (
+          await page.request.get(`/api/workspaces/${workspace}/members`)
+        ).json();
+        const colleague = members.members.find(
+          (member: { role: string }) => member.role === "editor",
+        );
+        expect(colleague).toBeTruthy();
+        const downgraded = await page.request.patch(
+          `/api/workspaces/${workspace}/members/${colleague.id}`,
+          {
+            headers: { ...headers, "If-Match": `"${colleague.revision}"` },
+            data: { role: "analyst" },
+          },
+        );
+        expect(downgraded.ok()).toBe(true);
+        await member.goto(
+          `/workspaces/builder?workspace=${workspace}&tool=${tool.id}`,
+        );
+        await expect(
+          member.getByRole("button", { name: "Add question", exact: true }),
+        ).toBeDisabled();
+      }
+      await member.goto(`/billing?workspace=${workspace}`);
+      await expect(
+        member.getByRole("heading", { name: "Access restricted", exact: true }),
+      ).toBeVisible();
+      expect(
+        (
+          await member.request.get(`/api/workspaces/${workspace}/billing`)
+        ).status(),
+      ).toBe(403);
+      expect(
+        await member.evaluate(() => [
+          localStorage.length,
+          sessionStorage.length,
+        ]),
+      ).toEqual([0, 0]);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("Permission lookup failure never mounts protected builder controls", async ({
+  page,
+}) => {
+  await login(page);
+  const created = await page.request.post("/api/workspaces", {
+    headers: { Origin: "http://127.0.0.1:3097" },
+    data: { name: "Permission outage", slug: `access-${crypto.randomUUID()}` },
+  });
+  expect(created.status()).toBe(201);
+  const workspace = (await created.json()).id;
+  let detailRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/widgets/")) detailRequests++;
+  });
+  await page.route(`**/api/workspaces/${workspace}/settings`, (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  );
+  await page.goto(
+    `/workspaces/builder?workspace=${workspace}&tool=${crypto.randomUUID()}`,
+  );
+  await expect(page.locator("main [role=alert]")).toContainText(
+    "temporarily unavailable",
+  );
+  await expect(
+    page.getByRole("button", { name: "Add question", exact: true }),
+  ).toHaveCount(0);
+  expect(detailRequests).toBe(0);
+  await page.unroute(`**/api/workspaces/${workspace}/settings`);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.locator("main [role=alert]")).toBeVisible();
+  expect(detailRequests).toBe(1);
 });

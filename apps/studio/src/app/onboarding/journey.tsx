@@ -46,7 +46,8 @@ import {
   issue,
   type Setup,
 } from "./discovery";
-import { load, persist, reason, type RecordState } from "./store";
+import { WorkspaceAccess, type Access } from "../workspaces/access";
+import { load, persist, api, reason, type RecordState } from "./store";
 import { RateCard } from "./rate-card";
 
 const icons = [
@@ -76,13 +77,19 @@ const notes = [
   "Enter the values for your first draft. You can test them on the next step.",
   "Check the details and try different inputs. Saving a draft won’t publish it.",
 ];
-export function Journey({
+type JourneyProps = { workspace: string; session: string | null };
+export function Journey(props: JourneyProps) {
+  return (
+    <WorkspaceAccess require="editTools">
+      {(access) => <SetupJourney {...props} access={access} />}
+    </WorkspaceAccess>
+  );
+}
+function SetupJourney({
   workspace,
   session,
-}: {
-  workspace: string;
-  session: string | null;
-}) {
+  access,
+}: JourneyProps & { access: Access }) {
   const [s, set] = useState<Setup>(),
     [order, sort] = useState<string[]>(),
     [error, warn] = useState(""),
@@ -94,17 +101,34 @@ export function Journey({
   const saved = useRef<RecordState | null>(null),
     title = useRef<HTMLHeadingElement>(null),
     chain = useRef(Promise.resolve()),
-    blocked = useRef(false);
+    blocked = useRef(false),
+    cancelling = useRef(false),
+    reached = useRef(0);
   const destination = workspace
     ? "/workspaces?workspace=" + encodeURIComponent(workspace)
     : "/";
   useEffect(() => {
     let active = true;
+    if (access.businessReady && !session) {
+      location.replace(`/workspaces/tools?workspace=${workspace}&library=1`);
+      return;
+    }
     load(workspace, session)
       .then((record) => {
         if (active) {
           saved.current = record;
-          set(record.setup);
+          reached.current = record.setup.step;
+          const requested = Number(
+            new URLSearchParams(location.search).get("step") ??
+              record.setup.step,
+          );
+          set(
+            Number.isInteger(requested) &&
+              requested >= 0 &&
+              requested <= record.setup.step
+              ? { ...record.setup, step: requested }
+              : record.setup,
+          );
           sort(record.order);
         }
       })
@@ -114,7 +138,18 @@ export function Journey({
     return () => {
       active = false;
     };
-  }, [workspace, session]);
+  }, [workspace, session, access.businessReady]);
+  useEffect(() => {
+    function back() {
+      const step = Number(new URLSearchParams(location.search).get("step"));
+      if (Number.isInteger(step) && step >= 0 && step <= reached.current) {
+        set((current) => (current ? { ...current, step } : current));
+        mark(true);
+      }
+    }
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   const step = s?.step;
   useLayoutEffect(() => {
     if (step !== undefined) {
@@ -198,10 +233,52 @@ export function Journey({
         location.assign(finish && !workspace ? "/?created=1" : destination);
         return;
       }
+      reached.current = Math.max(reached.current, target);
+      const url = new URL(location.href);
+      url.searchParams.set("step", String(target));
+      history.pushState(null, "", url);
       set(next);
       expand(false);
     }
     wait(false);
+  }
+  async function abandon(fresh: boolean) {
+    if (busy || reading || cancelling.current) return;
+    if (
+      !confirm(
+        fresh
+          ? "Start fresh? This unfinished setup will be cancelled. Existing tools and your business profile are preserved."
+          : "Cancel this setup? Its saved session will be marked cancelled. Existing tools and your business profile are preserved.",
+      )
+    )
+      return;
+    cancelling.current = true;
+    wait(true);
+    await chain.current;
+    if (blocked.current) {
+      cancelling.current = false;
+      wait(false);
+      return;
+    }
+    try {
+      const record = saved.current;
+      if (record?.id)
+        await api(
+          `/${workspace}/discovery-sessions/${record.id}`,
+          "PATCH",
+          { status: "abandoned", answers: { studio: record.setup } },
+          record.revision,
+        );
+      mark(false);
+      location.assign(
+        fresh ? `/onboarding?workspace=${workspace}` : destination,
+      );
+    } catch (e) {
+      blocked.current = true;
+      stop(reason(e));
+      cancelling.current = false;
+      wait(false);
+    }
   }
   if (failure)
     return (
@@ -243,6 +320,20 @@ export function Journey({
           onClick={() => go(n, true)}
         >
           {n ? "Save & exit" : "Exit setup"}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={busy || reading}
+          onClick={() => abandon(false)}
+        >
+          Cancel setup
+        </Button>
+        <Button
+          variant="outline"
+          disabled={busy || reading}
+          onClick={() => abandon(true)}
+        >
+          Start fresh
         </Button>
       </div>
       <div className="ob-frame">

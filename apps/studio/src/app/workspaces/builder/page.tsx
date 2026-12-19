@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { WorkspaceAccess, type Access } from "../access";
 import { ConnectedAssistant } from "../resources/assistant";
 import { SchemaSection } from "./schema-section";
 import { Brand } from "../../shared";
@@ -37,6 +38,11 @@ type Detail = {
   versions: { id: string; versionNumber: number }[];
 };
 export default function ConnectedBuilder() {
+  return (
+    <WorkspaceAccess>{(access) => <Builder access={access} />}</WorkspaceAccess>
+  );
+}
+function Builder({ access }: { access: Access }) {
   const [path, setPath] = useState("");
   const [detail, setDetail] = useState<Detail>();
   const [draft, setDraft] = useState<Config>();
@@ -99,7 +105,8 @@ export default function ConnectedBuilder() {
   }, []);
   const dirty = !!draft && JSON.stringify(draft) !== saved;
   useEffect(() => {
-    if (!dirty || busy || conflict || error || !draft) return;
+    if (!access.editTools || !dirty || busy || conflict || error || !draft)
+      return;
     const timer = setTimeout(() => {
       void save(draft);
     }, 1500);
@@ -114,7 +121,7 @@ export default function ConnectedBuilder() {
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
   async function save(config = draft) {
-    if (!config || inFlight.current || conflict) return;
+    if (!access.editTools || !config || inFlight.current || conflict) return;
     inFlight.current = true;
     wait(true);
     warn("");
@@ -146,7 +153,7 @@ export default function ConnectedBuilder() {
     }
   }
   function edit(next: Config) {
-    if (!draft) return;
+    if (!access.editTools || !draft) return;
     remember([...past.slice(-39), draft]);
     forward([]);
     setDraft(next);
@@ -163,7 +170,7 @@ export default function ConnectedBuilder() {
       });
   }
   async function checkpoint(number?: number) {
-    if (busy || dirty || conflict) return;
+    if (!access.editTools || busy || dirty || conflict) return;
     wait(true);
     warn("");
     try {
@@ -219,17 +226,26 @@ export default function ConnectedBuilder() {
           >
             Review &amp; publish
           </Link>
-          <Button disabled={busy || !dirty || conflict} onClick={() => save()}>
+          <Button
+            disabled={!access.editTools || busy || !dirty || conflict}
+            onClick={() => save()}
+          >
             Save changes
           </Button>
           <Button
-            disabled={busy || dirty || conflict}
+            disabled={!access.editTools || busy || dirty || conflict}
             onClick={() => checkpoint()}
           >
             Save checkpoint
           </Button>
         </div>
       </div>
+      {!access.editTools && (
+        <p>
+          Your role has view-only access to this draft. You can inspect settings
+          and run customer tests.
+        </p>
+      )}
       <p role="status">
         {busy
           ? "Saving…"
@@ -270,12 +286,12 @@ export default function ConnectedBuilder() {
             "Rules",
             "Versions",
             "Customer test",
-            "AI assistant",
+            ...(access.editTools ? ["AI assistant"] : []),
           ]}
           onChange={setTab}
         />
         <Button
-          disabled={!past.length || busy || conflict}
+          disabled={!access.editTools || !past.length || busy || conflict}
           onClick={() => {
             forward([draft, ...future].slice(0, 40));
             setDraft(past[past.length - 1]);
@@ -286,7 +302,7 @@ export default function ConnectedBuilder() {
           Undo
         </Button>
         <Button
-          disabled={!future.length || busy || conflict}
+          disabled={!access.editTools || !future.length || busy || conflict}
           onClick={() => {
             remember([...past, draft]);
             setDraft(future[0]);
@@ -318,7 +334,9 @@ export default function ConnectedBuilder() {
               </Button>
             ))}
             <Button
-              disabled={draft.fields.length >= 100 || conflict}
+              disabled={
+                !access.editTools || draft.fields.length >= 100 || conflict
+              }
               onClick={() => {
                 const id = "field_" + crypto.randomUUID().slice(0, 8);
                 edit({
@@ -349,11 +367,13 @@ export default function ConnectedBuilder() {
                   Question label
                   <input
                     value={field.label}
+                    disabled={!access.editTools}
                     maxLength={160}
                     onChange={(e) => patchField({ label: e.target.value })}
                   />
                 </label>
                 <Dropdown
+                  disabled={!access.editTools}
                   label="Input type"
                   value={field.type}
                   options={[
@@ -380,6 +400,7 @@ export default function ConnectedBuilder() {
                 <label>
                   <input
                     type="checkbox"
+                    disabled={!access.editTools}
                     checked={!!field.required}
                     onChange={(e) => patchField({ required: e.target.checked })}
                   />
@@ -391,6 +412,7 @@ export default function ConnectedBuilder() {
                       {key === "min" ? "Minimum value" : "Maximum value"}
                       <input
                         type="number"
+                        disabled={!access.editTools}
                         value={field[key as "min" | "max"] ?? ""}
                         onChange={(e) =>
                           patchField({
@@ -405,6 +427,7 @@ export default function ConnectedBuilder() {
                   ))}
                 {field.options && (
                   <SchemaSection
+                    disabled={!access.editTools}
                     label="Choices"
                     name="options"
                     value={field.options}
@@ -414,6 +437,7 @@ export default function ConnectedBuilder() {
                   />
                 )}
                 <Button
+                  disabled={!access.editTools}
                   onClick={() => {
                     const i = draft.fields.indexOf(field);
                     if (i > 0) {
@@ -426,6 +450,7 @@ export default function ConnectedBuilder() {
                   Move question up
                 </Button>
                 <Button
+                  disabled={!access.editTools}
                   onClick={() =>
                     edit({
                       ...draft,
@@ -441,6 +466,7 @@ export default function ConnectedBuilder() {
               <p>Select a question to edit its settings.</p>
             )}
             <SchemaSection
+              disabled={!access.editTools}
               label="Steps and question order"
               name="sections"
               value={draft.sections ?? []}
@@ -457,6 +483,7 @@ export default function ConnectedBuilder() {
           <label>
             Currency
             <input
+              disabled={!access.editTools}
               maxLength={3}
               value={draft.currency ?? "USD"}
               onChange={(e) =>
@@ -467,6 +494,7 @@ export default function ConnectedBuilder() {
           <label>
             Brand color
             <input
+              disabled={!access.editTools}
               type="color"
               value={String(draft.branding?.primaryColor ?? "#563cb8")}
               onChange={(e) =>
@@ -478,6 +506,7 @@ export default function ConnectedBuilder() {
             />
           </label>
           <SchemaSection
+            disabled={!access.editTools}
             label="Brand settings"
             name="branding"
             value={draft.branding ?? {}}
@@ -486,6 +515,7 @@ export default function ConnectedBuilder() {
             }
           />
           <SchemaSection
+            disabled={!access.editTools}
             label="Result content"
             name="results"
             value={draft.results ?? {}}
@@ -494,6 +524,7 @@ export default function ConnectedBuilder() {
             }
           />
           <SchemaSection
+            disabled={!access.editTools}
             label="Lead capture and consent"
             name="leadCapture"
             value={draft.leadCapture ?? {}}
@@ -511,7 +542,7 @@ export default function ConnectedBuilder() {
           <h2>Deterministic rules</h2>
           <p>
             Changes are validated by the server before saving. Test boundary
-            values in Sample customer.
+            values in Customer test.
           </p>
           {[
             "pricing",
@@ -521,6 +552,7 @@ export default function ConnectedBuilder() {
             "decisionRules",
           ].map((key) => (
             <SchemaSection
+              disabled={!access.editTools}
               key={key}
               label={key}
               name={key}
@@ -537,7 +569,7 @@ export default function ConnectedBuilder() {
             <div key={v.id}>
               <p>Version {v.versionNumber}</p>
               <Button
-                disabled={busy || dirty || conflict}
+                disabled={!access.editTools || busy || dirty || conflict}
                 onClick={() => {
                   if (
                     confirm(

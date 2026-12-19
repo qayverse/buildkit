@@ -8,6 +8,8 @@ import { Field, Button, Skeleton } from "../controls";
 import { api, isId, reason, Failure, type Session } from "../onboarding/store";
 import "../onboarding/setup.css";
 import { Dashboard } from "./dashboard";
+import { workspaceAccess, type Access } from "./access";
+import type { Bootstrap } from "./settings/types";
 import { readSetup } from "../onboarding/discovery";
 
 type Workspace = { id: string; name: string; status: string };
@@ -21,6 +23,7 @@ export default function Workspaces() {
     [sessions, list] = useState<Session[]>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
+  const [access, setAccess] = useState<Access>();
   const [name, setName] = useState("");
   const [workspace, select] = useState("");
   useEffect(() => {
@@ -29,10 +32,12 @@ export default function Workspaces() {
       const id = new URLSearchParams(location.search).get("workspace");
       if (id) {
         if (!isId(id)) throw Error();
-        const [result, profile] = await Promise.all([
-          api<{ items: Session[] }>("/" + id + "/discovery-sessions"),
-          api<{ legalName: string }>("/" + id + "/profile"),
-        ]);
+        const settings = await api<Bootstrap>("/" + id + "/settings");
+        const permissions = workspaceAccess(settings);
+        const result = permissions.editTools
+          ? await api<{ items: Session[] }>("/" + id + "/discovery-sessions")
+          : { items: [] };
+        const profile = settings.profile;
         const rows = result.items
           .filter(
             (s) =>
@@ -52,6 +57,7 @@ export default function Workspaces() {
           });
         if (active) {
           select(id);
+          setAccess(permissions);
           setName(profile.legalName);
           list(rows);
         }
@@ -78,13 +84,14 @@ export default function Workspaces() {
       active = false;
     };
   }, [cursor]);
-  if (sessions)
+  if (sessions && access)
     return (
       <Dashboard
         key={workspace}
         name={name}
         workspace={workspace}
         sessions={sessions}
+        access={access}
         initialView={
           new URLSearchParams(window.location.search).get("view") ?? "Overview"
         }

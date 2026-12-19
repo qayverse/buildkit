@@ -53,3 +53,11 @@ Build Studio, configure the backend local services using its FOUNDATION-LOCAL.md
 ### Concurrent local document workers
 
 When an already-running local API shares Redis/PostgreSQL with browser tests, its document worker may consume fixture jobs. Set `BUILDKIT_FIXTURE_UPLOAD_ROOT` to the same absolute private-upload directory used by that API, or run tests with that development worker stopped under your own control. The test harness forwards this optional setting to `LOCAL_UPLOAD_ROOT`; it never changes the running API or switches production away from private Supabase storage. Keep different databases/queues and remote storage properly isolated in deployed environments.
+
+## Onboarding and workspace roles
+
+The authenticated settings bootstrap determines available Studio controls. An established business profile routes subsequent creation to the short template/blank-tool catalogue. Explicit unfinished sessions still resume from the server; setup step URLs support Back/Forward and refresh. Cancel and Start fresh confirm abandonment with revision checking, preserving existing tools and business details.
+
+Analysts can inspect saved tools, rules, resources and analytics and run isolated customer tests. Editors can edit drafts and prepare private review links. Owners/admins approve and publish; billing management belongs to owners. The backend independently enforces these permissions. A failed permission lookup never enables editing as a fallback.
+
+See [onboarding/role acceptance and hosted verification blockers](../../docs/releases/DEV-ONBOARDING-ACCESS.md). The owner confirmed that a hosted test environment is not configured; the local signed-auth suites do not replace hosted identity/provider verification. No provisioning or deployment is included.

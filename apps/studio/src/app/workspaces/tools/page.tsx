@@ -5,6 +5,7 @@ import { Brand } from "../../shared";
 import { Button, Skeleton } from "../../controls";
 import { Dropdown } from "../../dropdown";
 import { api, isId, reason } from "../../onboarding/store";
+import { loadAccess } from "../access";
 import { Lifecycle } from "./lifecycle";
 import { Catalogue } from "./catalogue";
 import "../../library/library.css";
@@ -75,11 +76,11 @@ export default function ConnectedTools() {
           api<{ items: Widget[]; nextCursor: string | null }>(
             "/" + id + "/widgets?" + parameters,
           ),
-          api<{ role: string }>("/" + id + "/settings"),
+          loadAccess(id),
         ]);
         if (active) {
           setWorkspace(id);
-          allowEdit(["owner", "admin", "editor"].includes(permissions.role));
+          allowEdit(permissions.editTools);
           setItems(result.items);
           setNext(result.nextCursor);
           if (new URLSearchParams(location.search).has("library"))
@@ -122,6 +123,13 @@ export default function ConnectedTools() {
       clearTimeout(timer);
     };
   }, [query, status, sort, cursors, refresh]);
+  if (!workspace && !error)
+    return (
+      <main className="lib">
+        <Brand />
+        <Skeleton />
+      </main>
+    );
   return (
     <main className="lib">
       <Brand />
@@ -130,9 +138,11 @@ export default function ConnectedTools() {
           Workspace dashboard
         </Link>
         <Link href="/workspaces">Switch workspace</Link>
-        <Link href={"/workspaces/leads?workspace=" + workspace}>
-          Customer inbox
-        </Link>
+        {editable && (
+          <Link href={"/workspaces/leads?workspace=" + workspace}>
+            Customer inbox
+          </Link>
+        )}
         <Link href={"/workspaces/resources?workspace=" + workspace}>
           Business resources
         </Link>
@@ -273,7 +283,7 @@ export default function ConnectedTools() {
                 item.id
               }
             >
-              Edit tool
+              {editable ? "Edit tool" : "View tool"}
             </Link>
             <Button
               onClick={() => {

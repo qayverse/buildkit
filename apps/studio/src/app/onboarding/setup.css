@@ -479,3 +479,11 @@
     text-align: start;
   }
 }
+
+.ob-top {
+  flex-wrap: wrap;
+  padding-block: 12px;
+}
+.ob-top .logo {
+  margin-inline-end: auto;
+}

@@ -1,4 +1,5 @@
 "use client";
+import { WorkspaceAccess } from "../workspaces/access";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -24,6 +25,13 @@ import "../library/library.css";
 import "./billing.css";
 
 export default function BillingPage() {
+  return (
+    <WorkspaceAccess require="manageBilling">
+      {() => <BillingPageContent />}
+    </WorkspaceAccess>
+  );
+}
+function BillingPageContent() {
   return (
     <Suspense
       fallback={

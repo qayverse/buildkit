@@ -28,6 +28,7 @@ import type {
   PageDto,
 } from "../../../../api/src/common/contracts";
 import "./dashboard.css";
+import type { Access } from "./access";
 const tabs = ["Overview", "Analytics", "Activity", "Plan & usage"];
 const icons = [LayoutDashboard, ChartNoAxesCombined, History, Sparkles];
 function useData<T>(path: string) {
@@ -70,11 +71,13 @@ export function Dashboard({
   workspace,
   name,
   sessions,
+  access,
   initialView = "Overview",
 }: {
   workspace: string;
   name: string;
   sessions: Session[];
+  access: Access;
   initialView?: string;
 }) {
   const section = tabs.includes(initialView) ? initialView : "Overview";
@@ -87,7 +90,11 @@ export function Dashboard({
     commands = useRef<HTMLDialogElement>(null);
   const setup = `/onboarding?workspace=${workspace}`;
   const pending = sessions.find((s) => s.status === "in_progress");
-  const next = pending ? `${setup}&session=${pending.id}` : setup;
+  const next = access.businessReady
+    ? `/workspaces/tools?workspace=${workspace}&library=1`
+    : pending
+      ? `${setup}&session=${pending.id}`
+      : setup;
   const href = (view: string) =>
     `/workspaces?workspace=${workspace}&view=${encodeURIComponent(view)}`;
   const toolsHref = `/workspaces/tools?workspace=${workspace}`;
@@ -135,10 +142,12 @@ export function Dashboard({
           <Layers />
           My tools
         </a>
-        <a href={`/workspaces/leads?workspace=${workspace}`}>
-          <Users />
-          Leads
-        </a>
+        {access.editTools && (
+          <a href={`/workspaces/leads?workspace=${workspace}`}>
+            <Users />
+            Leads
+          </a>
+        )}
         {tabs.slice(1).map((t, index) => {
           const Icon = icons[index + 1];
           return (
@@ -222,11 +231,23 @@ export function Dashboard({
               </h1>
               <p>{name}</p>
             </div>
-            <a className="primary" href={next}>
-              <Plus />
-              {pending ? "Resume setup" : "Create tool"}
-            </a>
+            {access.editTools && (
+              <a className="primary" href={next}>
+                <Plus />
+                {access.businessReady
+                  ? "Create tool"
+                  : pending
+                    ? "Resume setup"
+                    : "Set up workspace"}
+              </a>
+            )}
           </div>
+          {access.editTools && access.businessReady && pending && (
+            <p>
+              Unfinished setup saved.{" "}
+              <Link href={`${setup}&session=${pending.id}`}>Resume setup</Link>
+            </p>
+          )}
           {overview.error ? (
             <ErrorState error={overview.error} retry={overview.reload} />
           ) : !overview.data ? (
@@ -334,7 +355,9 @@ export function Dashboard({
                                 : s.id === "publish_widget" ||
                                     s.id === "save_draft"
                                   ? toolsHref
-                                  : setup
+                                  : access.editTools
+                                    ? next
+                                    : toolsHref
                             }
                           >
                             {s.label}
@@ -354,13 +377,20 @@ export function Dashboard({
                     {overview.data.counts.draftWidgets} drafts ·{" "}
                     {overview.data.counts.archivedWidgets} archived
                   </p>
-                  <a href={`/workspaces/leads?workspace=${workspace}`}>
-                    Open leads and detailed analytics →
+                  <a
+                    href={`/workspaces/leads?workspace=${workspace}&view=analytics`}
+                  >
+                    Open detailed analytics →
                   </a>
                 </section>
               )}
               {section === "Activity" && <Activity workspace={workspace} />}
-              {section === "Plan & usage" && <Usage workspace={workspace} />}
+              {section === "Plan & usage" && (
+                <Usage
+                  workspace={workspace}
+                  manageBilling={access.manageBilling}
+                />
+              )}
             </>
           )}
         </main>
@@ -413,7 +443,13 @@ function Activity({ workspace }: { workspace: string }) {
     </section>
   );
 }
-function Usage({ workspace }: { workspace: string }) {
+function Usage({
+  workspace,
+  manageBilling,
+}: {
+  workspace: string;
+  manageBilling: boolean;
+}) {
   const usage = useData<WorkspaceUsageSummaryDto>(`/${workspace}/usage`);
   return (
     <section className="panel db-box">
@@ -445,9 +481,11 @@ function Usage({ workspace }: { workspace: string }) {
                 ),
             )}
           </dl>
-          <a href={`/billing?workspace=${workspace}`}>
-            Manage plan and billing →
-          </a>
+          {manageBilling && (
+            <a href={`/billing?workspace=${workspace}`}>
+              Manage plan and billing →
+            </a>
+          )}
         </>
       )}
     </section>

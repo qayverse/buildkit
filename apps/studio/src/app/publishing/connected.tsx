@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { WorkspaceAccess, type Access } from "../workspaces/access";
 import { Brand } from "../shared";
 import { Button, Skeleton, Overlay } from "../controls";
 import { Dropdown } from "../dropdown";
@@ -28,6 +29,13 @@ type Distribution = {
   qrDestinationUrl: string;
 };
 export function ConnectedPublishing() {
+  return (
+    <WorkspaceAccess>
+      {(access) => <Publishing access={access} />}
+    </WorkspaceAccess>
+  );
+}
+function Publishing({ access }: { access: Access }) {
   const [reviewId, setReviewId] = useState("");
   const [path, setPath] = useState(""),
     [detail, setDetail] = useState<Detail>(),
@@ -102,6 +110,12 @@ export function ConnectedPublishing() {
       "approve" | "publish" | "unpublish" | "rollback" | "preview" | "revoke",
   ) {
     if (!selected || !detail || busy) return;
+    if (
+      ["preview", "revoke"].includes(kind)
+        ? !access.editTools
+        : !access.publishTools
+    )
+      return;
     wait(true);
     warn("");
     tell("");
@@ -187,7 +201,7 @@ export function ConnectedPublishing() {
             detail.id
           }
         >
-          Edit draft
+          {access.editTools ? "Edit draft" : "View draft"}
         </Link>
       </nav>
       <div className="lib-head">
@@ -201,6 +215,13 @@ export function ConnectedPublishing() {
         </div>
         <span className="badge">{detail.status}</span>
       </div>
+      {!access.publishTools && (
+        <p>
+          {access.editTools
+            ? "You can prepare drafts and private review links. An owner or admin must approve and publish."
+            : "Your role has view-only access. An owner or admin must approve and publish."}
+        </p>
+      )}
       <p role="status">{message}</p>
       {error && (
         <p role="alert">
@@ -254,13 +275,13 @@ export function ConnectedPublishing() {
               type="checkbox"
               checked={checked}
               onChange={(event) => check(event.target.checked)}
-              disabled={busy}
+              disabled={!access.publishTools || busy}
             />
             I have reviewed the inputs, prices and expected results
           </label>
           <div className="lib-actions">
             <Button
-              disabled={!checked || busy || !selected}
+              disabled={!access.publishTools || !checked || busy || !selected}
               onClick={() => act("approve")}
             >
               Approve this version
@@ -276,6 +297,7 @@ export function ConnectedPublishing() {
           <label>
             Allowed embed origins
             <textarea
+              disabled={!access.publishTools}
               value={origins}
               onChange={(event) => setOrigins(event.target.value)}
               placeholder="https://your-business.com"
@@ -296,6 +318,7 @@ export function ConnectedPublishing() {
             <Button
               className="primary"
               disabled={
+                !access.publishTools ||
                 busy ||
                 !validOrigins ||
                 !selected ||
@@ -307,7 +330,7 @@ export function ConnectedPublishing() {
             </Button>
             {detail.status === "published" && (
               <Button
-                disabled={busy}
+                disabled={!access.publishTools || busy}
                 onClick={() => dialog.current?.showModal()}
               >
                 Unpublish tool
@@ -319,7 +342,9 @@ export function ConnectedPublishing() {
             selected.id !== detail.publishedVersionId && (
               <Button
                 disabled={
-                  busy || !["approved", "published"].includes(selected.status)
+                  !access.publishTools ||
+                  busy ||
+                  !["approved", "published"].includes(selected.status)
                 }
                 onClick={() => act("rollback")}
               >
@@ -373,12 +398,18 @@ export function ConnectedPublishing() {
             </section>
           )}
           <div className="lib-actions">
-            <Button disabled={busy || !selected} onClick={() => act("preview")}>
+            <Button
+              disabled={!access.editTools || busy || !selected}
+              onClick={() => act("preview")}
+            >
               Create private review link
             </Button>
           </div>
           {reviewId && (
-            <Button disabled={busy} onClick={() => act("revoke")}>
+            <Button
+              disabled={!access.editTools || busy}
+              onClick={() => act("revoke")}
+            >
               Revoke review link
             </Button>
           )}
@@ -396,10 +427,16 @@ export function ConnectedPublishing() {
           Saved drafts and versions remain available.
         </p>
         <div className="lib-actions">
-          <Button disabled={busy} onClick={() => dialog.current?.close()}>
+          <Button
+            disabled={!access.publishTools || busy}
+            onClick={() => dialog.current?.close()}
+          >
             Keep published
           </Button>
-          <Button disabled={busy} onClick={() => act("unpublish")}>
+          <Button
+            disabled={!access.publishTools || busy}
+            onClick={() => act("unpublish")}
+          >
             Confirm unpublish
           </Button>
         </div>

@@ -73,7 +73,9 @@ export function SchemaSection({
   name,
   value,
   change,
+  disabled = false,
 }: {
+  disabled?: boolean;
   label: string;
   name: string;
   value: unknown;
@@ -103,15 +105,21 @@ export function SchemaSection({
       <summary>{label}</summary>
       {error && <p role="alert">{error}</p>}
       {root && schema ? (
-        <Editor
-          label={label}
-          schema={schema}
-          root={root}
-          value={value}
-          change={change}
-        />
+        <fieldset
+          disabled={disabled}
+          aria-label={label}
+          style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+        >
+          <Editor
+            label={label}
+            schema={schema}
+            root={root}
+            value={value}
+            change={change}
+          />
+        </fieldset>
       ) : (
-        !error && <p role="status">Loading settings�</p>
+        !error && <p role="status">Loading settings…</p>
       )}
     </details>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { WorkspaceAccess, type Access } from "../access";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -68,6 +69,13 @@ const money = (lead: Lead) =>
   }).format(lead.quoteTotal);
 export default function LeadsPage() {
   return (
+    <WorkspaceAccess>
+      {(access) => <LeadsPageContent access={access} />}
+    </WorkspaceAccess>
+  );
+}
+function LeadsPageContent({ access }: { access: Access }) {
+  return (
     <Suspense
       fallback={
         <main className="lib">
@@ -75,15 +83,17 @@ export default function LeadsPage() {
         </main>
       }
     >
-      <Inbox />
+      <Inbox access={access} />
     </Suspense>
   );
 }
-function Inbox() {
+function Inbox({ access }: { access: Access }) {
   const params = useSearchParams(),
     workspace = params.get("workspace") ?? "";
   const [tab, setTab] = useState(
-    params.get("view") === "analytics" ? "Analytics" : "Inbox",
+    !access.editTools || params.get("view") === "analytics"
+      ? "Analytics"
+      : "Inbox",
   );
   const [items, setItems] = useState<Lead[]>(),
     [query, search] = useState(""),
@@ -193,8 +203,17 @@ function Inbox() {
           </Button>
         )}
       </header>
+      {!access.editTools && (
+        <p>
+          Your role can view analytics. Customer inquiries and notifications
+          require editing access.
+        </p>
+      )}
       <nav className="crm-tabs" aria-label="Customer workspace">
-        {["Inbox", "Analytics", "Notifications"].map((value) => (
+        {(access.editTools
+          ? ["Inbox", "Analytics", "Notifications"]
+          : ["Analytics"]
+        ).map((value) => (
           <Button
             key={value}
             aria-pressed={tab === value}
