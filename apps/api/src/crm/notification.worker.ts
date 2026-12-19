@@ -3,6 +3,7 @@ import { PrivateUploadStore } from "../authoring/private-upload.store";
 import { z } from "zod";
 import { createHmac, randomUUID, createHash } from "node:crypto";
 import { decryptSecret } from "../business/secrets";
+import { isSlack, deliveryUrl, slackPayload } from "../business/slack";
 import { postWebhook } from "../business/webhook-transport";
 import { Pool } from "pg";
 import { Queue, Worker } from "bullmq";
@@ -162,14 +163,17 @@ export async function startNotificationWorker() {
               })
               .parse(raw);
             const timestamp = String(Math.floor(Date.now() / 1000));
-            const body = JSON.stringify(data.payload);
+            const url = deliveryUrl(data.url);
+            const body = JSON.stringify(
+              isSlack(url) ? slackPayload(data.payload.type) : data.payload,
+            );
             const signature = createHmac(
               "sha256",
               decryptSecret(data.secret_encrypted, "webhook-secret"),
             )
               .update(timestamp + "." + body)
               .digest("hex");
-            status = await postWebhook(data.url, body, {
+            status = await postWebhook(url, body, {
               "X-BuildKit-Delivery": id,
               "X-BuildKit-Timestamp": timestamp,
               "X-BuildKit-Signature": "v1=" + signature,

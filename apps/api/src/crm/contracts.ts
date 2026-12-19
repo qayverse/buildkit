@@ -43,6 +43,7 @@ export const EventInput = z
       .enum(["desktop", "mobile", "tablet", "unknown"])
       .default("unknown"),
     consent: z.literal(true),
+    geo: z.string().max(100).optional(),
   })
   .strict();
 export function csvCell(value: unknown) {
