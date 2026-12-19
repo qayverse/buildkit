@@ -1,4 +1,14 @@
 "use client";
+import { Users, Send, Webhook, MailPlus } from "lucide-react";
+import {
+  Inbox,
+  Globe,
+  GlobeLock,
+  Building2,
+  UserCog,
+  UserCheck,
+  type LucideIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFeedback } from "../../feedback";
 import { useEffect, useState } from "react";
@@ -51,9 +61,11 @@ export function Team({ base, data, busy, act }: Context) {
     };
   }, [base, allowed]);
   return (
-    <section className="panel lib-card">
-      <small>BETTER TOGETHER</small>
-      <h2>Your people, the right access</h2>
+    <section className="panel lib-card team-settings">
+      <h2>
+        <Users size={20} />
+        Team members
+      </h2>
       <p>Invite colleagues and keep workspace ownership protected.</p>
       {!allowed ? (
         <p>Owners and admins manage team invitations and access.</p>
@@ -66,6 +78,7 @@ export function Team({ base, data, busy, act }: Context) {
             </p>
           )}
           <form
+            className="settings-invite"
             onSubmit={(e) => {
               e.preventDefault();
               void act(async () => {
@@ -81,11 +94,16 @@ export function Team({ base, data, busy, act }: Context) {
             }}
           >
             <fieldset disabled={busy}>
+              <h3>
+                <MailPlus size={18} />
+                Invite a teammate
+              </h3>
               <div className="settings-fields">
                 <label>
                   Invite email
                   <input
                     type="email"
+                    placeholder="name@company.com"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -94,12 +112,16 @@ export function Team({ base, data, busy, act }: Context) {
                 </label>
                 <Dropdown
                   label="Invite role"
+                  disabled={busy}
                   options={roles}
                   value={role}
                   onChange={setRole}
                 />
               </div>
-              <Button type="submit">Send invitation</Button>
+              <Button type="submit">
+                <Send size={15} />
+                Send invitation
+              </Button>
             </fieldset>
           </form>
           {link && (
@@ -126,10 +148,17 @@ export function Team({ base, data, busy, act }: Context) {
             </div>
           )}
           {!team && !error && <Skeleton />}
-          <h3>Active members</h3>
+          <h3>
+            Active members <small>{team?.members.length}</small>
+          </h3>
           {team?.members.map((member) => (
             <div className="settings-member" key={member.id}>
               <div>
+                <span className="member-avatar" aria-hidden="true">
+                  {(member.user.displayName || member.user.email || "M")
+                    .slice(0, 1)
+                    .toUpperCase()}
+                </span>
                 <strong>
                   {member.user.displayName ||
                     member.user.email ||
@@ -140,65 +169,75 @@ export function Team({ base, data, busy, act }: Context) {
                   {member.userId === data.userId ? " · You" : ""}
                 </small>
               </div>
-              <Dropdown
-                label={"Role for " + (member.user.email ?? member.id)}
-                value={member.role}
-                options={
-                  data.role === "owner"
-                    ? ["owner", ...roles]
-                    : member.role === "owner"
-                      ? ["owner"]
-                      : roles
-                }
-                onChange={(role) =>
-                  void act(async () => {
-                    await call(
-                      base + "/members/" + member.id,
-                      "PATCH",
-                      { role },
-                      member.revision,
-                    );
-                    if (member.userId === data.userId) {
-                      location.reload();
-                      return;
+              {member.role === "owner" &&
+              (data.role !== "owner" ||
+                team.members.filter((m) => m.role === "owner").length === 1) ? (
+                <span className="owner-role">Owner</span>
+              ) : (
+                <>
+                  <Dropdown
+                    compact
+                    disabled={busy}
+                    label={"Role for " + (member.user.email ?? member.id)}
+                    value={member.role}
+                    options={
+                      data.role === "owner"
+                        ? ["owner", ...roles]
+                        : member.role === "owner"
+                          ? ["owner"]
+                          : roles
                     }
-                    await load();
-                  }, "Member role updated.")
-                }
-              />
-              <Button
-                variant="quiet"
-                disabled={
-                  busy || (data.role !== "owner" && member.role === "owner")
-                }
-                onClick={async () => {
-                  if (
-                    !(await ask({
-                      title: "Remove member?",
-                      description:
-                        "This person will lose workspace access. Their saved work will be preserved.",
-                      label: "Remove member",
-                      danger: true,
-                    }))
-                  )
-                    return;
-                  void act(async () => {
-                    await call(
-                      base + "/members/" + member.id,
-                      "DELETE",
-                      {},
-                      member.revision,
-                    );
-                    if (member.userId === data.userId) {
-                      router.push("/workspaces");
-                      return;
+                    onChange={(role) =>
+                      void act(async () => {
+                        await call(
+                          base + "/members/" + member.id,
+                          "PATCH",
+                          { role },
+                          member.revision,
+                        );
+                        if (member.userId === data.userId) {
+                          location.reload();
+                          return;
+                        }
+                        await load();
+                      }, "Member role updated.")
                     }
-                    await load();
-                  }, "Member removed.");
-                }}
-              >
-                Remove member
-              </Button>
+                  />
+                  <Button
+                    variant="quiet"
+                    disabled={
+                      busy || (data.role !== "owner" && member.role === "owner")
+                    }
+                    onClick={async () => {
+                      if (
+                        !(await ask({
+                          title: "Remove member?",
+                          description:
+                            "This person will lose workspace access. Their saved work will be preserved.",
+                          label: "Remove member",
+                          danger: true,
+                        }))
+                      )
+                        return;
+                      void act(async () => {
+                        await call(
+                          base + "/members/" + member.id,
+                          "DELETE",
+                          {},
+                          member.revision,
+                        );
+                        if (member.userId === data.userId) {
+                          router.push("/workspaces");
+                          return;
+                        }
+                        await load();
+                      }, "Member removed.");
+                    }}
+                  >
+                    Remove member
+                  </Button>
+                </>
+              )}
             </div>
           ))}
           <h3>Invitations</h3>
@@ -262,14 +301,15 @@ export function Team({ base, data, busy, act }: Context) {
     </section>
   );
 }
-const hookEvents = [
-  "lead.captured",
-  "widget.published",
-  "widget.unpublished",
-  "profile.updated",
-  "team.member_changed",
-  "team.invitation_accepted",
-];
+const updates: Record<string, { label: string; icon: LucideIcon }> = {
+  "lead.captured": { label: "New lead received", icon: Inbox },
+  "widget.published": { label: "Tool published", icon: Globe },
+  "widget.unpublished": { label: "Tool taken offline", icon: GlobeLock },
+  "profile.updated": { label: "Business profile updated", icon: Building2 },
+  "team.member_changed": { label: "Team access changed", icon: UserCog },
+  "team.invitation_accepted": { label: "Invitation accepted", icon: UserCheck },
+};
+const hookEvents = Object.keys(updates);
 type Hook = {
   id: string;
   url: string;
@@ -323,10 +363,15 @@ export function Integrations({ base, data, busy, act }: Context) {
     };
   }, [base, allowed]);
   return (
-    <section className="panel lib-card">
-      <small>KEEP YOUR WORK CONNECTED</small>
-      <h2>Webhook integrations</h2>
-      <p>Send signed workspace events to your own systems.</p>
+    <section className="panel lib-card webhook-settings">
+      <h2>
+        <Webhook size={20} />
+        Webhook integrations
+      </h2>
+      <p>
+        Send updates to Slack or another HTTPS endpoint. Customer contact
+        details are excluded.
+      </p>
       {!allowed ? (
         <p>Ask an owner or admin to manage integrations.</p>
       ) : (
@@ -354,39 +399,66 @@ export function Integrations({ base, data, busy, act }: Context) {
           >
             <fieldset disabled={busy}>
               <label>
-                Endpoint URL
+                Webhook URL
                 <input
                   type="url"
                   required
                   maxLength={1000}
-                  placeholder="https://your-app.com/webhooks/buildkit"
+                  placeholder="https://hooks.slack.com/services/…"
+                  autoComplete="off"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                 />
               </label>
-              <div className="settings-events">
-                {hookEvents.map((event) => (
-                  <label className="settings-check" key={event}>
-                    <input
-                      type="checkbox"
-                      checked={events.includes(event)}
-                      onChange={(e) =>
-                        setEvents((old) =>
-                          e.target.checked
-                            ? [...old, event]
-                            : old.filter((v) => v !== event),
-                        )
-                      }
-                    />
-                    {event}
-                  </label>
-                ))}
-              </div>
+              <fieldset className="event-group">
+                <legend>Which updates should we send?</legend>
+                <div className="event-selection">
+                  <span role="status">
+                    {events.length
+                      ? events.length + " of " + hookEvents.length + " selected"
+                      : "Select at least one update"}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setEvents(
+                        events.length === hookEvents.length ? [] : hookEvents,
+                      )
+                    }
+                  >
+                    {events.length === hookEvents.length
+                      ? "Clear all"
+                      : "Select all"}
+                  </Button>
+                </div>
+                <div className="settings-events">
+                  {Object.entries(updates).map(
+                    ([event, { label, icon: Icon }]) => (
+                      <label className="settings-check" key={event}>
+                        <Icon size={18} aria-hidden="true" />
+                        <span>{label}</span>
+                        <input
+                          type="checkbox"
+                          checked={events.includes(event)}
+                          onChange={(e) =>
+                            setEvents((old) =>
+                              e.target.checked
+                                ? [...old, event]
+                                : old.filter((v) => v !== event),
+                            )
+                          }
+                        />
+                      </label>
+                    ),
+                  )}
+                </div>
+              </fieldset>
               <Button
                 type="submit"
                 disabled={!events.length || (hooks?.length ?? 0) >= 5 || busy}
               >
-                Connect endpoint
+                Connect webhook
               </Button>
             </fieldset>
           </form>
@@ -412,21 +484,29 @@ export function Integrations({ base, data, busy, act }: Context) {
             </div>
           )}
           {!hooks && !error && <Skeleton />}
+          <h3>
+            Connected endpoints <small>{hooks?.length ?? 0} / 5</small>
+          </h3>
           {hooks?.length === 0 && (
-            <p>
-              No endpoints connected yet. Add one when your receiving system is
-              ready.
-            </p>
+            <p className="settings-empty">No endpoints connected yet.</p>
           )}
           {hooks?.map((hook) => (
             <article className="settings-member" key={hook.id}>
               <div>
-                <strong className="settings-url">{hook.url}</strong>
+                <strong className="settings-url">
+                  {hook.url.startsWith("https://hooks.slack.com/")
+                    ? "Slack · Incoming webhook"
+                    : hook.url}
+                </strong>
                 <small>
                   {hook.enabled ? "Active" : "Paused"} · Key ending{" "}
                   {hook.secretHint}
                 </small>
-                <small>{hook.events.join(", ")}</small>
+                <small>
+                  {hook.events
+                    .map((key) => updates[key]?.label ?? "Other update")
+                    .join(" · ")}
+                </small>
               </div>
               <Button
                 variant="outline"
@@ -552,9 +632,8 @@ export function Integrations({ base, data, busy, act }: Context) {
           )}
           <div className="settings-footnote">
             <p>
-              Five bounded attempts with exponential backoff. Public endpoints
-              require HTTPS. Customer contact details are excluded from event
-              payloads.
+              If delivery fails, we try up to five times in total. Check
+              delivery history for the latest result.
             </p>
           </div>
         </>

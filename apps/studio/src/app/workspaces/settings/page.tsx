@@ -1,7 +1,10 @@
 "use client";
+import { setRailWorkspace } from "../rail-state";
+import { useWorkspaceRefresh } from "../refresh";
 import { useNotice } from "../../feedback";
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { SignOut } from "../../account/account";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Building2,
@@ -10,11 +13,15 @@ import {
   Palette,
   Plug,
   Download,
-  ArrowUpRight,
+  Sun,
+  Moon,
+  Languages,
+  Bell,
+  UserRound,
 } from "lucide-react";
-import { Brand } from "../../shared";
-import { Button, Skeleton } from "../../controls";
-import { Dropdown } from "../../dropdown";
+
+import { Button, Loader } from "../../controls";
+
 import { preferencesChanged } from "../../account-preferences";
 import { isId } from "../../onboarding/store";
 import { settingsApi as call, failure } from "./client";
@@ -33,43 +40,76 @@ const tabs = [
   "Integrations",
   "Data & security",
 ];
-const icons = [Building2, Users, ShieldCheck, Palette, Plug, Download];
+const icons = [Building2, Users, UserRound, Palette, Plug, Download];
 export default function SettingsPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="lib">
-          <Skeleton />
-        </main>
-      }
-    >
+    <Suspense fallback={null}>
       <Settings />
     </Suspense>
   );
 }
 function Settings() {
-  const workspace = useSearchParams().get("workspace") ?? "",
+  const params = useSearchParams();
+  const path = usePathname();
+  const router = useRouter();
+  const requested = params.get("tab")?.toLowerCase();
+  const tab =
+    tabs.find((name) => name.toLowerCase() === requested) ?? "Business";
+  const workspace = params.get("workspace") ?? "",
     base = "/api/workspaces/" + workspace;
+  const loadPersonal = isId(workspace) || tab === "Personal";
   const [data, setData] = useState<Bootstrap>(),
     [personal, setPersonal] = useState<Personal>(),
-    [tab, select] = useState("Business"),
     [busy, wait] = useState(false),
     [notice, notify] = useState(""),
     [error, warn] = useState("");
+  const [original, setOriginal] = useState<Personal>();
+  const [accountError, setAccountError] = useState("");
+  const [attempt, retry] = useState(0);
   useNotice(notice);
+  const [fetchAttempt, retryFetch] = useState(0);
+  const [sectionKey, refreshSection] = useState(0);
+  useWorkspaceRefresh(() => {
+    if (
+      busy ||
+      !window.confirm(
+        "Refresh settings? Unsaved edits in this section will be lost.",
+      )
+    )
+      return;
+    warn("");
+    retryFetch((n) => n + 1);
+    retry((n) => n + 1);
+    refreshSection((n) => n + 1);
+  });
+  useEffect(() => {
+    if (!loadPersonal) return;
+    let active = true;
+    setAccountError("");
+    call<Personal>("/api/settings/account")
+      .then((person) => {
+        if (active) {
+          setPersonal(person);
+          setOriginal(person);
+        }
+      })
+      .catch((error) => {
+        if (active) setAccountError(failure(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [workspace, attempt, loadPersonal]);
   useEffect(() => {
     let active = true;
     if (!isId(workspace)) {
       return;
     }
-    Promise.all([
-      call<Bootstrap>(base + "/settings"),
-      call<Personal>("/api/settings/account"),
-    ])
-      .then(([value, person]) => {
+    call<Bootstrap>(base + "/settings")
+      .then((value) => {
         if (active) {
           setData(value);
-          setPersonal(person);
+          setRailWorkspace(workspace, value.workspace.name);
         }
       })
       .catch((e) => {
@@ -78,7 +118,7 @@ function Settings() {
     return () => {
       active = false;
     };
-  }, [workspace, base]);
+  }, [workspace, base, fetchAttempt]);
   const act: Action = async (task, message = "Changes saved.") => {
     if (busy) return;
     wait(true);
@@ -93,10 +133,84 @@ function Settings() {
       wait(false);
     }
   };
-  if (!data || !personal)
+  const profile = personal ? (
+    <form
+      className="panel lib-card settings-profile"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act(savePersonal, "Personal profile saved.");
+      }}
+    >
+      <h2>
+        <UserRound size={19} />
+        Your profile
+      </h2>
+      <fieldset disabled={busy}>
+        <label>
+          Display name
+          <input
+            required
+            maxLength={80}
+            value={personal.displayName}
+            onChange={(e) =>
+              setPersonal({ ...personal, displayName: e.target.value })
+            }
+          />
+        </label>
+        <div className="settings-identity">
+          <ShieldCheck size={17} />
+          <div>
+            <strong>Verified email</strong>
+            <p>{personal.email}</p>
+          </div>
+        </div>
+        <Button type="submit">Save personal profile</Button>
+      </fieldset>
+
+      <h3>
+        <ShieldCheck size={17} />
+        Account security
+      </h3>
+      <div className="session-links">
+        <Link href="/sign-in?step=forgot">Reset your password</Link>
+        <SignOut />
+      </div>
+    </form>
+  ) : null;
+  if (!isId(workspace) && tab === "Personal") {
+    return (
+      <main className="lib settings-page connected-settings">
+        <header className="lib-head">
+          <h1>Personal settings</h1>
+          <Link href="/workspaces">Open workspaces</Link>
+        </header>
+        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        {profile ?? (
+          <>
+            {accountError ? (
+              <div role="alert">
+                {accountError}
+                <Button onClick={() => retry((n) => n + 1)}>
+                  Retry account
+                </Button>
+              </div>
+            ) : (
+              <Loader label="Loading profile" />
+            )}
+            <SignOut />
+          </>
+        )}
+        <div className="session-links">
+          <Link href="/terms">Terms</Link>
+          <Link href="/privacy">Privacy</Link>
+        </div>
+      </main>
+    );
+  }
+  if (!data)
     return (
       <main className="lib settings-page">
-        <Brand />
         {error || !isId(workspace) ? (
           <div role="alert">
             <h1>Settings unavailable</h1>
@@ -106,26 +220,43 @@ function Settings() {
                 : error}
             </p>
             <Link href="/workspaces">Choose a workspace</Link>
-            <Button onClick={() => location.reload()}>Retry</Button>
+            <Button
+              onClick={() => {
+                warn("");
+                retryFetch((n) => n + 1);
+              }}
+            >
+              Retry
+            </Button>
           </div>
         ) : (
-          <Skeleton />
+          <Loader label="Loading settings" />
         )}
       </main>
     );
   const context = { base, workspace, data, busy, act };
   async function savePersonal() {
-    if (!personal) return;
+    if (!personal || !original) return;
+    const preferencesOnly = tab === "Preferences";
     const updated = await call<Personal>(
       "/api/settings/account",
       "PATCH",
       {
-        displayName: personal.displayName || personal.email.split("@")[0],
-        preferences: personal.preferences,
+        displayName:
+          (preferencesOnly ? original : personal).displayName ||
+          personal.email.split("@")[0],
+        preferences: preferencesOnly
+          ? personal.preferences
+          : original.preferences,
       },
       personal.revision,
     );
-    setPersonal(updated);
+    setOriginal(updated);
+    setPersonal(
+      preferencesOnly
+        ? { ...updated, displayName: personal.displayName }
+        : { ...updated, preferences: personal.preferences },
+    );
     window.dispatchEvent(
       new CustomEvent(preferencesChanged, { detail: updated.preferences }),
     );
@@ -133,17 +264,10 @@ function Settings() {
 
   return (
     <main className="lib settings-page connected-settings">
-      <div className="settings-top">
-        <Brand />
-        <Link href={"/workspaces?workspace=" + workspace}>
-          Back to dashboard <ArrowUpRight size={16} />
-        </Link>
-      </div>
-      <header className="lib-head">
+      <header className="settings-heading">
         <div>
-          <small>WORKSPACE SETTINGS</small>
-          <h1>Business &amp; settings</h1>
-          <p>Manage business details, members and account preferences.</p>
+          <h1>Settings</h1>
+          <p>{data.workspace.name}</p>
         </div>
         <span className="settings-role">
           <ShieldCheck size={16} />
@@ -160,7 +284,11 @@ function Settings() {
                 aria-current={tab === name ? "page" : undefined}
                 disabled={busy}
                 onClick={() => {
-                  select(name);
+                  const query = new URLSearchParams(params.toString());
+                  query.set("tab", name.toLowerCase());
+                  router.replace(path + "?" + query.toString(), {
+                    scroll: false,
+                  });
                   warn("");
                   notify("");
                 }}
@@ -170,15 +298,10 @@ function Settings() {
               </button>
             );
           })}
-          <div className="settings-context">
-            <small>CONNECTED WORKSPACE</small>
-            <strong>{data.workspace.name}</strong>
-            <span>Changes are saved securely to your workspace.</span>
-          </div>
         </aside>
-        <div className="settings-content" aria-busy={busy}>
-          <div aria-live="polite" role="status">
-            {busy ? "Saving or loading…" : notice}
+        <div key={sectionKey} className="settings-content" aria-busy={busy}>
+          <div className="settings-status" role="status">
+            {busy ? "Updating…" : notice}
           </div>
           {error && (
             <p className="settings-error" role="alert">
@@ -187,83 +310,107 @@ function Settings() {
           )}
           {tab === "Business" && <Business {...context} />}
           {tab === "Team" && <Team {...context} />}
-          {tab === "Personal" && (
-            <form
-              className="panel lib-card"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void act(savePersonal, "Personal profile saved.");
-              }}
-            >
-              <small>MAKE YOURSELF AT HOME</small>
-              <h2>Your profile</h2>
-              <fieldset disabled={busy}>
-                <label>
-                  Display name
-                  <input
-                    required
-                    maxLength={80}
-                    value={personal.displayName}
-                    onChange={(e) =>
-                      setPersonal({ ...personal, displayName: e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Verified account email
-                  <input readOnly value={personal.email} />
-                </label>
-                <p>Your email is managed by your sign-in provider.</p>
-                <Button type="submit">Save personal profile</Button>
-              </fieldset>
-              <h3>Account security</h3>
-              <Link href="/sign-in?step=forgot">Reset your password</Link>
-              <span> · </span>
-              <Link href="/account">Manage sign-in session</Link>
-            </form>
-          )}
-          {tab === "Preferences" && (
-            <section className="panel lib-card">
-              <small>A WORKSPACE THAT FITS YOU</small>
-              <h2>Preferences &amp; notifications</h2>
-              <fieldset disabled={busy}>
-                <div className="settings-fields">
-                  <Dropdown
-                    label="Language"
-                    value={personal.preferences.language}
-                    options={["en", "ur", "es", "nl", "ar"]}
-                    onChange={(language) =>
-                      setPersonal({
-                        ...personal,
-                        preferences: { ...personal.preferences, language },
-                      })
-                    }
-                  />
-                  <Dropdown
-                    label="Appearance"
-                    value={personal.preferences.appearance}
-                    options={["light", "dark"]}
-                    onChange={(appearance) =>
-                      setPersonal({
-                        ...personal,
-                        preferences: { ...personal.preferences, appearance },
-                      })
-                    }
-                  />
-                </div>
-                <p>
-                  Appearance applies throughout Studio after saving. Arabic and
-                  Urdu use a right-to-left layout; Studio text is currently
-                  English. Published tool language is configured separately.
-                </p>
-                <Button
-                  onClick={() => void act(savePersonal, "Preferences saved.")}
-                >
-                  Save preferences
+          {(tab === "Personal" || tab === "Preferences") &&
+            !personal &&
+            (accountError ? (
+              <div role="alert">
+                <p>{accountError}</p>
+                <Button variant="outline" onClick={() => retry((n) => n + 1)}>
+                  Retry account
                 </Button>
-              </fieldset>
-              <Notifications {...context} />
-            </section>
+              </div>
+            ) : (
+              <Loader label="Loading settings" />
+            ))}
+          {tab === "Personal" && personal && profile}
+          {tab === "Preferences" && (
+            <>
+              {" "}
+              {personal && (
+                <section className="panel lib-card settings-display">
+                  <h2>
+                    <Palette size={19} />
+                    Appearance
+                  </h2>
+                  <fieldset disabled={busy}>
+                    <legend>Choose a theme for Studio</legend>
+                    <div className="theme-options">
+                      {(["light", "dark"] as const).map((mode) => {
+                        const Icon = mode === "light" ? Sun : Moon;
+                        return (
+                          <label className="theme-choice" key={mode}>
+                            <span
+                              className={"theme-sample " + mode}
+                              aria-hidden="true"
+                            >
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                            <span>
+                              <Icon size={16} />
+                              {mode === "light" ? "Light" : "Dark"}
+                              <input
+                                type="radio"
+                                name="appearance"
+                                value={mode}
+                                checked={
+                                  personal.preferences.appearance === mode
+                                }
+                                onChange={() =>
+                                  setPersonal({
+                                    ...personal,
+                                    preferences: {
+                                      ...personal.preferences,
+                                      appearance: mode,
+                                    },
+                                  })
+                                }
+                              />
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <Button
+                      disabled={
+                        original?.preferences.appearance ===
+                        personal.preferences.appearance
+                      }
+                      onClick={() =>
+                        void act(savePersonal, "Preferences saved.")
+                      }
+                    >
+                      Save preferences
+                    </Button>
+                  </fieldset>
+                  <div
+                    className="studio-language"
+                    tabIndex={0}
+                    aria-describedby="language-tip"
+                  >
+                    <Languages size={19} />
+                    <div>
+                      <strong>Studio language</strong>
+                      <p>English</p>
+                    </div>
+                    <button type="button" disabled aria-label="Language">
+                      Coming soon
+                    </button>
+                    <span role="tooltip" id="language-tip">
+                      Language switching is coming soon to Studio and published tools.
+                    </span>
+                  </div>
+                </section>
+              )}
+              <section className="panel lib-card settings-alerts">
+                <h2>
+                  <Bell size={19} />
+                  Email notifications
+                </h2>
+                <Notifications {...context} />
+              </section>
+            </>
           )}
           {tab === "Integrations" && <Integrations {...context} />}
           {tab === "Data & security" && <DataControls {...context} />}
