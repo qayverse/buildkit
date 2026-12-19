@@ -11,9 +11,9 @@ import {
   storageKey,
   templates,
 } from "./model";
-export function Brand() {
+export function Brand({ href = "/" }: { href?: string }) {
   return (
-    <Link href="/" className="logo">
+    <Link href={href} className="logo">
       <Layers size={29} strokeWidth={3} />
       BuildKit
     </Link>
