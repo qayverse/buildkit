@@ -62,7 +62,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/workspaces">Switch workspace</Link>
         </div>
       </aside>
-      <div className="app-main">{children}</div>
+      <div className="app-main">
+        <details className="app-mobile-nav">
+          <summary>Menu</summary>
+          <nav aria-label="Workspace mobile">
+            {destinations.map(([url, label]) => (
+              <a key={url} href={href(url)} aria-current={path === url ? "page" : undefined}>{label}</a>
+            ))}
+            <a href={href("/analytics")}>Analytics</a>
+            <a href={href("/billing")}>Plan & usage</a>
+            <Link href="/account">Your account</Link>
+            <Link href="/workspaces">Switch workspace</Link>
+          </nav>
+        </details>
+        {children}
+      </div>
     </div>
   );
 }

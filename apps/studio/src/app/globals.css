@@ -1534,3 +1534,13 @@ h3{font-size:var(--text-lg);line-height:1.35;letter-spacing:-.015em;font-weight:
 .ob-workspace-meta small{color:var(--muted)}
 .ob-workspace-card svg{color:var(--faint);flex:none}
 .ob-directory form{margin-top:24px;padding-top:24px;border-top:1px solid var(--border);display:grid;gap:12px}
+
+.app-mobile-nav{display:none}
+@media(max-width:860px){
+ .app-mobile-nav{display:block;position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px}
+ .app-mobile-nav summary{cursor:pointer;font-weight:650;list-style:none}
+ .app-mobile-nav summary::-webkit-details-marker{display:none}
+ .app-mobile-nav nav{display:grid;gap:2px;padding-top:10px}
+ .app-mobile-nav nav a{padding:10px 12px;border-radius:9px;color:var(--muted);font-weight:550;text-decoration:none}
+ .app-mobile-nav nav a[aria-current=page]{background:#efeaff;color:var(--purple)}
+}
