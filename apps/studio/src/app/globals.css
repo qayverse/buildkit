@@ -1122,3 +1122,58 @@ body:has(dialog[open]) {
   direction: ltr;
   text-align: right;
 }
+
+.cloud-gate,
+.cloud-save-error {
+  max-width: 760px;
+  margin: 32px auto;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.cloud-gate h1 {
+  margin-block: 24px;
+}
+.cloud-save-error {
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: var(--radius-panel);
+}
+.cloud-workspaces {
+  display: grid;
+  gap: 8px;
+  margin-block: 26px;
+  min-width: 0;
+}
+.cloud-workspaces select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: white;
+  color: var(--ink);
+}
+.cloud-shell .hero {
+  overflow-wrap: anywhere;
+}
+.cloud-shell .filters {
+  flex-wrap: wrap;
+}
+.cloud-shell .filters input {
+  flex: 1 1 140px;
+}
+.cloud-shell .metrics {
+  margin-bottom: 24px;
+}
+.cloud-shell details {
+  margin-top: 24px;
+}
+.cloud-shell summary {
+  cursor: pointer;
+}
+.cloud-shell .settings .settings {
+  padding: 0;
+  margin-top: 16px;
+  border: 0;
+  box-shadow: none;
+}

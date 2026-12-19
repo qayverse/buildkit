@@ -52,7 +52,7 @@ test("library interactions and boundaries", async ({ page }) => {
 });
 test("mobile navigation, filters and command palette", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
+  await page.goto("/preview");
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("button", { name: /My tools/ }).click();
   await page.getByLabel("Search by name").fill("absent");
@@ -66,7 +66,7 @@ test("mobile navigation, filters and command palette", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 test("draft review and destructive action cancellation", async ({ page }) => {
-  await page.goto("/onboarding");
+  await page.goto("/preview/onboarding");
   await page.getByText("Continue", { exact: true }).click();
   await page.getByText("Continue", { exact: true }).click();
   await page.getByText("Continue", { exact: true }).click();
@@ -85,7 +85,7 @@ test("draft review and destructive action cancellation", async ({ page }) => {
   await expect(page.getByText("Recent tools")).toBeVisible();
   await expect(tool).toHaveCount(0);
 });
-for (const path of ["/", "/ui-kit", "/sign-in", "/onboarding"]) {
+for (const path of ["/preview", "/ui-kit", "/sign-in", "/preview/onboarding"]) {
   test("accessibility and viewport " + path, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
@@ -111,7 +111,7 @@ for (const path of ["/", "/ui-kit", "/sign-in", "/onboarding"]) {
   });
 }
 test("RTL layout, portal direction and keyboard", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/preview");
   await page.getByRole("heading", { level: 1 }).waitFor();
   await page.evaluate(() => {
     document.documentElement.dir = "rtl";
@@ -124,7 +124,12 @@ test("RTL layout, portal direction and keyboard", async ({ page }) => {
   await expect(page.getByRole("listbox")).toHaveCSS("direction", "rtl");
   await page.keyboard.press("Escape");
   await expect(period).toBeFocused();
-  for (const path of ["/", "/ui-kit", "/onboarding", "/sign-in"]) {
+  for (const path of [
+    "/preview",
+    "/ui-kit",
+    "/preview/onboarding",
+    "/sign-in",
+  ]) {
     await page.setViewportSize({ width: 360, height: 840 });
     await page.goto(path);
     await page.locator("h1").waitFor();

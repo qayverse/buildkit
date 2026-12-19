@@ -1,5 +1,6 @@
 import { createClient, type AuthError } from "@supabase/supabase-js";
 import { settings, provider, uncached } from "./server";
+import { isStudioOrigin } from "./config";
 
 function reply(body: object, status = 200) {
   return Response.json(body, {
@@ -29,7 +30,7 @@ function problem(error: AuthError) {
 export async function POST(request: Request) {
   const config = settings();
   if (!config) return offline();
-  if (request.headers.get("origin") !== config.studio)
+  if (!isStudioOrigin(request.headers.get("origin"), config.studio))
     return fail("Invalid origin.", 403);
   if (request.headers.get("content-type") !== "application/json")
     return fail("Expected JSON.", 415);
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
       const { data, error } = await auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: config.studio + "/auth/callback",
+          redirectTo: request.headers.get("origin") + "/auth/callback",
           skipBrowserRedirect: true,
         },
       });

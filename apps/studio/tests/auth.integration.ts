@@ -2,8 +2,43 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import axe from "axe-core";
+import { isStudioOrigin } from "../src/app/auth/config";
 const email = "member@example.test",
   password = "Local-test-only-123";
+
+test("local origin aliases share only the configured port; hosted origins stay exact", async ({
+  request,
+}) => {
+  const response = await request.post("/auth", {
+    headers: { Origin: "http://localhost:3091" },
+    data: { action: "session" },
+  });
+  expect(response.status()).toBe(401);
+  expect((await response.json()).message).toContain("Session expired");
+  expect(
+    (
+      await request.post("/auth", {
+        headers: { Origin: "http://localhost:3099" },
+        data: { action: "session" },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(isStudioOrigin("http://127.0.0.1:3000", "http://localhost:3000")).toBe(
+    true,
+  );
+  expect(
+    isStudioOrigin("http://localhost:3000", "https://studio.example.test"),
+  ).toBe(false);
+  expect(
+    isStudioOrigin("https://evil.example.test", "https://studio.example.test"),
+  ).toBe(false);
+  expect(
+    isStudioOrigin(
+      "https://studio.example.test",
+      "https://studio.example.test",
+    ),
+  ).toBe(true);
+});
 const user = { id: "member", email };
 let denied = false;
 let mismatch = false,
