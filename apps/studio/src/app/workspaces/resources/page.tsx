@@ -1,4 +1,5 @@
 "use client";
+import { useNotice } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -34,6 +35,12 @@ type Card = {
   currentVersion: number;
   versions?: { versionNumber: number; status: string }[];
 };
+type ToolChoice = {
+  id: string;
+  name: string;
+  revision: number;
+  status: string;
+};
 export default function ConnectedResources() {
   return (
     <WorkspaceAccess>
@@ -53,6 +60,49 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
     [message, tell] = useState(""),
     [replace, setReplace] = useState(""),
     [diff, showDiff] = useState("");
+  useNotice(message);
+  const [tools, setTools] = useState<ToolChoice[]>([]);
+  const [toolCursor, setToolCursor] = useState<string | null>(null);
+  const [selectedTool, selectTool] = useState("");
+  const [toolError, setToolError] = useState("");
+  const [loadingTools, setLoadingTools] = useState(false);
+  const targetTool = tools.find((tool) => tool.id === selectedTool);
+  const toolRequest = useRef<AbortController | null>(null);
+  async function loadTools(cursor?: string) {
+    toolRequest.current?.abort();
+    const controller = new AbortController();
+    toolRequest.current = controller;
+    setLoadingTools(true);
+    setToolError("");
+    try {
+      const result = await api<{
+        items: ToolChoice[];
+        nextCursor: string | null;
+      }>(
+        `/${workspace}/widgets?limit=50${cursor ? "&cursor=" + encodeURIComponent(cursor) : ""}`,
+        "GET",
+        undefined,
+        undefined,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setTools((previous) =>
+        cursor
+          ? [
+              ...previous,
+              ...result.items.filter(
+                (tool) => !previous.some((saved) => saved.id === tool.id),
+              ),
+            ]
+          : result.items,
+      );
+      setToolCursor(result.nextCursor);
+    } catch (error) {
+      if (!controller.signal.aborted) setToolError(reason(error));
+    } finally {
+      if (!controller.signal.aborted) setLoadingTools(false);
+    }
+  }
   const upload = useRef<XMLHttpRequest | null>(null);
   function applyJob(value: Job) {
     setJob(value);
@@ -91,6 +141,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
     return () => {
       active = false;
       upload.current?.abort();
+      toolRequest.current?.abort();
     };
   }, []);
   const jobId = job?.id,
@@ -235,7 +286,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
     }
   }
   return (
-    <main className="lib">
+    <main className="lib resources">
       <Brand />
       <nav>
         <Link href={"/workspaces?workspace=" + workspace}>
@@ -407,7 +458,10 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
         </section>
       </div>
       {job?.extractedVersion && (
-        <fieldset disabled={!access.editTools} className="panel lib-card">
+        <fieldset
+          disabled={!access.editTools || busy || job.status === "confirmed"}
+          className="panel lib-card"
+        >
           <legend className="sr-only">Review extracted rates</legend>
           <h2>Review extracted rates</h2>
           <p>
@@ -419,7 +473,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
               {flag.itemId} - {flag.reason}
             </p>
           ))}
-          <div style={{ overflowX: "auto" }}>
+          <div className="resource-table" style={{ overflowX: "auto" }}>
             <table>
               <thead>
                 <tr>
@@ -501,6 +555,61 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
               </tbody>
             </table>
           </div>
+          <div className="panel lib-card">
+            <h3>Apply to a tool draft (optional)</h3>
+            <p>
+              Keep these rates in your library, or apply them to a selected
+              tool. Exact option labels are matched; a single rate can update
+              per-unit pricing. Formula, tiered and ambiguous mappings need
+              manual review. A new saved version requires approval before
+              publishing.
+            </p>
+            <Button
+              variant="outline"
+              disabled={busy || loadingTools}
+              onClick={() => void loadTools()}
+            >
+              Load available tools
+            </Button>
+            {toolError && <p role="alert">{toolError}</p>}
+            <label>
+              Tool to update
+              <select
+                value={selectedTool}
+                disabled={busy || loadingTools}
+                onChange={(event) => {
+                  selectTool(event.target.value);
+                  approve(false);
+                }}
+              >
+                <option value="">
+                  Library only — keep tool prices unchanged
+                </option>
+                {tools
+                  .filter((tool) => tool.status !== "archived")
+                  .map((tool) => (
+                    <option key={tool.id} value={tool.id}>
+                      {tool.name} · Revision {tool.revision}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {toolCursor && (
+              <Button
+                variant="quiet"
+                disabled={busy || loadingTools}
+                onClick={() => void loadTools(toolCursor)}
+              >
+                Load more tools
+              </Button>
+            )}
+            {targetTool && (
+              <p>
+                These reviewed rates will update the private draft of “
+                {targetTool.name}”. Its published version will remain unchanged.
+              </p>
+            )}
+          </div>
           <label>
             <input
               type="checkbox"
@@ -531,10 +640,25 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
                   "POST",
                   {
                     rates: rows.map((row) => ({ ...row, confidence: "high" })),
+                    ...(targetTool
+                      ? {
+                          widgetId: targetTool.id,
+                          widgetRevision: targetTool.revision,
+                        }
+                      : {}),
                   },
                 );
-                tell("Rates confirmed. Published tools have not changed.");
+                tell(
+                  targetTool
+                    ? "Rates applied to a new saved draft version. Review and approve it before publishing. Live prices are unchanged."
+                    : "Rates confirmed. Published tools have not changed.",
+                );
                 approve(false);
+                selectTool("");
+                applyJob(
+                  await api<Job>(`/${workspace}/rate-cards/jobs/${job.id}`),
+                );
+                if (targetTool) await loadTools();
                 await library();
               } catch (error) {
                 warn(reason(error));

@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import Link from "next/link";
+import { useFeedback } from "../feedback";
 import {
   ArrowRight,
   ArrowLeft,
@@ -242,14 +243,18 @@ function SetupJourney({
     }
     wait(false);
   }
+  const { confirm: ask } = useFeedback();
   async function abandon(fresh: boolean) {
     if (busy || reading || cancelling.current) return;
     if (
-      !confirm(
-        fresh
+      !(await ask({
+        title: fresh ? "Start fresh?" : "Cancel setup?",
+        label: fresh ? "Start fresh" : "Cancel setup",
+        danger: true,
+        description: fresh
           ? "Start fresh? This unfinished setup will be cancelled. Existing tools and your business profile are preserved."
           : "Cancel this setup? Its saved session will be marked cancelled. Existing tools and your business profile are preserved.",
-      )
+      }))
     )
       return;
     cancelling.current = true;

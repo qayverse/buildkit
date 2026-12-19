@@ -337,3 +337,9 @@
   font-size: 13px;
   line-height: 1.65;
 }
+.auth-legal {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}

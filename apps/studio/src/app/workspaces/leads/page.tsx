@@ -1,4 +1,5 @@
 "use client";
+import { useFeedback } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -422,12 +423,14 @@ function LeadDetails({
   async function load() {
     changed(await api<Lead>(path));
   }
+  const { notify } = useFeedback();
   async function action(operation: () => Promise<void>) {
     if (busy) return;
     wait(true);
     warn("");
     try {
       await operation();
+      notify("Lead updated.");
     } catch (error) {
       warn(message(error));
     } finally {

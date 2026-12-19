@@ -149,12 +149,14 @@ export function ConfirmDelete({
 export function Toast({
   message,
   dismiss,
+  announce = true,
 }: {
   message: string;
   dismiss: () => void;
+  announce?: boolean;
 }) {
   return message ? (
-    <div role="status" className="bk-toast">
+    <div role={announce ? "status" : undefined} className="bk-toast">
       <CheckCircle2 />
       {message}
       <button type="button" aria-label="Dismiss" onClick={dismiss}>

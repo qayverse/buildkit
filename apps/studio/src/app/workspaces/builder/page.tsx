@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useFeedback, useNotice } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
 import { ConnectedAssistant } from "../resources/assistant";
 import { SchemaSection } from "./schema-section";
@@ -58,6 +59,8 @@ function Builder({ access }: { access: Access }) {
   const [message, tell] = useState("");
   const [past, remember] = useState<Config[]>([]),
     [future, forward] = useState<Config[]>([]);
+  const { confirm: ask } = useFeedback();
+  useNotice(message);
   const revision = useRef(0);
   const inFlight = useRef(false);
   async function load(target = path) {
@@ -181,7 +184,7 @@ function Builder({ access }: { access: Access }) {
         number ? revision.current : undefined,
       );
       await load();
-      tell(number ? "Checkpoint restored" : "Checkpoint saved");
+      tell(number ? "Saved version restored" : "Version saved");
     } catch (e) {
       warn(reason(e));
     } finally {
@@ -236,7 +239,7 @@ function Builder({ access }: { access: Access }) {
             disabled={!access.editTools || busy || dirty || conflict}
             onClick={() => checkpoint()}
           >
-            Save checkpoint
+            Save version
           </Button>
         </div>
       </div>
@@ -564,17 +567,20 @@ function Builder({ access }: { access: Access }) {
       )}
       {tab === "Versions" && (
         <section className="panel lib-card">
-          <h2>Saved checkpoints</h2>
+          <h2>Saved versions</h2>
           {detail.versions.map((v) => (
             <div key={v.id}>
               <p>Version {v.versionNumber}</p>
               <Button
                 disabled={!access.editTools || busy || dirty || conflict}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
-                      "Restore this checkpoint? Current saved draft content will be replaced.",
-                    )
+                    await ask({
+                      title: "Restore saved version?",
+                      description:
+                        "Current saved draft content will be replaced. Your published tool will stay unchanged.",
+                      label: "Restore version",
+                    })
                   )
                     void checkpoint(v.versionNumber);
                 }}

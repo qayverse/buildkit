@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { useFeedback } from "../../feedback";
 import { useEffect, useState } from "react";
 import { Button, Skeleton } from "../../controls";
 import { Dropdown } from "../../dropdown";
@@ -24,6 +25,7 @@ type Invite = {
 };
 type TeamData = { members: Member[]; invitations: Invite[] };
 export function Team({ base, data, busy, act }: Context) {
+  const { confirm: ask } = useFeedback();
   const router = useRouter();
   const [team, setTeam] = useState<TeamData>(),
     [email, setEmail] = useState(""),
@@ -169,8 +171,16 @@ export function Team({ base, data, busy, act }: Context) {
                 disabled={
                   busy || (data.role !== "owner" && member.role === "owner")
                 }
-                onClick={() => {
-                  if (!confirm("Remove this member from the workspace?"))
+                onClick={async () => {
+                  if (
+                    !(await ask({
+                      title: "Remove member?",
+                      description:
+                        "This person will lose workspace access. Their saved work will be preserved.",
+                      label: "Remove member",
+                      danger: true,
+                    }))
+                  )
                     return;
                   void act(async () => {
                     await call(
@@ -276,6 +286,7 @@ type Delivery = {
   createdAt: string;
 };
 export function Integrations({ base, data, busy, act }: Context) {
+  const { confirm: ask } = useFeedback();
   const [hooks, setHooks] = useState<Hook[]>(),
     [url, setUrl] = useState(""),
     [events, setEvents] = useState<string[]>(["lead.captured"]),
@@ -464,11 +475,14 @@ export function Integrations({ base, data, busy, act }: Context) {
               <Button
                 variant="quiet"
                 disabled={busy}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !confirm(
-                      "Rotate this signing key? Update your receiving system with the new key.",
-                    )
+                    !(await ask({
+                      title: "Rotate signing key?",
+                      description:
+                        "The current key will stop working. Update your receiving system with the new key.",
+                      label: "Rotate key",
+                    }))
                   )
                     return;
                   void act(async () => {
@@ -488,9 +502,15 @@ export function Integrations({ base, data, busy, act }: Context) {
               <Button
                 variant="quiet"
                 disabled={busy}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !confirm("Remove this endpoint and its delivery history?")
+                    !(await ask({
+                      title: "Remove endpoint?",
+                      description:
+                        "This endpoint and its delivery history will be removed. This cannot be undone.",
+                      label: "Remove endpoint",
+                      danger: true,
+                    }))
                   )
                     return;
                   void act(async () => {
