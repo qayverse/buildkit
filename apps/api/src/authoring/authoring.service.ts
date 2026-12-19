@@ -39,6 +39,8 @@ import {
   verifyMagicBytes,
 } from "./document-parser";
 import { computeRateCardDiff } from "./rate-card-diff";
+import { bindReviewedRates } from "./rate-binding";
+import { computeConfigChecksum } from "../widgets/widgets.service";
 
 function toRecord(value: unknown): Record<string, unknown> {
   if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -568,129 +570,208 @@ export class AuthoringService {
     jobId: string,
     input: ConfirmExtractedRatesInput,
   ): Promise<ConfirmRatesResponseDto> {
-    const job = await this.prisma.documentUploadJob.findFirst({
-      where: { id: jobId, workspaceId: tenant.workspaceId },
-    });
-    if (!job || !job.extractedVersionId) {
-      throw new NotFoundException({
-        code: "EXTRACTED_VERSION_NOT_FOUND",
-        message: "No extracted rate-card version found for this upload job",
+    const result = await this.prisma.$transaction(async (tx) => {
+      const job = await tx.documentUploadJob.findFirst({
+        where: { id: jobId, workspaceId: tenant.workspaceId },
       });
-    }
+      if (!job || !job.extractedVersionId) {
+        throw new NotFoundException({
+          code: "EXTRACTED_VERSION_NOT_FOUND",
+          message: "No extracted rate-card version found for this upload job",
+        });
+      }
 
-    const targetVersion = await this.prisma.rateCardVersion.findFirst({
-      where: { id: job.extractedVersionId, workspaceId: tenant.workspaceId },
-    });
-    if (!targetVersion) {
-      throw new NotFoundException({
-        code: "RATE_CARD_VERSION_NOT_FOUND",
-        message: "Rate-card version not found",
+      const claimed = await tx.documentUploadJob.updateMany({
+        where: {
+          id: job.id,
+          workspaceId: tenant.workspaceId,
+          status: "extracted",
+        },
+        data: { status: "confirmed" },
       });
-    }
-
-    const rateCard = await this.prisma.rateCard.findFirst({
-      where: { id: job.rateCardId, workspaceId: tenant.workspaceId },
-    });
-    if (!rateCard) {
-      throw new NotFoundException({
-        code: "RATE_CARD_NOT_FOUND",
-        message: "Rate card not found",
+      if (!claimed.count)
+        throw new ConflictException(
+          "These rates were already confirmed or the upload changed. Reload the library.",
+        );
+      await tx.rateCard.updateMany({
+        where: { id: job.rateCardId, workspaceId: tenant.workspaceId },
+        data: { updatedAt: new Date() },
       });
-    }
+      const targetVersion = await tx.rateCardVersion.findFirst({
+        where: { id: job.extractedVersionId, workspaceId: tenant.workspaceId },
+      });
+      if (!targetVersion) {
+        throw new NotFoundException({
+          code: "RATE_CARD_VERSION_NOT_FOUND",
+          message: "Rate-card version not found",
+        });
+      }
 
-    const previousConfirmed =
-      rateCard.currentVersion > 0
-        ? await this.prisma.rateCardVersion.findFirst({
-            where: {
-              workspaceId: tenant.workspaceId,
-              rateCardId: rateCard.id,
-              versionNumber: rateCard.currentVersion,
-            },
+      const rateCard = await tx.rateCard.findFirst({
+        where: { id: job.rateCardId, workspaceId: tenant.workspaceId },
+      });
+      if (!rateCard) {
+        throw new NotFoundException({
+          code: "RATE_CARD_NOT_FOUND",
+          message: "Rate card not found",
+        });
+      }
+
+      if (rateCard.currentVersion > targetVersion.versionNumber)
+        throw new ConflictException(
+          "A newer rate version is already confirmed. Reload the library.",
+        );
+      const previousConfirmed =
+        rateCard.currentVersion > 0
+          ? await tx.rateCardVersion.findFirst({
+              where: {
+                workspaceId: tenant.workspaceId,
+                rateCardId: rateCard.id,
+                versionNumber: rateCard.currentVersion,
+              },
+            })
+          : null;
+
+      const now = new Date();
+      await tx.rateCardVersion.updateMany({
+        where: { id: targetVersion.id, workspaceId: tenant.workspaceId },
+        data: {
+          status: "confirmed",
+          extractedRates: input.rates as unknown as Prisma.InputJsonValue[],
+          confidenceFlags: [],
+          confirmedByUserId: tenant.userId,
+          confirmedAt: now,
+        },
+      });
+
+      await tx.rateCard.updateMany({
+        where: { id: rateCard.id, workspaceId: tenant.workspaceId },
+        data: { currentVersion: targetVersion.versionNumber },
+      });
+
+      await tx.documentUploadJob.updateMany({
+        where: { id: job.id, workspaceId: tenant.workspaceId },
+        data: { status: "confirmed" },
+      });
+
+      const confirmedVersion = await tx.rateCardVersion.findFirst({
+        where: { id: targetVersion.id, workspaceId: tenant.workspaceId },
+      });
+
+      const widgets = await tx.widget.findMany({
+        where: { workspaceId: tenant.workspaceId, deletedAt: null },
+      });
+      const affectedWidgetIds = widgets
+        .filter((w) => {
+          const cfg = toRecord(w.config);
+          return cfg.rateCardId === rateCard.id || w.id === input.widgetId;
+        })
+        .map((w) => w.id);
+
+      const diff: RateCardDiffDto | null = previousConfirmed
+        ? computeRateCardDiff({
+            fromVersion: previousConfirmed.versionNumber,
+            toVersion: targetVersion.versionNumber,
+            oldRates: toRateItems(previousConfirmed.extractedRates),
+            newRates: input.rates,
+            affectedWidgetIds,
           })
         : null;
 
-    const now = new Date();
-    await this.prisma.rateCardVersion.updateMany({
-      where: { id: targetVersion.id, workspaceId: tenant.workspaceId },
-      data: {
-        status: "confirmed",
-        extractedRates: input.rates as unknown as Prisma.InputJsonValue[],
-        confidenceFlags: [],
-        confirmedByUserId: tenant.userId,
-        confirmedAt: now,
-      },
-    });
+      if (input.widgetId) {
+        const targetWidget = await tx.widget.findFirst({
+          where: {
+            id: input.widgetId,
+            workspaceId: tenant.workspaceId,
+            deletedAt: null,
+          },
+        });
+        if (!targetWidget)
+          throw new NotFoundException("Selected tool not found");
+        if (targetWidget.status === "archived")
+          throw new ConflictException(
+            "Restore the tool before applying rates.",
+          );
+        const config = bindReviewedRates(targetWidget.config, input.rates);
+        const saved = await tx.widget.updateMany({
+          where: {
+            id: targetWidget.id,
+            workspaceId: tenant.workspaceId,
+            deletedAt: null,
+            revision: input.widgetRevision,
+          },
+          data: {
+            config: {
+              ...toRecord(targetWidget.config),
+              ...config,
+            } as unknown as Prisma.InputJsonValue,
+            revision: { increment: 1 },
+          },
+        });
+        if (!saved.count)
+          throw new ConflictException(
+            "The tool changed. Reload it before applying rates.",
+          );
+        const versions = await tx.widgetVersion.findMany({
+          where: { widgetId: targetWidget.id, workspaceId: tenant.workspaceId },
+          orderBy: [{ versionNumber: "desc" }],
+          take: 1,
+        });
+        const versionNumber = (versions[0]?.versionNumber ?? 0) + 1;
+        const version = await tx.widgetVersion.create({
+          data: {
+            id: randomUUID(),
+            workspaceId: tenant.workspaceId,
+            widgetId: targetWidget.id,
+            versionNumber,
+            status: "draft",
+            checksum: computeConfigChecksum(config),
+            config: config as unknown as Prisma.InputJsonValue,
+            createdByUserId: tenant.userId,
+          },
+        });
+        await tx.workspaceEvent.create({
+          data: {
+            id: randomUUID(),
+            workspaceId: tenant.workspaceId,
+            actorUserId: tenant.userId,
+            action: "rate_card.applied_to_draft",
+            entityType: "widget_version",
+            entityId: version.id,
+            summary: "Applied reviewed rates to a saved draft version",
+            metadata: {
+              widgetId: targetWidget.id,
+              rateCardId: rateCard.id,
+              rateCardVersion: targetVersion.versionNumber,
+              versionNumber,
+            },
+          },
+        });
+      }
 
-    await this.prisma.rateCard.updateMany({
-      where: { id: rateCard.id, workspaceId: tenant.workspaceId },
-      data: { currentVersion: targetVersion.versionNumber },
-    });
-
-    await this.prisma.documentUploadJob.updateMany({
-      where: { id: job.id, workspaceId: tenant.workspaceId },
-      data: { status: "confirmed" },
-    });
-
-    const confirmedVersion = await this.prisma.rateCardVersion.findFirst({
-      where: { id: targetVersion.id, workspaceId: tenant.workspaceId },
-    });
-
-    const widgets = await this.prisma.widget.findMany({
-      where: { workspaceId: tenant.workspaceId, deletedAt: null },
-    });
-    const affectedWidgetIds = widgets
-      .filter((w) => {
-        const cfg = toRecord(w.config);
-        return cfg.rateCardId === rateCard.id || w.id === input.widgetId;
-      })
-      .map((w) => w.id);
-
-    const diff: RateCardDiffDto | null = previousConfirmed
-      ? computeRateCardDiff({
-          fromVersion: previousConfirmed.versionNumber,
-          toVersion: targetVersion.versionNumber,
-          oldRates: toRateItems(previousConfirmed.extractedRates),
-          newRates: input.rates,
-          affectedWidgetIds,
-        })
-      : null;
-
-    let reviewedDraftWidget = null;
-    if (input.widgetId) {
-      const targetWidget = await this.prisma.widget.findFirst({
-        where: {
-          id: input.widgetId,
+      await tx.workspaceEvent.create({
+        data: {
+          id: randomUUID(),
           workspaceId: tenant.workspaceId,
-          deletedAt: null,
+          actorUserId: tenant.userId,
+          action: "rate_card.confirmed",
+          entityType: "rate_card",
+          entityId: rateCard.id,
+          summary: `Confirmed rate card "${rateCard.name}" v${targetVersion.versionNumber}`,
+          metadata: { versionNumber: targetVersion.versionNumber },
         },
       });
-      if (targetWidget) {
-        // Creates a reviewed draft checkpoint; never alters published live prices.
-        await this.widgetsService.createCheckpoint(tenant, targetWidget.id);
-        reviewedDraftWidget = await this.widgetsService.getWidget(
-          tenant,
-          targetWidget.id,
-        );
-      }
-    }
 
-    await this.prisma.workspaceEvent.create({
-      data: {
-        id: randomUUID(),
-        workspaceId: tenant.workspaceId,
-        actorUserId: tenant.userId,
-        action: "rate_card.confirmed",
-        entityType: "rate_card",
-        entityId: rateCard.id,
-        summary: `Confirmed rate card "${rateCard.name}" v${targetVersion.versionNumber}`,
-        metadata: { versionNumber: targetVersion.versionNumber },
-      },
+      return {
+        version: this.toVersionDto(confirmedVersion ?? targetVersion),
+        diff,
+      };
     });
-
     return {
-      version: this.toVersionDto(confirmedVersion ?? targetVersion),
-      diff,
-      reviewedDraftWidget,
+      ...result,
+      reviewedDraftWidget: input.widgetId
+        ? await this.widgetsService.getWidget(tenant, input.widgetId)
+        : null,
     };
   }
 
