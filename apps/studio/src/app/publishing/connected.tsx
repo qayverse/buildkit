@@ -239,7 +239,7 @@ function Publishing({ access }: { access: Access }) {
           </button>
         </p>
       )}
-      <div className="lib-grid">
+      <div className="lib-steps">
         <section className="panel lib-card">
           <h2>1. Review the version</h2>
           <Dropdown

@@ -327,7 +327,7 @@ function Builder({ access }: { access: Access }) {
         />
       )}
       {tab === "Fields" && (
-        <div className="lib-grid">
+        <div className="lib-grid lib-builder-grid">
           <section className="panel lib-card">
             <h2>Questions</h2>
             {draft.fields.map((f) => (

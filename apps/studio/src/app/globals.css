@@ -1400,3 +1400,24 @@ th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:start;f
 th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 :focus-visible{outline:2px solid var(--purple);outline-offset:2px}
 @media (max-width:720px){#main{padding:12px}.lib{padding:12px}.lib-grid{grid-template-columns:1fr}}
+
+/* Revamp: dashboard rail, directory, auth */
+.rail{background:var(--surface);border-inline-end:1px solid var(--border);padding:16px 12px}
+.rail nav{display:grid;gap:2px;margin-top:16px}
+.rail nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:var(--muted);font-weight:550;font-size:14px;text-decoration:none}
+.rail nav a:hover{background:#eef0f4;color:var(--ink)}
+.rail nav a[aria-current=page]{background:#efeaff;color:var(--purple)}
+.rail .workspace{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;text-decoration:none;color:var(--ink);margin-top:16px}
+.rail .tile{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#efeaff;color:var(--purple)}
+.db-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100dvh}
+.db-shell .body{min-width:0}
+.db-shell header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.db-page-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.db-page-heading h1{font-size:28px;letter-spacing:-.03em;margin:0}
+.ob{width:100%;box-sizing:border-box;padding:16px;min-height:100dvh;background:var(--bg)}
+.ob-top{display:flex;justify-content:space-between;align-items:center;padding:4px 0 20px}
+.ob-directory{max-width:720px;margin:24px auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px}
+.ob-directory h1{font-size:28px;letter-spacing:-.03em;margin:0 0 8px}
+.ob-row{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;text-decoration:none;color:var(--ink);font-weight:600;margin-top:10px}
+.ob-row:hover{border-color:#cbd1dc;background:#fafbfc}
+@media(max-width:860px){.db-shell{grid-template-columns:1fr}.rail{display:none}.ob-directory{padding:20px;margin:8px auto}}
