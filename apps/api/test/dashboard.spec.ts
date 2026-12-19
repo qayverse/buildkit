@@ -166,6 +166,20 @@ describe("BE-04 Dashboard summaries, activity, usage, and search", () => {
       },
     });
 
+    // Deleted tools retain archived rows but must not inflate the sidebar count.
+    const source = await prisma.widget.findFirst({
+      where: { id: widgetId, workspaceId: workspaceAId },
+    });
+    if (!source) throw Error("Missing source tool");
+    await prisma.widget.create({
+      data: {
+        ...source,
+        id: crypto.randomUUID(),
+        slug: "deleted-solar",
+        status: "archived",
+        deletedAt: new Date(),
+      },
+    });
     // 3. Updated overview
     const overviewRes = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/overview?days=30`)
