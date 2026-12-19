@@ -6,7 +6,7 @@ import { Button, Field } from "../controls";
 import type { ChangeEvent } from "react";
 import { PasswordField } from "./password-field";
 import { validate, type Values, type Screen } from "./validation";
-import { returnDestination } from "../auth/paths";
+import { returnDestination, signupDestination } from "../auth/paths";
 
 const screens = {
   login: ["Welcome back", "Sign in to your BuildKit workspace.", "Sign in"],
@@ -261,7 +261,7 @@ export function Access({
       try {
         const result = await send("confirmation-status", {}, controller.signal);
         if (!controller.signal.aborted && result.confirmed === true)
-          location.replace(returnDestination(returnTo));
+          location.replace(signupDestination(returnTo));
       } catch {
         /* A passive focus check never discards the pending confirmation UI. */
       } finally {

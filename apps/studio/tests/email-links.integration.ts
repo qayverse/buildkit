@@ -30,6 +30,11 @@ let updates = 0,
   expired = false,
   age = 0,
   rootRedirect = false;
+
+const permittedWorkspace = "11111111-1111-4111-8111-111111111111",
+  inaccessibleWorkspace = "22222222-2222-4222-8222-222222222222",
+  forbiddenWorkspace = "33333333-3333-4333-8333-333333333333",
+  expiredWorkspace = "44444444-4444-4444-8444-444444444444";
 function issue(method: string, identity: Identity) {
   const now = Math.floor(Date.now() / 1000),
     encode = (value: unknown) =>
@@ -172,6 +177,86 @@ const fixture = createServer(async (request, response) => {
     return reply({ items: [], nextCursor: null });
   if (url.pathname === "/api/v1/settings/account" && identity)
     return reply({ preferences: { appearance: "light", language: "en" } });
+  const workspaceRoute = url.pathname.match(
+    /^\/api\/v1\/workspaces\/([0-9a-f-]{36})\/(settings|discovery-sessions|overview|widgets)$/,
+  );
+  if (workspaceRoute && identity) {
+    const [, id, resource] = workspaceRoute;
+    if (id === inaccessibleWorkspace)
+      return reply(
+        { error: { code: "WORKSPACE_NOT_FOUND", message: "Workspace not found" } },
+        404,
+      );
+    if (id === forbiddenWorkspace)
+      return reply(
+        { error: { code: "INSUFFICIENT_ROLE", message: "Forbidden" } },
+        403,
+      );
+    if (id === expiredWorkspace)
+      return reply({ error: { code: "UNAUTHORIZED" } }, 401);
+    if (id === permittedWorkspace) {
+      if (resource === "settings")
+        return reply({
+          workspace: { name: "Acme Studio" },
+          profile: {
+            id: permittedWorkspace,
+            legalName: "Acme Studio",
+            industryId: null,
+            countryCode: "PK",
+            timezone: "Asia/Karachi",
+            revision: 1,
+            profile: {},
+          },
+          role: "editor",
+          userId: "member",
+          permissions: {
+            editBusiness: true,
+            manageTeam: false,
+            manageIntegrations: false,
+            exportData: false,
+            deleteWorkspace: false,
+          },
+        });
+      if (resource === "overview")
+        return reply({
+          periodDays: 30,
+          counts: {
+            totalWidgets: 0,
+            draftWidgets: 0,
+            publishedWidgets: 0,
+            archivedWidgets: 0,
+            activeDiscoverySessions: 0,
+          },
+          metrics: {
+            views: { current: 0, previous: 0 },
+            leads: { current: 0, previous: 0 },
+            conversionRate: { currentPercent: null, previousPercent: null },
+          },
+          recentTools: [],
+          gettingStarted: {
+            completedCount: 0,
+            totalCount: 1,
+            steps: [
+              {
+                id: "business_profile",
+                label: "Complete business profile",
+                completed: false,
+              },
+            ],
+          },
+        });
+      return reply({ items: [], nextCursor: null });
+    }
+  }
+  if (url.pathname === "/api/v1/settings/invitations/preview" && identity)
+    return reply({
+      workspaceName: "Acme Studio",
+      workspaceId: permittedWorkspace,
+      role: "editor",
+      expiresAt: new Date(Date.now() + 86400000).toISOString(),
+    });
+  if (url.pathname === "/api/v1/settings/invitations/accept" && identity)
+    return reply({ workspaceId: permittedWorkspace });
   return reply({ code: "invalid_credentials", message: "invalid" }, 400);
 });
 test.beforeAll(async () => {
@@ -200,6 +285,25 @@ async function requestRecovery(page: Page, address = email) {
   await expect(
     page.getByRole("heading", { name: "Check your email" }),
   ).toBeVisible();
+}
+
+async function requestSignup(page: Page, query = "") {
+  await page.goto("/sign-in?step=signup" + query);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("New password", { exact: true }).fill(password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(password);
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+}
+async function signIn(page: Page, query = "") {
+  await page.goto("/sign-in" + query);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 async function openMail(page: Page) {
   const mail = links.at(-1);
@@ -238,6 +342,51 @@ test("signup shows a link holding screen, follows confirmation and never asks fo
   await expect(
     page.getByRole("heading", { name: "Your workspaces" }),
   ).toBeVisible();
+});
+
+test("fresh signup with a stale workspace returnTo lands on the workspace chooser", async ({
+  page,
+}) => {
+  await requestSignup(
+    page,
+    "&returnTo=" +
+      encodeURIComponent("/workspaces?workspace=" + inaccessibleWorkspace),
+  );
+  expect(links.at(-1)?.redirect).not.toContain(inaccessibleWorkspace);
+  await openMail(page);
+  await expect(
+    page.getByRole("heading", { name: "Your workspaces" }),
+  ).toBeVisible();
+  expect(page.url()).not.toContain(inaccessibleWorkspace);
+  await expect(
+    page.getByRole("button", { name: "Create workspace" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Your workspaces" }),
+  ).toBeVisible();
+});
+test("fresh signup through an invitation link still reaches invitation acceptance", async ({
+  page,
+}) => {
+  const token = "a".repeat(64);
+  await requestSignup(
+    page,
+    "&returnTo=" + encodeURIComponent("/join?token=" + token),
+  );
+  expect(links.at(-1)?.redirect).toContain("%2Fjoin");
+  await openMail(page);
+  await expect(
+    page.getByRole("heading", { name: "Join Acme Studio" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp("/join\\?token=" + token));
+  await page
+    .getByRole("button", { name: "Accept invitation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Workspace dashboard" }),
+  ).toBeVisible();
+  expect(page.url()).toContain(permittedWorkspace);
 });
 test("password changes only after a verified reset link; recovery never unlocks workspace", async ({
   page,
