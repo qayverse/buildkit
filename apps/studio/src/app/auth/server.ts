@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import type { CookieOptions } from "@supabase/ssr";
 
 function origin(value?: string) {
   if (!value || !URL.canParse(value)) return;
@@ -27,10 +28,15 @@ export const uncached: typeof fetch = (input, init) =>
     redirect: "error",
     signal: init?.signal ?? AbortSignal.timeout(10000),
   });
+type CookieStore = {
+  getAll(): { name: string; value: string }[];
+  set(name: string, value: string, options: CookieOptions): void;
+};
 export async function provider(
   config: NonNullable<ReturnType<typeof settings>>,
+  store?: CookieStore,
 ) {
-  const jar = await cookies();
+  const jar = store ?? (await cookies());
   const options = {
     httpOnly: true,
     secure: config.studio.startsWith("https:"),

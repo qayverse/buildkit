@@ -217,7 +217,7 @@ function Settings() {
               <h3>Account security</h3>
               <Link href="/sign-in?step=forgot">Reset your password</Link>
               <span> · </span>
-              <Link href="/sign-in?step=account">Manage sign-in session</Link>
+              <Link href="/account">Manage sign-in session</Link>
             </form>
           )}
           {tab === "Preferences" && (

@@ -49,6 +49,19 @@ const fixture = createServer(async (req, res) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(data));
   }
+  if (path === "/api/v1/workspaces")
+    return reply({
+      items: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          name: "Print club",
+          status: "active",
+        },
+      ],
+      nextCursor: null,
+    });
+  if (path === "/api/v1/settings/account")
+    return reply({ preferences: { language: "en", appearance: "light" } });
   if (path === "/api/v1/auth/session" && unavailable) return reply({}, 503);
   if (path === "/auth/v1/resend" && body.email === "limit@example.test")
     return reply(
@@ -128,7 +141,7 @@ test.afterAll(() => {
 async function fill(page: Page) {
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("New password", { exact: true }).fill(password);
-  await page.getByLabel("Confirm password").fill(password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(password);
 }
 test("signup, confirmation, session and logout", async ({ page }) => {
   await page.goto("/sign-in?step=signup");
@@ -155,6 +168,7 @@ test("signup, confirmation, session and logout", async ({ page }) => {
   ).toBeTruthy();
   await page.reload();
   await expect(page.getByText("Print club")).toBeVisible();
+  await page.goto("/account");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText(/signed out on this device/)).toBeVisible();
   expect(
@@ -185,7 +199,15 @@ test("credentials, revoked access and origin checks", async ({
   denied = true;
   try {
     await page.reload();
-    await expect(page.getByText(/Session expired/)).toBeVisible();
+    await expect(page).toHaveURL(/\/sign-in/);
+    await expect(
+      page.getByRole("heading", { name: "Welcome back" }),
+    ).toBeVisible();
+    expect(
+      (await page.context().cookies()).some(
+        (cookie) => cookie.name === "bk-auth",
+      ),
+    ).toBe(false);
     await expect(page.getByText("Print club")).toHaveCount(0);
   } finally {
     denied = false;
@@ -198,6 +220,10 @@ test("recovery requires valid code and never signs browser in", async ({
   await page.goto("/sign-in?step=forgot");
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send recovery code" }).click();
+  await page
+    .getByRole("button", { name: "Reset password", exact: true })
+    .click();
+  await expect(page.getByLabel("Email code")).toBeFocused();
   await fill(page);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -215,11 +241,35 @@ test("recovery requires valid code and never signs browser in", async ({
     (await page.context().cookies()).some((c) => c.name === "bk-auth"),
   ).toBeFalsy();
 });
-test("Google PKCE round trip and cancelled callback", async ({ page }) => {
+test("Google stays disabled with accessible V2 tooltip and server rejection", async ({
+  page,
+}) => {
   await page.goto("/auth/callback?error=denied");
   await expect(page.getByText(/cancelled/)).toBeVisible();
-  await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page.getByText("Print club")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Continue with Google" }),
+  ).toBeDisabled();
+  const hint = page.getByRole("group", { name: "Google sign-in availability" });
+  await hint.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Coming in V2");
+  await hint.focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).not.toBeVisible();
+  const before = calls.length;
+  const response = await page.request.post("/auth", {
+    headers: { Origin: "http://127.0.0.1:3091" },
+    data: { action: "google" },
+  });
+  expect(response.status()).toBe(403);
+  expect((await response.json()).message).toContain("V2");
+  expect(calls.length).toBe(before);
+  await expect(page.getByRole("link", { name: "Check session" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("link", { name: "Continue to workspace" }),
+  ).toHaveCount(0);
 });
 
 test("near expiry rotates through the SDK before API access", async ({
@@ -272,6 +322,7 @@ test("resend handles throttling, expired and reused codes", async ({
   revokedCode = false;
   await submit.click();
   await expect(page.getByText("Print club")).toBeVisible();
+  await page.goto("/account");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText(/signed out on this device/)).toBeVisible();
   await page.goto("/sign-in?step=verify");
@@ -283,12 +334,14 @@ test("resend handles throttling, expired and reused codes", async ({
 test("password mismatch and duplicate form submission", async ({ page }) => {
   await page.goto("/sign-in?step=signup");
   await fill(page);
-  await page.getByLabel("Confirm password").fill(password + "!");
+  await page
+    .getByLabel("Confirm password", { exact: true })
+    .fill(password + "!");
   const submit = page.getByRole("button", { name: "Create account" });
   await submit.click();
   await expect(page.getByText(/don.t match/)).toBeVisible();
   expect(calls).toHaveLength(0);
-  await page.getByLabel("Confirm password").fill(password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(password);
   await submit.dblclick();
   await expect(page.getByLabel("Email code")).toBeVisible();
   expect(calls.filter((p) => p === "/auth/v1/signup")).toHaveLength(1);
@@ -301,13 +354,15 @@ test("API outage and mismatched identity fail closed, retry recovers", async ({
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  const failure = page.getByText(/service unavailable/);
+  const failure = page.getByRole("heading", {
+    name: "Account service unavailable",
+  });
   await expect(failure).toBeVisible();
   unavailable = false;
   mismatch = true;
-  const retry = page.getByRole("button", { name: "Try again" });
+  const retry = page.getByRole("link", { name: "Try again" });
   const response = page.waitForResponse(
-    (r) => r.url().endsWith("/auth") && r.status() === 503,
+    (r) => r.url().endsWith("/workspaces") && r.status() === 503,
   );
   await retry.click();
   await response;
@@ -465,4 +520,145 @@ test("workspace JSON boundary handles streamed bodies and enforces the byte limi
     }),
   );
   expect("error" in invalid && invalid.error.status).toBe(400);
+});
+
+test("inline validation focuses invalid fields and independent password eyes preserve values", async ({
+  page,
+}) => {
+  await page.goto("/sign-in?step=signup");
+  const submit = page.getByRole("button", {
+    name: "Create account",
+    exact: true,
+  });
+  await submit.click();
+  const emailField = page.getByLabel("Email address");
+  await expect(emailField).toBeFocused();
+  await expect(emailField).toHaveAttribute("aria-invalid", "true");
+  await emailField.fill("invalid");
+  await submit.click();
+  await expect(page.getByText(/Enter a valid email/)).toBeVisible();
+  await fill(page);
+  const first = page.getByLabel("New password", { exact: true });
+  const confirm = page.getByLabel("Confirm password", { exact: true });
+  await page
+    .getByRole("button", { name: "Show new password", exact: true })
+    .click();
+  await expect(first).toHaveAttribute("type", "text");
+  await expect(first).toHaveValue(password);
+  await expect(confirm).toHaveAttribute("type", "password");
+  await page
+    .getByRole("button", { name: "Show confirm password", exact: true })
+    .click();
+  await expect(confirm).toHaveAttribute("type", "text");
+  await page
+    .getByRole("button", { name: "Hide new password", exact: true })
+    .click();
+  await expect(first).toHaveAttribute("type", "password");
+  await confirm.fill(password + "!");
+  await submit.click();
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/Passwords don.t match/)).toBeVisible();
+  expect(calls).toHaveLength(0);
+  await confirm.fill(password);
+  await expect(confirm).toHaveAttribute("aria-invalid", "false");
+  await page
+    .getByRole("button", { name: "Hide confirm password", exact: true })
+    .click();
+  await page.setViewportSize({ width: 390, height: 1000 });
+  await page.screenshot({
+    path: "../../tmp/auth-review/signup.png",
+    fullPage: true,
+  });
+});
+
+test("private deep links automatically resume after login and signed-in sign-in redirects", async ({
+  page,
+}) => {
+  const response = await page.goto("/account?view=session");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL("http://127.0.0.1:3091/account?view=session");
+  await expect(
+    page.getByRole("heading", { name: "Your account" }),
+  ).toBeVisible();
+  await expect(page.getByText("Private club")).toHaveCount(0);
+  for (const step of ["login", "signup", "account"]) {
+    await page.goto("/sign-in?step=" + step);
+    await expect(page).toHaveURL("http://127.0.0.1:3091/workspaces");
+    await expect(page.getByText("Print club", { exact: true })).toBeVisible();
+  }
+});
+
+test("return destinations reject external URLs, traversal and auth loops", async ({
+  request,
+}) => {
+  const headers = { Origin: "http://127.0.0.1:3091" };
+  for (const returnTo of [
+    "https://example.test",
+    "//example.test",
+    "/\\example.test",
+    "/sign-in",
+    "/workspaces/../../sign-in",
+    "/workspaces\nLocation:bad",
+    "/" + "a".repeat(2100),
+  ]) {
+    const result = await request.post("/auth", {
+      headers,
+      data: { action: "login", email, password, returnTo },
+    });
+    expect(result.status()).toBe(200);
+    expect(await result.json()).toEqual({ redirect: "/workspaces" });
+    const navigation = await request.get(
+      "/sign-in?returnTo=" + encodeURIComponent(returnTo),
+      { maxRedirects: 0 },
+    );
+    expect(navigation.status()).toBe(303);
+    expect(
+      new URL(navigation.headers().location, "http://127.0.0.1:3091").href,
+    ).toBe("http://127.0.0.1:3091/workspaces");
+  }
+});
+
+test("forged cookies never unlock private pages and public resources stay public", async ({
+  page,
+  request,
+}) => {
+  await page
+    .context()
+    .addCookies([
+      { name: "bk-auth", value: "forged", url: "http://127.0.0.1:3091" },
+    ]);
+  await page.goto("/workspaces");
+  await expect(page).toHaveURL(/\/sign-in/);
+  await expect(
+    page.getByRole("heading", { name: "Welcome back" }),
+  ).toBeVisible();
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "bk-auth",
+    ),
+  ).toBe(false);
+  for (const route of [
+    "/workspaces/tools",
+    "/onboarding",
+    "/publishing",
+    "/billing",
+    "/admin",
+    "/join?token=test",
+    "/builder",
+    "/settings",
+  ]) {
+    const result = await request.get(route, { maxRedirects: 0 });
+    expect(result.status()).toBe(303);
+    expect(
+      new URL(result.headers().location, "http://127.0.0.1:3091").pathname,
+    ).toBe("/sign-in");
+  }
+  const publicResult = await request.get("/horizon.svg", { maxRedirects: 0 });
+  expect(publicResult.status()).toBe(200);
+  expect(publicResult.headers().location).toBeUndefined();
 });

@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     try {
       const { auth } = await provider(config);
       const { data, error } = await auth.exchangeCodeForSession(code);
-      if (!error && data.session) destination = "/sign-in?step=account";
+      if (!error && data.session) destination = "/workspaces";
     } catch {
       /* Never include a provider code in the response. */
     }

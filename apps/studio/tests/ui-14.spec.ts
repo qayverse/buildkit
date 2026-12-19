@@ -1,6 +1,15 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import axe from "axe-core";
 import { validAdmin } from "../src/app/admin/contracts";
+import { origin } from "./live-workspace";
+async function signInAs(page: Page, email: string) {
+  const signed = await page.request.post("/auth", {
+    headers: { Origin: origin },
+    data: { action: "login", email, password: "Local-only-test-123" },
+  });
+  expect(signed.status()).toBe(200);
+}
+
 const record = {
   id: "workspace-one",
   name: "Northstar",
@@ -41,6 +50,7 @@ const fixture = {
 test("scope verification rejects missing MFA and unavailable service", async ({
   page,
 }) => {
+  await signInAs(page, "owner@example.test");
   expect(validAdmin({ ...fixture, mfa: false })).toBe(false);
   expect(validAdmin({ ...fixture, scope: "" })).toBe(false);
   await page.goto("/admin");
@@ -55,6 +65,7 @@ test("scope verification rejects missing MFA and unavailable service", async ({
 test("scoped suspension requires reason, ID and server confirmation", async ({
   page,
 }) => {
+  await signInAs(page, "admin@example.test");
   let action: Record<string, unknown> = {};
   let headers: Record<string, string> = {};
   await page.route("**/api/admin", (route) => {
@@ -93,6 +104,7 @@ test("scoped suspension requires reason, ID and server confirmation", async ({
 test("narrow admin supports search, audit and usage with accessible controls", async ({
   page,
 }) => {
+  await signInAs(page, "admin@example.test");
   await page.setViewportSize({ width: 320, height: 850 });
   await page.route("**/api/admin", (route) => route.fulfill({ json: fixture }));
   await page.goto("/admin");

@@ -1,5 +1,7 @@
 import { createClient, type AuthError } from "@supabase/supabase-js";
 import { settings, provider, uncached } from "./server";
+import { verifySession } from "./session";
+import { returnDestination } from "./paths";
 
 function reply(body: object, status = 200) {
   return Response.json(body, {
@@ -57,64 +59,19 @@ export async function POST(request: Request) {
       }
     }
     if (action === "session") {
-      const { data, error } = await auth.getSession();
-      if (
-        error &&
-        (!error.status || error.status >= 500 || error.status === 429)
-      )
-        return offline();
-      const expired = () => {
+      const result = await verifySession(config, auth);
+      if (result.kind === "unavailable") return offline();
+      if (result.kind === "expired") {
         clear();
         return fail(
           "Session expired or access disabled. Sign in again or contact your administrator.",
           401,
         );
-      };
-      if (!data.session) return expired();
-      const access = data.session.access_token;
-      const identity = await auth.getUser(access);
-      if (identity.error)
-        return identity.error.status === 401 || identity.error.status === 403
-          ? expired()
-          : offline();
-      const result = await uncached(config.api + "/api/v1/auth/session", {
-        headers: { Authorization: "Bearer " + access },
-      });
-      if (result.status === 401 || result.status === 403) return expired();
-      if (!result.ok) return offline();
-      const { user, memberships } = await result.json();
-      if (
-        !user ||
-        user.id !== identity.data.user.id ||
-        !Array.isArray(memberships)
-      )
-        return offline();
-      return reply({
-        account: {
-          email: identity.data.user.email,
-          workspaces: memberships
-            .filter(
-              (m) =>
-                m.status === "active" &&
-                m.workspaceStatus === "active" &&
-                typeof m.workspaceName === "string",
-            )
-            .map((m) => m.workspaceName),
-        },
-      });
+      }
+      return reply({ account: result.account });
     }
-    if (action === "google") {
-      const { data, error } = await auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: config.studio + "/auth/callback",
-          skipBrowserRedirect: true,
-        },
-      });
-      if (error) return problem(error);
-      if (new URL(data.url).origin !== config.url) return offline();
-      return reply({ redirect: data.url });
-    }
+    if (action === "google")
+      return fail("Google sign-in is coming in V2.", 403);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       return fail("Enter a valid email address.");
     if (
@@ -129,13 +86,19 @@ export async function POST(request: Request) {
     switch (action) {
       case "login": {
         const { error } = await auth.signInWithPassword({ email, password });
-        return error ? problem(error) : reply({ step: "account" });
+        return error
+          ? problem(error)
+          : reply({ redirect: returnDestination(body.returnTo) });
       }
       case "signup": {
         const { data, error } = await auth.signUp({ email, password });
         if (error && error.code !== "user_already_exists")
           return problem(error);
-        return reply({ step: data.session ? "account" : "verify" });
+        return reply(
+          data.session
+            ? { redirect: returnDestination(body.returnTo) }
+            : { step: "verify" },
+        );
       }
       case "verify": {
         const { error } = await auth.verifyOtp({
@@ -143,7 +106,9 @@ export async function POST(request: Request) {
           email,
           token,
         });
-        return error ? problem(error) : reply({ step: "account" });
+        return error
+          ? problem(error)
+          : reply({ redirect: returnDestination(body.returnTo) });
       }
       case "resend":
       case "forgot": {

@@ -101,7 +101,7 @@ export default function Workspaces() {
     <main className="ob">
       <div className="ob-top">
         <Brand />
-        <Link href="/sign-in?step=account">Your account</Link>
+        <Link href="/account">Your account</Link>
       </div>
       <div className="ob-directory">
         <h1>{workspace ? "Workspace dashboard" : "Your workspaces"}</h1>

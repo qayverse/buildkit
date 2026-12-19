@@ -37,20 +37,38 @@ export function Field({
   label,
   error,
   hint,
+  trailing,
   id,
   ...props
-}: ComponentProps<"input"> & { label: string; error?: string; hint?: string }) {
+}: ComponentProps<"input"> & {
+  label: string;
+  error?: string;
+  hint?: string;
+  trailing?: ReactNode;
+}) {
   const auto = useId(),
     key = id ?? auto;
   return (
     <div className="bk-field">
       <label htmlFor={key}>{label}</label>
-      <input
-        {...props}
-        id={key}
-        aria-invalid={!!error}
-        aria-describedby={error || hint ? key + "-note" : undefined}
-      />
+      {trailing ? (
+        <span className="bk-input-wrap">
+          <input
+            {...props}
+            id={key}
+            aria-invalid={!!error}
+            aria-describedby={error || hint ? key + "-note" : undefined}
+          />{" "}
+          {trailing}
+        </span>
+      ) : (
+        <input
+          {...props}
+          id={key}
+          aria-invalid={!!error}
+          aria-describedby={error || hint ? key + "-note" : undefined}
+        />
+      )}
       {(error || hint) && (
         <small id={key + "-note"} role={error ? "alert" : undefined}>
           {error || hint}

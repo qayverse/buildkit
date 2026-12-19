@@ -171,7 +171,7 @@ export function Dashboard({
         </a>
       </nav>
       <div className="bottom">
-        <a href="/sign-in?step=account">
+        <a href="/account">
           <UserRound />
           Your account
         </a>

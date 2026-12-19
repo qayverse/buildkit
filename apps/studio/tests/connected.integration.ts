@@ -8,7 +8,7 @@ async function login(page: Page, email = "owner@example.test") {
     .getByLabel("Password", { exact: true })
     .fill("Local-only-test-123");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.getByText("Open workspaces").click();
+  await expect(page).toHaveURL("http://127.0.0.1:3097/workspaces");
   await page.getByLabel("New workspace name").waitFor();
 }
 
@@ -1161,13 +1161,15 @@ test("Saved workspace and edits survive reload, sign out and independent Firefox
   await expect(
     page.getByRole("button", { name: "Persisted quantity", exact: true }),
   ).toBeVisible();
-  await page.goto("/sign-in?step=account");
+  await page.goto("/account");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/step=out/);
   await page.goto(tools);
-  await expect(page.locator("main [role=alert]")).toContainText(
-    "session expired",
-  );
+  await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
+  await expect(
+    page.getByRole("heading", { name: "Welcome back", exact: true }),
+  ).toBeVisible();
+  expect((await page.request.get("/api/workspaces")).status()).toBe(401);
   await expect(
     page.getByRole("heading", {
       name: "Persisted workspace quote",
