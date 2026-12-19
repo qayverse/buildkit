@@ -1,6 +1,8 @@
 import { isStudioOrigin } from "./server";
-import { createClient, type AuthError } from "@supabase/supabase-js";
-import { settings, provider, uncached } from "./server";
+import type { AuthError } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+import { recoveryAccess } from "./recovery";
+import { settings, provider } from "./server";
 import { verifySession } from "./session";
 import { returnDestination } from "./paths";
 
@@ -23,10 +25,10 @@ function problem(error: AuthError) {
     );
   if (error.code === "email_not_confirmed")
     return fail(
-      "Confirm your email first. Use Verify email to request a new code.",
+      "Confirm your email using the link in your inbox. You can request a new confirmation link.",
     );
   return fail(
-    "We could not verify these details. Check your email, password or code and try again.",
+    "We could not verify these details. Check your sign-in details or request a fresh email link.",
   );
 }
 export async function POST(request: Request) {
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
     Object.values(body).some((v) => typeof v !== "string")
   )
     return fail("Check the form and try again.");
-  const { action, password = "", token = "" } = body;
+  const { action, password = "" } = body;
   const email = typeof body.email === "string" ? body.email.trim() : "";
   try {
     const { auth, clear } = await provider(config);
@@ -73,6 +75,39 @@ export async function POST(request: Request) {
     }
     if (action === "google")
       return fail("Google sign-in is coming in V2.", 403);
+    if (action === "recovery-session" || action === "reset") {
+      const recovery = await recoveryAccess(config);
+      if (recovery.kind === "unavailable") return offline();
+      if (recovery.kind !== "ready") {
+        recovery.clear(false);
+        return fail(
+          recovery.kind === "unconfirmed"
+            ? "Confirm your signup email before requesting a password reset, then request a fresh reset link."
+            : "Open a valid, recent password-reset link from your email first.",
+          403,
+        );
+      }
+      if (action === "recovery-session") return reply({ recovery: true });
+      if (password.length < 12 || password.length > 128)
+        return fail("Use between 12 and 128 characters.");
+      const updated = await recovery.auth.updateUser({ password });
+      if (updated.error) return problem(updated.error);
+      const revoked = await recovery.auth
+        .signOut({ scope: "global" })
+        .catch(() => ({ error: true }));
+      recovery.clear();
+      clear();
+      return reply({ step: revoked.error ? "warning" : "changed" });
+    }
+    if (action === "confirmation-status") {
+      const result = await verifySession(config, auth);
+      if (result.kind === "unavailable") return offline();
+      return reply({ confirmed: result.kind === "authenticated" });
+    }
+    if (action === "verify")
+      return fail(
+        "Open the confirmation link in your email. No code is required.",
+      );
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       return fail("Enter a valid email address.");
     if (
@@ -82,41 +117,69 @@ export async function POST(request: Request) {
         password.length < (action === "login" ? 1 : 12))
     )
       return fail("Check the password length.");
-    if (["verify", "reset"].includes(action) && !/^\d{6,10}$/.test(token))
-      return fail("Enter the numeric code from your email.");
+
     switch (action) {
       case "login": {
-        const { error } = await auth.signInWithPassword({ email, password });
+        const { data, error } = await auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (!error && !data.user?.email_confirmed_at) {
+          clear();
+          return fail("Confirm your email before signing in.", 403);
+        }
         return error
           ? problem(error)
           : reply({ redirect: returnDestination(body.returnTo) });
       }
       case "signup": {
-        const { data, error } = await auth.signUp({ email, password });
+        const studio = request.headers.get("origin") ?? config.studio;
+        const { data, error } = await auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo:
+              studio +
+              "/auth/callback?returnTo=" +
+              encodeURIComponent(returnDestination(body.returnTo)),
+          },
+        });
+        (await cookies()).set("bk-email-flow", "auth", {
+          httpOnly: true,
+          secure: config.studio.startsWith("https:"),
+          sameSite: "lax",
+          path: "/",
+          maxAge: 600,
+        });
         if (error && error.code !== "user_already_exists")
           return problem(error);
+        if (data.session && !data.user?.email_confirmed_at) {
+          clear();
+          return reply({ step: "verify" });
+        }
         return reply(
           data.session
             ? { redirect: returnDestination(body.returnTo) }
             : { step: "verify" },
         );
       }
-      case "verify": {
-        const { error } = await auth.verifyOtp({
-          type: "signup",
-          email,
-          token,
-        });
-        return error
-          ? problem(error)
-          : reply({ redirect: returnDestination(body.returnTo) });
-      }
       case "resend":
       case "forgot": {
-        const { error } =
+        const studio = request.headers.get("origin") ?? config.studio;
+        const recovery =
           action === "forgot"
-            ? await auth.resetPasswordForEmail(email)
-            : await auth.resend({ type: "signup", email });
+            ? await provider(config, undefined, "recovery")
+            : null;
+        recovery?.clear();
+        const { error } = recovery
+          ? await recovery.auth.resetPasswordForEmail(email, {
+              redirectTo: studio + "/auth/recovery/callback",
+            })
+          : await auth.resend({
+              type: "signup",
+              email,
+              options: { emailRedirectTo: studio + "/auth/callback" },
+            });
         if (
           error &&
           ![
@@ -127,37 +190,14 @@ export async function POST(request: Request) {
           ].includes(error.code ?? "")
         )
           return problem(error);
-        return reply({ step: action === "forgot" ? "reset" : "verify" });
-      }
-      case "reset": {
-        // A recovery session must never become the browser's signed-in session.
-        const recovery = createClient(config.url, config.key, {
-          global: { fetch: uncached },
-          auth: {
-            persistSession: false,
-            autoRefreshToken: false,
-            detectSessionInUrl: false,
-          },
-        }).auth;
-        const verified = await recovery.verifyOtp({
-          type: "recovery",
-          email,
-          token,
+        (await cookies()).set("bk-email-flow", recovery ? "recovery" : "auth", {
+          httpOnly: true,
+          secure: config.studio.startsWith("https:"),
+          sameSite: "lax",
+          path: "/",
+          maxAge: 600,
         });
-        if (verified.error) return problem(verified.error);
-        if (!verified.data.session) return offline();
-        const updated = await recovery.updateUser({ password });
-        if (updated.error) {
-          await recovery.signOut({ scope: "local" });
-          return fail(
-            "Password unchanged. Request a new code and choose a different, stronger password.",
-          );
-        }
-        clear();
-        const revoked = await recovery
-          .signOut({ scope: "global" })
-          .catch(() => ({ error: true }));
-        return reply({ step: revoked.error ? "warning" : "changed" });
+        return reply({ step: recovery ? "recovery-sent" : "verify" });
       }
       default:
         return fail("Unknown request.");

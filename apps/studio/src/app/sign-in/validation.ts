@@ -1,22 +1,15 @@
-export type Values = {
-  email: string;
-  password: string;
-  repeat: string;
-  token: string;
-};
-export type Screen = "login" | "signup" | "forgot" | "reset" | "verify";
+export type Values = { email: string; password: string; repeat: string };
+export type Screen =
+  "login" | "signup" | "forgot" | "reset" | "verify" | "recovery-sent";
 export type Errors = Partial<Record<keyof Values, string>>;
 export function validate(values: Values, step: Screen): Errors {
   const errors: Errors = {};
   const email = values.email.trim();
-  if (!email) errors.email = "Enter your email address.";
-  else if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    errors.email = "Enter a valid email address, like you@company.com.";
-  if (
-    (step === "verify" || step === "reset") &&
-    !/^\d{6,10}$/.test(values.token)
-  )
-    errors.token = "Enter the 6–10 digit code from your email.";
+  if (step !== "reset") {
+    if (!email) errors.email = "Enter your email address.";
+    else if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      errors.email = "Enter a valid email address, like you@company.com.";
+  }
   const fresh = step === "signup" || step === "reset";
   if (fresh || step === "login") {
     if (!values.password)
