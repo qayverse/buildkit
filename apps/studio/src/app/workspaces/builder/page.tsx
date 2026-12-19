@@ -1,12 +1,23 @@
 "use client";
+import { useUnsavedDraft } from "./unsaved";
+import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useFeedback, useNotice } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
-import { ConnectedAssistant } from "../resources/assistant";
+import { BrandSettings, DeviceSwitch } from "./appearance";
 import { SchemaSection } from "./schema-section";
-import { Brand } from "../../shared";
-import { Button, Skeleton } from "../../controls";
+import {
+  ArrowUp,
+  Trash2,
+  Plus,
+  Undo2,
+  Redo2,
+  RotateCcw,
+  LoaderCircle,
+  CloudCheck,
+} from "lucide-react";
+import { Button, Loader, FetchError, SectionSwitch } from "../../controls";
 import { Dropdown } from "../../dropdown";
 import { api, isId, reason, Failure } from "../../onboarding/store";
 import "../../library/library.css";
@@ -22,6 +33,98 @@ type Field = {
   max?: number;
   options?: { value: string; label: string; priceDelta?: number }[];
 };
+function LeadCaptureSettings({
+  workspace,
+  value,
+  disabled,
+  onChange,
+}: {
+  workspace: string;
+  value: Record<string, unknown>;
+  disabled: boolean;
+  onChange: (next: Record<string, unknown>) => void;
+}) {
+  const enabled = value.enabled !== false;
+  const channel = String(value.channel ?? "inbox");
+  const update = (patch: Record<string, unknown>) =>
+    onChange({ ...value, ...patch });
+  return (
+    <section className="lead-settings">
+      <h3>Lead capture</h3>
+      <label className="check">
+        <input
+          type="checkbox"
+          disabled={disabled}
+          checked={enabled}
+          onChange={(event) => update({ enabled: event.target.checked })}
+        />
+        Collect quote requests
+      </label>
+      <p>
+        {enabled
+          ? "After calculating, customers can send their name and contact details to your Leads inbox."
+          : "Visitors can calculate estimates without a contact form."}
+      </p>
+      {enabled && (
+        <>
+          <label>
+            Consent message
+            <textarea
+              disabled={disabled}
+              required
+              maxLength={300}
+              rows={3}
+              value={String(
+                value.consentText ??
+                  "I agree to be contacted regarding this estimate.",
+              )}
+              onChange={(event) =>
+                update({
+                  consentText: event.target.value,
+                  requireConsent: true,
+                })
+              }
+            />
+          </label>
+          <Dropdown
+            label="Contact channel"
+            disabled={disabled}
+            options={[
+              { value: "inbox", label: "Leads inbox" },
+              {
+                value: "whatsapp",
+                label: "WhatsApp · Coming soon",
+                disabled: true,
+              },
+              {
+                value: "both",
+                label: "Inbox + WhatsApp · Coming soon",
+                disabled: true,
+              },
+            ]}
+            value={channel}
+            onChange={(channel) => update({ channel })}
+          />
+          <p>
+            Get Slack alerts for new inquiries across this workspace.{" "}
+            <Link
+              href={
+                "/workspaces/settings?workspace=" +
+                workspace +
+                "&tab=integrations"
+              }
+              target="_blank"
+              rel="noopener"
+            >
+              Set up Slack webhook ↗
+            </Link>
+          </p>
+        </>
+      )}
+      <small>Save a version and publish it to update the live tool.</small>
+    </section>
+  );
+}
 type Config = Record<string, unknown> & {
   fields: Field[];
   currency?: string;
@@ -44,6 +147,7 @@ export default function ConnectedBuilder() {
   );
 }
 function Builder({ access }: { access: Access }) {
+  const [attempt, retry] = useState(0);
   const [path, setPath] = useState("");
   const [detail, setDetail] = useState<Detail>();
   const [draft, setDraft] = useState<Config>();
@@ -53,8 +157,11 @@ function Builder({ access }: { access: Access }) {
   const [conflict, setConflict] = useState(false);
   const [selected, select] = useState("");
   const [tab, setTab] = useState("Fields");
+  const [canRemove, setCanRemove] = useState<boolean>();
+  const [simulating, setSimulating] = useState(false);
   const [device, setDevice] = useState("Desktop");
   const [values, setValues] = useState<Record<string, string>>({});
+  const [previewError, setPreviewError] = useState("");
   const [result, show] = useState("");
   const [message, tell] = useState("");
   const [past, remember] = useState<Config[]>([]),
@@ -62,7 +169,9 @@ function Builder({ access }: { access: Access }) {
   const { confirm: ask } = useFeedback();
   useNotice(message);
   const revision = useRef(0);
+  const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  const discarding = useRef(false);
   async function load(target = path) {
     try {
       const value = await api<Detail>(target);
@@ -86,6 +195,7 @@ function Builder({ access }: { access: Access }) {
         id = params.get("tool") || "";
       if (!isId(workspace) || !isId(id))
         throw Error("Choose a saved tool from your workspace.");
+      if (params.get("view") === "preview") setTab("Live preview");
       const target = "/" + workspace + "/widgets/" + id;
       return { target, value: await api<Detail>(target) };
     }
@@ -95,6 +205,7 @@ function Builder({ access }: { access: Access }) {
           setPath(target);
           revision.current = value.revision;
           setDetail(value);
+          select(value.config.fields[0]?.id ?? "");
           setDraft(value.config);
           setSaved(JSON.stringify(value.config));
         }
@@ -105,27 +216,58 @@ function Builder({ access }: { access: Access }) {
     return () => {
       active = false;
     };
-  }, []);
-  const dirty = !!draft && JSON.stringify(draft) !== saved;
+  }, [attempt]);
   useEffect(() => {
-    if (!access.editTools || !dirty || busy || conflict || error || !draft)
+    if (
+      !path ||
+      (tab !== "Appearance" && tab !== "Live preview") ||
+      canRemove !== undefined
+    )
       return;
-    const timer = setTimeout(() => {
-      void save(draft);
-    }, 1500);
-    return () => clearTimeout(timer);
+    const controller = new AbortController();
+    api<{ planTier: string; brandingRemoval?: boolean }>(
+      "/" + path.split("/")[1] + "/usage",
+      "GET",
+      undefined,
+      undefined,
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setCanRemove(
+            ["business", "agency", "white_label"].includes(data.planTier) &&
+              data.brandingRemoval !== false,
+          );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCanRemove(false);
+      });
+    return () => controller.abort();
+  }, [path, tab, canRemove]);
+  const dirty = !!draft && JSON.stringify(draft) !== saved;
+  useWorkspaceRefresh(() => {
+    if (busy || inFlight.current || dirty) {
+      tell("Save or discard your changes before refreshing the draft.");
+      return;
+    }
+    if (path) void load();
+    else retry((n) => n + 1);
   });
-  useEffect(() => {
-    if (!dirty) return;
-    const guard = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
-  async function save(config = draft) {
-    if (!access.editTools || !config || inFlight.current || conflict) return;
+  useUnsavedDraft(dirty);
+  async function save() {
+    const config = draft;
+    if (
+      !dirty ||
+      busy ||
+      !access.editTools ||
+      !config ||
+      discarding.current ||
+      inFlight.current ||
+      conflict
+    )
+      return;
     inFlight.current = true;
+    setSaving(true);
     wait(true);
     warn("");
     try {
@@ -135,12 +277,15 @@ function Builder({ access }: { access: Access }) {
       }>(path + "/validate-rules", "POST", config);
       if (!validation.valid)
         throw new Error(validation.errors.map((e) => e.message).join(" · "));
-      const value = await api<Detail>(
-        path + "/draft",
-        "PATCH",
-        config,
-        revision.current,
-      );
+      const revisionAtSave = revision.current;
+      const saveDraft = (method: "PUT" | "PATCH") =>
+        api<Detail>(path + "/draft", method, config, revisionAtSave);
+      const value = await saveDraft("PUT").catch((error: unknown) => {
+        // Older API deployments accept the same full config only via PATCH.
+        if (error instanceof Failure && [404, 405].includes(error.status))
+          return saveDraft("PATCH");
+        throw error;
+      });
       revision.current = value.revision;
       setDetail(value);
       setSaved(JSON.stringify(config));
@@ -152,6 +297,54 @@ function Builder({ access }: { access: Access }) {
       } else warn(e instanceof Error ? e.message : "Unable to save draft");
     } finally {
       inFlight.current = false;
+      setSaving(false);
+      wait(false);
+    }
+  }
+  async function discardChanges() {
+    if (
+      !access.editTools ||
+      !detail ||
+      !dirty ||
+      busy ||
+      conflict ||
+      simulating ||
+      inFlight.current ||
+      discarding.current
+    )
+      return;
+    discarding.current = true;
+    wait(true);
+    try {
+      if (
+        !(await ask({
+          title: "Discard unsaved changes?",
+          description:
+            "Restore the last saved draft of “" +
+            detail.name +
+            "”? This clears your undo and redo history. Saved versions and the live tool will stay unchanged.",
+          label: "Discard changes",
+          danger: true,
+        }))
+      )
+        return;
+      const restored = detail.config;
+      setDraft(restored);
+      setSaved(JSON.stringify(restored));
+      select(
+        restored.fields.find((field) => field.id === selected)?.id ??
+          restored.fields[0]?.id ??
+          "",
+      );
+      remember([]);
+      forward([]);
+      setValues({});
+      setPreviewError("");
+      show("");
+      warn("");
+      tell("Unsaved changes discarded.");
+    } finally {
+      discarding.current = false;
       wait(false);
     }
   }
@@ -160,6 +353,7 @@ function Builder({ access }: { access: Access }) {
     remember([...past.slice(-39), draft]);
     forward([]);
     setDraft(next);
+    tell("");
     warn("");
     show("");
   }
@@ -193,24 +387,32 @@ function Builder({ access }: { access: Access }) {
   }
   if (!draft || !detail)
     return (
-      <main className="lib">
-        {error ? <p role="alert">{error}</p> : <Skeleton />}
+      <main className="lib tool-editor">
+        {error ? (
+          <FetchError
+            message={error}
+            retry={() => {
+              warn("");
+              retry((n) => n + 1);
+            }}
+          />
+        ) : (
+          <Loader label="Loading tool" />
+        )}
         <Link href="/workspaces">Workspaces</Link>
       </main>
     );
   const field = draft.fields.find((f) => f.id === selected);
   return (
-    <main className="lib">
-      <nav>
-        <Link href={"/workspaces/tools?workspace=" + path.split("/")[1]}>
-          Saved tools
-        </Link>
-      </nav>
+    <main className="lib tool-editor">
       <div className="lib-head">
         <div>
           <small>Workspace builder · Revision {detail.revision}</small>
           <h1>{detail.name}</h1>
-          <p>Your draft is private until an approved version is published.</p>
+          <p>
+            Save changes manually. Your live tool stays unchanged until you
+            publish a version.
+          </p>
         </div>
         <div className="lib-actions">
           <Link
@@ -220,19 +422,55 @@ function Builder({ access }: { access: Access }) {
               "&tool=" +
               detail.id
             }
-            aria-disabled={dirty}
+            aria-disabled={dirty || busy}
+            title={
+              dirty
+                ? "Save or discard your changes before publishing."
+                : undefined
+            }
             onClick={(event) => {
               if (dirty || busy) event.preventDefault();
             }}
           >
             Review &amp; publish
           </Link>
-          <Button
-            disabled={!access.editTools || busy || !dirty || conflict}
-            onClick={() => save()}
-          >
-            Save changes
-          </Button>
+          {access.editTools && (
+            <Button
+              variant="outline"
+              disabled={!dirty || busy || conflict || simulating}
+              onClick={discardChanges}
+              title="Restore the last saved draft"
+            >
+              <RotateCcw size={16} />
+              Discard changes
+            </Button>
+          )}
+          {access.editTools && (
+            <Button
+              className="draft-save"
+              aria-busy={!!saving}
+              disabled={busy || !dirty || conflict}
+              onClick={() => save()}
+            >
+              {saving ? (
+                <>
+                  <LoaderCircle
+                    className="draft-spinner"
+                    size={16}
+                    aria-hidden="true"
+                  />
+                  Saving…
+                </>
+              ) : dirty ? (
+                "Save changes"
+              ) : (
+                <>
+                  <CloudCheck size={17} aria-hidden="true" />
+                  Saved
+                </>
+              )}
+            </Button>
+          )}
           <Button
             variant="outline"
             disabled={!access.editTools || busy || dirty || conflict}
@@ -245,12 +483,18 @@ function Builder({ access }: { access: Access }) {
       {!access.editTools && (
         <p>
           Your role has view-only access to this draft. You can inspect settings
-          and run customer tests.
+          and try the live preview.
         </p>
       )}
       <p role="status">
         <span className={"bk-badge " + (dirty ? "draft" : "published")}>
-          {busy ? "Saving…" : dirty ? "Unsaved changes" : message || "All changes saved"}
+          {discarding.current
+            ? "Unsaved changes"
+            : busy
+              ? "Saving…"
+              : dirty
+                ? "Unsaved changes"
+                : message || "All changes saved"}
         </span>
       </p>
       {error && <p role="alert">{error}</p>}
@@ -276,8 +520,8 @@ function Builder({ access }: { access: Access }) {
           <Button onClick={() => load()}>Load latest saved version</Button>
         </section>
       )}
-      <div className="lib-filters">
-        <Dropdown
+      <div className="lib-filters editor-bar">
+        <SectionSwitch
           label="Editor section"
           value={tab}
           options={[
@@ -285,11 +529,16 @@ function Builder({ access }: { access: Access }) {
             "Appearance",
             "Rules",
             "Versions",
-            "Customer test",
-            ...(access.editTools ? ["AI assistant"] : []),
+            "Live preview",
           ]}
           onChange={setTab}
         />
+        <button type="button" className="editor-soon" disabled>
+          AI assistant <small>Coming soon</small>
+        </button>
+        {tab === "Live preview" && (
+          <DeviceSwitch device={device} change={setDevice} />
+        )}
         <Button
           variant="quiet"
           disabled={!access.editTools || !past.length || busy || conflict}
@@ -300,7 +549,7 @@ function Builder({ access }: { access: Access }) {
             warn("");
           }}
         >
-          Undo
+          <Undo2 size={16} /> Undo
         </Button>
         <Button
           variant="quiet"
@@ -312,16 +561,9 @@ function Builder({ access }: { access: Access }) {
             warn("");
           }}
         >
-          Redo
+          <Redo2 size={16} /> Redo
         </Button>
       </div>
-      {tab === "AI assistant" && (
-        <ConnectedAssistant
-          workspace={path.split("/")[1]}
-          tool={detail.id}
-          onApplied={() => load()}
-        />
-      )}
       {tab === "Fields" && (
         <div className="lib-grid lib-builder-grid">
           <section className="panel lib-card">
@@ -356,12 +598,16 @@ function Builder({ access }: { access: Access }) {
                       defaultValue: 1,
                     },
                   ],
-                  sections: [],
+                  sections: draft.sections?.map((section, index) =>
+                    index === (draft.sections?.length ?? 0) - 1
+                      ? { ...section, fieldIds: [...section.fieldIds, id] }
+                      : section,
+                  ),
                 });
                 select(id);
               }}
             >
-              Add question
+              <Plus size={16} /> Add question
             </Button>
           </section>
           <section className="panel lib-card">
@@ -441,31 +687,58 @@ function Builder({ access }: { access: Access }) {
                     }
                   />
                 )}
-                <Button
-                  disabled={!access.editTools}
-                  onClick={() => {
-                    const i = draft.fields.indexOf(field);
-                    if (i > 0) {
-                      const fields = [...draft.fields];
-                      [fields[i - 1], fields[i]] = [fields[i], fields[i - 1]];
-                      edit({ ...draft, fields });
+                <div className="question-actions">
+                  <Button
+                    variant="outline"
+                    disabled={
+                      !access.editTools || draft.fields.indexOf(field) === 0
                     }
-                  }}
-                >
-                  Move question up
-                </Button>
-                <Button
-                  disabled={!access.editTools}
-                  onClick={() =>
-                    edit({
-                      ...draft,
-                      fields: draft.fields.filter((f) => f.id !== field.id),
-                      sections: [],
-                    })
-                  }
-                >
-                  Remove question
-                </Button>
+                    onClick={() => {
+                      const i = draft.fields.indexOf(field);
+                      if (i > 0) {
+                        const fields = [...draft.fields];
+                        [fields[i - 1], fields[i]] = [fields[i], fields[i - 1]];
+                        edit({ ...draft, fields });
+                      }
+                    }}
+                  >
+                    <ArrowUp size={16} /> Move question up
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={!access.editTools || draft.fields.length <= 1}
+                    onClick={async () => {
+                      if (
+                        !(await ask({
+                          title: "Remove question?",
+                          description:
+                            "Remove “" +
+                            field.label +
+                            "” from the draft? Review any rules that reference this question.",
+                          label: "Remove question",
+                          danger: true,
+                        }))
+                      )
+                        return;
+                      const fields = draft.fields.filter(
+                        (f) => f.id !== field.id,
+                      );
+                      edit({
+                        ...draft,
+                        fields,
+                        sections: draft.sections?.map((section) => ({
+                          ...section,
+                          fieldIds: section.fieldIds.filter(
+                            (id) => id !== field.id,
+                          ),
+                        })),
+                      });
+                      select(fields[0]?.id ?? "");
+                    }}
+                  >
+                    <Trash2 size={16} /> Remove question
+                  </Button>
+                </div>
               </>
             ) : (
               <p>Select a question to edit its settings.</p>
@@ -484,7 +757,7 @@ function Builder({ access }: { access: Access }) {
       )}
       {tab === "Appearance" && (
         <section className="panel lib-card">
-          <h2>Brand and results</h2>
+          <h2>Appearance</h2>
           <label>
             Currency
             <input
@@ -496,28 +769,12 @@ function Builder({ access }: { access: Access }) {
               }
             />
           </label>
-          <label>
-            Brand color
-            <input
-              disabled={!access.editTools}
-              type="color"
-              value={String(draft.branding?.primaryColor ?? "#563cb8")}
-              onChange={(e) =>
-                edit({
-                  ...draft,
-                  branding: { ...draft.branding, primaryColor: e.target.value },
-                })
-              }
-            />
-          </label>
-          <SchemaSection
+          <BrandSettings
             disabled={!access.editTools}
-            label="Brand settings"
-            name="branding"
-            value={draft.branding ?? {}}
-            change={(branding) =>
-              edit({ ...draft, branding: branding as Config["branding"] })
-            }
+            branding={draft.branding ?? {}}
+            canRemove={canRemove}
+            workspace={path.split("/")[1]}
+            change={(branding) => edit({ ...draft, branding })}
           />
           <SchemaSection
             disabled={!access.editTools}
@@ -528,26 +785,20 @@ function Builder({ access }: { access: Access }) {
               edit({ ...draft, results: results as Config["results"] })
             }
           />
-          <SchemaSection
-            disabled={!access.editTools}
-            label="Lead capture and consent"
-            name="leadCapture"
+          <LeadCaptureSettings
+            workspace={path.split("/")[1]}
             value={draft.leadCapture ?? {}}
-            change={(leadCapture) =>
-              edit({
-                ...draft,
-                leadCapture: leadCapture as Config["leadCapture"],
-              })
-            }
+            disabled={!access.editTools}
+            onChange={(leadCapture) => edit({ ...draft, leadCapture })}
           />
         </section>
       )}
       {tab === "Rules" && (
         <section className="panel lib-card">
-          <h2>Deterministic rules</h2>
+          <h2>Pricing & rules</h2>
           <p>
             Changes are validated by the server before saving. Test boundary
-            values in Customer test.
+            values in Live preview.
           </p>
           {[
             "pricing",
@@ -559,7 +810,10 @@ function Builder({ access }: { access: Access }) {
             <SchemaSection
               disabled={!access.editTools}
               key={key}
-              label={key}
+              label={key
+                .replace(/([A-Z])/g, " $1")
+                .toLowerCase()
+                .replace(/^./, (c) => c.toUpperCase())}
               name={key}
               value={draft[key] ?? (key === "pricing" ? {} : [])}
               change={(value) => edit({ ...draft, [key]: value })}
@@ -570,6 +824,9 @@ function Builder({ access }: { access: Access }) {
       {tab === "Versions" && (
         <section className="panel lib-card">
           <h2>Saved versions</h2>
+          {!detail.versions.length && (
+            <p>Save a version to create your first restore point.</p>
+          )}
           {detail.versions.map((v) => (
             <div key={v.id}>
               <p>Version {v.versionNumber}</p>
@@ -593,17 +850,17 @@ function Builder({ access }: { access: Access }) {
           ))}
         </section>
       )}
-      {tab === "Customer test" && (
+      {tab === "Live preview" && (
         <section
-          className="panel lib-card"
-          style={{ maxWidth: device === "Mobile" ? 420 : 1000 }}
+          className="panel lib-card editor-preview"
+          style={{
+            width: "100%",
+            maxWidth:
+              device === "Mobile" ? 390 : device === "Tablet" ? 768 : 1100,
+            accentColor: String(draft.branding?.accentColor ?? "#2563EB"),
+          }}
         >
-          <Dropdown
-            label="Preview device"
-            value={device}
-            options={["Desktop", "Mobile"]}
-            onChange={setDevice}
-          />
+          <small>DEMO · {device}</small>
           <h2>{String(draft.results?.headline ?? "Your estimate")}</h2>
           <p>Simulation does not record leads, analytics or billing usage.</p>
           <form
@@ -611,6 +868,10 @@ function Builder({ access }: { access: Access }) {
               e.preventDefault();
               warn("");
               try {
+                if (simulating) return;
+                setPreviewError("");
+                setSimulating(true);
+                show("");
                 const inputs = Object.fromEntries(
                   draft.fields.map((f) => [
                     f.id,
@@ -619,7 +880,9 @@ function Builder({ access }: { access: Access }) {
                       : f.type === "boolean"
                         ? (values[f.id] ?? String(f.defaultValue)) === "true"
                         : f.type === "multi_select"
-                          ? (values[f.id] ?? "").split(",").filter(Boolean)
+                          ? (values[f.id] ?? String(f.defaultValue ?? ""))
+                              .split(",")
+                              .filter(Boolean)
                           : (values[f.id] ?? f.defaultValue ?? ""),
                   ]),
                 );
@@ -649,38 +912,137 @@ function Builder({ access }: { access: Access }) {
                         }).format(value.total),
                 );
               } catch (e) {
-                warn(reason(e));
+                setPreviewError(reason(e));
+              } finally {
+                setSimulating(false);
               }
             }}
+            onChange={() => show("")}
           >
-            {draft.fields.map((f) => (
-              <label key={f.id}>
-                {f.label}
-                {f.type === "boolean" ? (
-                  <Dropdown
-                    label={f.label}
-                    value={values[f.id] ?? String(f.defaultValue ?? false)}
-                    options={["false", "true"]}
-                    onChange={(v) => setValues({ ...values, [f.id]: v })}
-                  />
-                ) : (
-                  <input
-                    required={f.required}
-                    type={
-                      ["number", "range"].includes(f.type) ? "number" : "text"
-                    }
-                    step="any"
-                    value={values[f.id] ?? String(f.defaultValue ?? "")}
-                    onChange={(e) =>
-                      setValues({ ...values, [f.id]: e.target.value })
-                    }
-                  />
-                )}
-              </label>
-            ))}
-            <Button type="submit">Run customer test</Button>
+            <fieldset disabled={simulating} className="preview-fields">
+              {draft.fields.map((f) => {
+                const value = values[f.id] ?? String(f.defaultValue ?? "");
+                const update = (v: string) => {
+                  setValues((old) => ({ ...old, [f.id]: v }));
+                  show("");
+                  setPreviewError("");
+                };
+                if (f.type === "boolean")
+                  return (
+                    <label key={f.id} className="check">
+                      <input
+                        type="checkbox"
+                        checked={value === "true"}
+                        onChange={(e) => update(String(e.target.checked))}
+                      />
+                      {f.label}
+                    </label>
+                  );
+                if (f.type === "select" && f.options?.length)
+                  return (
+                    <label key={f.id}>
+                      {f.label}
+                      <select
+                        required={f.required}
+                        value={value}
+                        onChange={(e) => update(e.target.value)}
+                      >
+                        <option value="">Choose an option</option>
+                        {f.options.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                if (
+                  (f.type === "radio" || f.type === "multi_select") &&
+                  f.options?.length
+                ) {
+                  const multi = f.type === "multi_select";
+                  const chosen = value.split(",").filter(Boolean);
+                  return (
+                    <fieldset key={f.id}>
+                      <legend>{f.label}</legend>
+                      {f.options.map((o) => (
+                        <label key={o.value} className="check">
+                          <input
+                            type={multi ? "checkbox" : "radio"}
+                            name={f.id}
+                            required={!multi && f.required}
+                            checked={
+                              multi
+                                ? chosen.includes(o.value)
+                                : value === o.value
+                            }
+                            onChange={(e) =>
+                              update(
+                                !multi
+                                  ? o.value
+                                  : e.target.checked
+                                    ? [...chosen, o.value].join(",")
+                                    : chosen
+                                        .filter((v) => v !== o.value)
+                                        .join(","),
+                              )
+                            }
+                          />
+                          {o.label}
+                        </label>
+                      ))}
+                    </fieldset>
+                  );
+                }
+                return (
+                  <label key={f.id}>
+                    {f.label}
+                    <input
+                      required={f.required}
+                      type={
+                        ["number", "range"].includes(f.type) ? "number" : "text"
+                      }
+                      min={f.min}
+                      max={f.max}
+                      step="any"
+                      value={value}
+                      onChange={(e) => update(e.target.value)}
+                    />
+                  </label>
+                );
+              })}
+            </fieldset>
+            {previewError && <p role="alert">{previewError}</p>}
+            <button
+              type="submit"
+              className="bk-button solid"
+              disabled={simulating}
+              style={{
+                backgroundColor: String(
+                  draft.branding?.primaryColor ?? "#111827",
+                ),
+                color: "white",
+              }}
+            >
+              {simulating ? "Calculating…" : "Calculate estimate"}
+            </button>
           </form>
-          <output aria-live="polite">{result}</output>
+          {result && (
+            <output
+              aria-live="polite"
+              style={{
+                borderInlineStart:
+                  "4px solid " +
+                  String(draft.branding?.accentColor ?? "#2563EB"),
+                paddingInlineStart: 14,
+              }}
+            >
+              {result}
+            </output>
+          )}
+          {(!canRemove || draft.branding?.showPoweredBy !== false) && (
+            <small>Powered by BuildKit</small>
+          )}
         </section>
       )}
     </main>

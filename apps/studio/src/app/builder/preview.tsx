@@ -1,3 +1,4 @@
+import { Dropdown } from "../dropdown";
 import { evaluate, visible } from "../rules/engine";
 import { useState } from "react";
 import { result, type Tool } from "../model";
@@ -57,34 +58,36 @@ export function Preview({ doc, tool }: { doc: Document; tool: Tool }) {
                   e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
                 ) => set({ ...values, [f.id]: e.target.value }),
               };
+              if (f.kind === "Choice")
+                return (
+                  <Dropdown
+                    key={f.id}
+                    label={f.label || f.kind}
+                    value={values[f.id] ?? ""}
+                    required={f.required}
+                    options={[
+                      ...new Set(
+                        f.choices
+                          .split(",")
+                          .map((value) => value.trim())
+                          .filter(Boolean),
+                      ),
+                    ]}
+                    onChange={(value) => set({ ...values, [f.id]: value })}
+                  />
+                );
               return (
                 <label key={f.id}>
                   {f.label || f.kind}
-                  {f.kind === "Choice" ? (
-                    <select {...props}>
-                      <option value="">Choose an option</option>
-                      {[
-                        ...new Set(
-                          f.choices
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter(Boolean),
-                        ),
-                      ].map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      {...props}
-                      type={f.kind === "Number" ? "number" : "text"}
-                      step="any"
-                      maxLength={f.kind === "Quantity" ? 6 : 256}
-                      pattern={
-                        f.kind === "Quantity" ? "[1-9][0-9]{0,5}" : undefined
-                      }
-                    />
-                  )}
+                  <input
+                    {...props}
+                    type={f.kind === "Number" ? "number" : "text"}
+                    step="any"
+                    maxLength={f.kind === "Quantity" ? 6 : 256}
+                    pattern={
+                      f.kind === "Quantity" ? "[1-9][0-9]{0,5}" : undefined
+                    }
+                  />
                 </label>
               );
             })}
