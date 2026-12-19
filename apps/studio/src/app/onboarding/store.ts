@@ -40,8 +40,10 @@ export function reason(e: unknown) {
       return "Your current plan capacity has been reached. Review usage and upgrade options in workspace billing.";
     if (e.status === 401)
       return "Your session expired. Sign in again to continue.";
-    if ([403, 404].includes(e.status))
-      return "You need editing access to this workspace.";
+    if (e.status === 403)
+      return "Your workspace role does not allow this action. Ask an owner or admin for editing access.";
+    if (e.status === 404)
+      return "This workspace isn’t available to your account. Choose one of your workspaces or create a new one.";
     if (e.status === 410)
       return "This setup has expired. Start a new setup from Workspaces.";
     if ([409, 412].includes(e.status))

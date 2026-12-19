@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { api, isId, reason } from "../onboarding/store";
+import { api, isId, reason, Failure } from "../onboarding/store";
 import { Brand } from "../shared";
 import { Button, Skeleton } from "../controls";
 import type { Bootstrap } from "./settings/types";
@@ -37,6 +37,7 @@ export function WorkspaceAccess({
 }) {
   const [access, setAccess] = useState<Access>();
   const [error, warn] = useState("");
+  const [failure, setFailure] = useState(0);
   const [workspace, setWorkspace] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -53,8 +54,10 @@ export function WorkspaceAccess({
         }
       })
       .catch((error) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setFailure(error instanceof Failure ? error.status : 0);
           warn(isId(id) ? reason(error) : "Choose a workspace to continue.");
+        }
       });
     return () => controller.abort();
   }, []);
@@ -77,7 +80,7 @@ export function WorkspaceAccess({
           <>
             <p role="alert">{error}</p>
             <Button onClick={() => location.reload()}>Try again</Button>
-            <Link href="/sign-in">Sign in</Link>
+            {failure === 401 && <Link href="/sign-in">Sign in</Link>}
           </>
         ) : (
           <Skeleton />
@@ -87,7 +90,7 @@ export function WorkspaceAccess({
             workspace ? `/workspaces?workspace=${workspace}` : "/workspaces"
           }
         >
-          Open workspaces
+          {workspace ? "Open workspaces" : "Choose a workspace"}
         </Link>
       </main>
     );

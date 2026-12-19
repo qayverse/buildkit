@@ -248,14 +248,14 @@ const fixture = createServer(async (request, response) => {
       return reply({ items: [], nextCursor: null });
     }
   }
-  if (url.pathname === "/api/v1/settings/invitations/preview" && identity)
+  if (url.pathname === "/api/v1/invitations/preview" && identity)
     return reply({
       workspaceName: "Acme Studio",
       workspaceId: permittedWorkspace,
       role: "editor",
       expiresAt: new Date(Date.now() + 86400000).toISOString(),
     });
-  if (url.pathname === "/api/v1/settings/invitations/accept" && identity)
+  if (url.pathname === "/api/v1/invitations/accept" && identity)
     return reply({ workspaceId: permittedWorkspace });
   return reply({ code: "invalid_credentials", message: "invalid" }, 400);
 });
@@ -387,6 +387,86 @@ test("fresh signup through an invitation link still reaches invitation acceptanc
     page.getByRole("heading", { name: "Workspace dashboard" }),
   ).toBeVisible();
   expect(page.url()).toContain(permittedWorkspace);
+});
+
+test("returning user with membership reaches the requested workspace", async ({
+  page,
+}) => {
+  await signIn(
+    page,
+    "?returnTo=" +
+      encodeURIComponent("/workspaces?workspace=" + permittedWorkspace),
+  );
+  await expect(
+    page.getByRole("heading", { name: "Workspace dashboard" }),
+  ).toBeVisible();
+  await expect(page.getByText("Acme Studio").first()).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Workspace dashboard" }),
+  ).toBeVisible();
+});
+test("inaccessible workspace offers the chooser on dashboard and tools without a sign-in loop", async ({
+  page,
+}) => {
+  await signIn(
+    page,
+    "?returnTo=" +
+      encodeURIComponent("/workspaces?workspace=" + inaccessibleWorkspace),
+  );
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
+    "isn’t available to your account",
+  );
+  await expect(page.getByText("You need editing access")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await page.goto("/workspaces/tools?workspace=" + inaccessibleWorkspace);
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
+    "isn’t available to your account",
+  );
+  await page.getByRole("link", { name: "Switch workspace" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your workspaces" }),
+  ).toBeVisible();
+  await page.goto("/workspaces?workspace=" + inaccessibleWorkspace);
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
+    "isn’t available to your account",
+  );
+  await page.getByRole("link", { name: "Choose a workspace" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your workspaces" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Create workspace" }),
+  ).toBeVisible();
+});
+test("permission and session failures are reported distinctly", async ({
+  page,
+}) => {
+  await signIn(page);
+  await expect(
+    page.getByRole("heading", { name: "Your workspaces" }),
+  ).toBeVisible();
+  await page.goto("/workspaces?workspace=" + forbiddenWorkspace);
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
+    "Your workspace role does not allow this action",
+  );
+  await expect(
+    page.getByRole("link", { name: "Choose a workspace" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await page.goto("/billing?workspace=" + inaccessibleWorkspace);
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
+    "isn’t available to your account",
+  );
+  await expect(
+    page.getByRole("link", { name: "Choose a workspace" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await page.goto("/workspaces?workspace=" + expiredWorkspace);
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
+    "Your session expired. Sign in again to continue.",
+  );
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 test("password changes only after a verified reset link; recovery never unlocks workspace", async ({
   page,
