@@ -1548,3 +1548,13 @@ h3{font-size:var(--text-lg);line-height:1.35;letter-spacing:-.015em;font-weight:
 /* Phase 5-9 */
 .lib-card .bk-line{margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
 .ob-preview .total dd{color:var(--purple)}
+
+/* Remaining Phase 4-9 completion round */
+.lib-actions:has(>span){position:sticky;bottom:16px;z-index:15;padding:12px 16px;background:var(--ink);color:#fff;border-radius:14px;box-shadow:var(--shadow-l)}
+.lib-actions:has(>span) .bk-button.outline,.lib-actions:has(>span) .bk-button.quiet{background:transparent;color:#fff;border-color:#ffffff44}
+.lib nav[aria-label="Pagination"],.lib>nav:last-of-type{justify-content:center}
+.db-shell .rail{width:248px}
+.ob-rates .ob-row{display:flex;justify-content:space-between;gap:14px;width:100%;padding:13px 16px;border:1px solid var(--border);border-radius:11px;background:var(--surface);cursor:pointer;font:inherit;text-align:start}
+.ob-rates .ob-row[aria-pressed=true]{border-color:var(--purple);background:#efeaff}
+
+.bk-readiness{list-style:none;padding:12px 16px;margin:12px 0;display:grid;gap:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;font-size:14px}

@@ -289,7 +289,7 @@ function Publishing({ access }: { access: Access }) {
           </div>
         </section>
         <section className="panel lib-card">
-          <h2>2. Publish &amp; distribute</h2>
+          <h2>2. Publish &amp; distribute</h2><ul className="bk-readiness"><li>{selected && ["approved","published"].includes(selected.status) ? "✓ Version approved" : "○ Approve a version first"}</li><li>{validOrigins ? "✓ Embed origins valid" : "○ Fix embed origins"}</li><li>{detail.status === "published" ? "✓ Live now" : "○ Not published yet"}</li></ul>
           <p>
             Share the approved version. Editing a draft never changes a live
             estimate.
