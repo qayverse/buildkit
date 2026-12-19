@@ -237,7 +237,7 @@ export function Dashboard({
               </div>
             </section>
           )}
-          <div className="heading db-page-heading">
+          {section !== "Overview" && (<div className="heading db-page-heading">
             <div>
               <h1>
                 {section === "Overview" ? "Workspace dashboard" : section}
@@ -260,7 +260,7 @@ export function Dashboard({
                     : "Set up workspace"}
               </a>
             )}
-          </div>
+          </div>)}
           {access.editTools && access.businessReady && pending && (
             <p>
               Unfinished setup saved.{" "}
