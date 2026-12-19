@@ -1,3 +1,4 @@
+import { eventDimensions } from "../common/widget-analytics";
 import {
   BadRequestException,
   ConflictException,
@@ -263,6 +264,14 @@ export class CrmService {
         metadata: { count: leads.length },
       },
     });
+    const tools = await this.prisma.widget.findMany({
+      where: {
+        workspaceId: tenant.workspaceId,
+        id: { in: [...new Set(leads.map((lead) => lead.widgetId))] },
+      },
+      select: { id: true, name: true },
+    });
+    const names = new Map(tools.map((t) => [t.id, t.name]));
     return [
       [
         "Receipt",
@@ -273,6 +282,8 @@ export class CrmService {
         "Currency",
         "Created",
         "Follow-up",
+        "Tool",
+        "Tool ID",
       ],
       ...leads.map((lead) => [
         lead.receiptCode,
@@ -283,10 +294,35 @@ export class CrmService {
         lead.currency,
         lead.createdAt.toISOString(),
         lead.followUpAt?.toISOString() ?? "",
+        names.get(lead.widgetId) ?? "Unavailable",
+        lead.widgetId,
       ]),
     ]
       .map((row) => row.map(csvCell).join(","))
       .join("\r\n");
+  }
+  async tools(tenant: TenantContext, cursor?: string) {
+    const limit = 100;
+    const rows = await this.prisma.widget.findMany({
+      where: {
+        workspaceId: tenant.workspaceId,
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
+      select: { id: true, name: true, status: true, deletedAt: true },
+      orderBy: { id: "asc" },
+      take: limit + 1,
+    });
+    const items = rows
+      .slice(0, limit)
+      .map(({ id, name, status, deletedAt }) => ({
+        id,
+        name,
+        status: deletedAt ? "deleted" : status,
+      }));
+    return {
+      items,
+      nextCursor: rows.length > limit ? (items[limit - 1]?.id ?? null) : null,
+    };
   }
   async analytics(
     tenant: TenantContext,
@@ -301,7 +337,7 @@ export class CrmService {
       ...(query.widgetId ? { widgetId: query.widgetId } : {}),
     };
     const totals = await this.prisma.analyticsEvent.groupBy({
-      by: ["eventType"],
+      by: ["widgetId", "eventType"],
       where,
       _count: { _all: true },
     });
@@ -325,15 +361,21 @@ export class CrmService {
         Prisma.sql`SELECT date_trunc('day',created_at AT TIME ZONE 'UTC') AS day,event_type::text AS "eventType",count(*) AS count FROM analytics_events WHERE workspace_id=${tenant.workspaceId}::uuid AND created_at>=${from} ${query.widgetId ? Prisma.sql`AND widget_id=${query.widgetId}::uuid` : Prisma.empty} GROUP BY 1,2 ORDER BY 1,2`,
       ),
     );
-    const counts = Object.fromEntries(
-      totals.map((row) => [row.eventType, row._count._all]),
-    );
+    const counts: Record<string, number> = {};
+    const byTool: Record<string, Record<string, number>> = {};
+    for (const row of totals) {
+      const total = row._count._all;
+      counts[row.eventType] = (counts[row.eventType] ?? 0) + total;
+      const stats = (byTool[row.widgetId] ??= {});
+      stats[row.eventType] = total;
+    }
     const starts = counts.start ?? 0,
       submits = counts.submit ?? 0;
     return {
       from: from.toISOString(),
       days: query.days,
       totals: counts,
+      byTool,
       conversion: starts ? Math.min(100, (submits / starts) * 100) : null,
       abandoned: Math.max(0, starts - submits),
       sources,
@@ -341,7 +383,7 @@ export class CrmService {
       countries,
       daily: daily.map((row) => ({ ...row, count: Number(row.count) })),
       geoNotice:
-        "Country remains unknown until a trusted privacy-approved edge source is configured.",
+        "Countries use verified edge data. Local, older or unverified visits may have no country.",
     };
   }
   async ingest(slug: string, input: z.infer<typeof EventInput>) {
@@ -369,8 +411,7 @@ export class CrmService {
           eventType: input.eventType,
           clientEventId: input.eventId,
           sessionKey,
-          source: input.source,
-          device: input.device,
+          ...eventDimensions(slug, input),
         },
       ],
       skipDuplicates: true,

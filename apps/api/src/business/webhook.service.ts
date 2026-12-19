@@ -11,6 +11,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { TenantContext } from "../tenancy/tenant-context";
 import { parseIfMatchRevision } from "../workspaces/workspaces.service";
 import { HookInput } from "./contracts";
+import { isSlack, maskedSlack, protectWebhook, deliveryUrl } from "./slack";
 import { encryptSecret } from "./secrets";
 import {
   localHooksAllowed,
@@ -23,20 +24,24 @@ export class WebhookService {
   async list(tenant: TenantContext) {
     return {
       allowLocal: localHooksAllowed(),
-      items: await this.prisma.webhookEndpoint.findMany({
-        where: { workspaceId: tenant.workspaceId },
-        select: {
-          id: true,
-          url: true,
-          events: true,
-          enabled: true,
-          revision: true,
-          secretHint: true,
-          createdAt: true,
-        },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-      }),
+      items: (
+        await this.prisma.webhookEndpoint.findMany({
+          where: { workspaceId: tenant.workspaceId },
+          select: {
+            id: true,
+            url: true,
+            events: true,
+            enabled: true,
+            revision: true,
+            secretHint: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+        })
+      ).map((item) =>
+        isSlack(item.url) ? { ...item, url: maskedSlack } : item,
+      ),
     };
   }
   async save(
@@ -45,8 +50,20 @@ export class WebhookService {
     id?: string,
     header?: string,
   ) {
-    webhookUrl(input.url);
-    if (input.enabled) await resolveWebhook(input.url);
+    let endpoint = input.url;
+    if (endpoint === maskedSlack) {
+      if (!id) throw new BadRequestException("Provide a Slack webhook URL.");
+      const existing = await this.prisma.webhookEndpoint.findFirst({
+        where: { workspaceId: tenant.workspaceId, id },
+        select: { url: true },
+      });
+      if (!existing || !isSlack(existing.url))
+        throw new NotFoundException("Webhook not found");
+      endpoint = deliveryUrl(existing.url);
+    }
+    webhookUrl(endpoint);
+    const storedUrl = protectWebhook(endpoint);
+    if (input.enabled) await resolveWebhook(endpoint);
     const creating = !id;
     const secret = randomBytes(32).toString("hex");
     return this.prisma.$transaction(async (tx) => {
@@ -62,7 +79,7 @@ export class WebhookService {
             revision: parseIfMatchRevision(header),
           },
           data: {
-            url: input.url,
+            url: storedUrl,
             events: input.events,
             enabled: input.enabled,
             revision: { increment: 1 },
@@ -94,7 +111,7 @@ export class WebhookService {
           data: {
             id,
             workspaceId: tenant.workspaceId,
-            url: input.url,
+            url: storedUrl,
             events: input.events,
             enabled: input.enabled,
             secretEncrypted: encryptSecret(secret, "webhook-secret"),

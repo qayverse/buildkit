@@ -102,6 +102,17 @@ export class CrmController {
   ) {
     return this.crm.anonymize(tenant, parseWithZod(UuidSchema, raw), revision);
   }
+  @Get("analytics/tools")
+  @RequireRoles("owner", "admin", "editor", "analyst")
+  tools(
+    @CurrentTenant() tenant: TenantContext,
+    @Query("cursor") cursor?: string,
+  ) {
+    return this.crm.tools(
+      tenant,
+      cursor ? parseWithZod(UuidSchema, cursor) : undefined,
+    );
+  }
   @Get("analytics")
   @RequireRoles("owner", "admin", "editor", "analyst")
   analytics(
