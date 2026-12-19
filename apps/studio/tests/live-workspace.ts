@@ -87,3 +87,23 @@ export async function publishTool(page: Page, workspace: string, id: string) {
   expect(url).toBeTruthy();
   return String(url);
 }
+
+// Seed existing locales via the API while Studio language selection is disabled.
+export async function seedDisplayPreferences(
+  page: Page,
+  language: string,
+  appearance: "light" | "dark",
+) {
+  const endpoint = "/api/settings/account";
+  const response = await page.request.get(endpoint);
+  expect(response.ok()).toBe(true);
+  const account = await response.json();
+  const result = await page.request.patch(endpoint, {
+    headers: { Origin: origin, "If-Match": '"' + account.revision + '"' },
+    data: {
+      displayName: account.displayName || "Product reviewer",
+      preferences: { language, appearance },
+    },
+  });
+  expect(result.ok()).toBe(true);
+}

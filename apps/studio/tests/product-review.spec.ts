@@ -2,6 +2,7 @@ import { test, expect, firefox } from "@playwright/test";
 import axe from "axe-core";
 import {
   createWorkspace,
+  seedDisplayPreferences,
   createTool,
   pick,
   noBrowserStorage,
@@ -210,10 +211,13 @@ test("Saved display preferences apply across Studio, refresh and independent Fir
 }) => {
   test.setTimeout(60000);
   const workspace = await createWorkspace(page);
+  await seedDisplayPreferences(page, "ar", "light");
   await page.goto(`/workspaces/settings?workspace=${workspace}`);
   await page.getByRole("button", { name: "Preferences", exact: true }).click();
-  await pick(page, "Appearance", "dark");
-  await pick(page, "Language", "ar");
+  await expect(
+    page.getByRole("button", { name: "Language", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await page
     .getByRole("button", { name: "Save preferences", exact: true })
     .click();
@@ -247,8 +251,7 @@ test("Saved display preferences apply across Studio, refresh and independent Fir
     await second
       .getByRole("button", { name: "Preferences", exact: true })
       .click();
-    await pick(second, "Appearance", "light");
-    await pick(second, "Language", "en");
+    await second.getByRole("radio", { name: "Light", exact: true }).check();
     await second
       .getByRole("button", { name: "Save preferences", exact: true })
       .click();
@@ -261,6 +264,9 @@ test("Saved display preferences apply across Studio, refresh and independent Fir
       "data-appearance",
       "light",
     );
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await seedDisplayPreferences(second, "en", "light");
+    await page.reload();
     await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
     await noBrowserStorage(second);
   } finally {
@@ -349,7 +355,7 @@ test("A late display-preference read cannot overwrite a newer server save", asyn
     await page
       .getByRole("button", { name: "Preferences", exact: true })
       .click();
-    await pick(page, "Appearance", "dark");
+    await page.getByRole("radio", { name: "Dark", exact: true }).check();
     await page
       .getByRole("button", { name: "Save preferences", exact: true })
       .click();

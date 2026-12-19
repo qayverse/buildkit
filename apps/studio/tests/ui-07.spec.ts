@@ -115,6 +115,7 @@ test("save pricing, reload and evaluate through the authoritative builder", asyn
     .click();
   await page.getByLabel("Unit Rate", { exact: true }).fill("1.25");
   await page.getByLabel("Base Fee", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("All changes saved");
   await page.reload();
   await pick(page, "Editor section", "Rules");

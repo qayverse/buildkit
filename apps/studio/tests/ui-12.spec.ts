@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { createWorkspace, noBrowserStorage } from "./live-workspace";
+import {
+  createWorkspace,
+  noBrowserStorage,
+  seedDisplayPreferences,
+} from "./live-workspace";
 import {
   changeMember,
   initialConfiguration,
@@ -22,11 +26,10 @@ test("business profile persists and last owner is protected", async ({
     "Northstar Works",
   );
   await page.getByRole("button", { name: "Team", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
-  await page
-    .getByRole("button", { name: "Remove member", exact: true })
-    .click();
-  await expect(page.locator("main [role=alert]")).toContainText("last owner");
+  await expect(page.locator(".owner-role")).toHaveText("Owner");
+  await expect(
+    page.getByRole("button", { name: "Remove member", exact: true }),
+  ).toHaveCount(0);
   await page.getByLabel("Invite email").fill("editor@example.com");
   await page
     .getByRole("button", { name: "Send invitation", exact: true })
@@ -55,10 +58,13 @@ test("narrow preferences and validation boundaries", async ({ page }) => {
   );
   await page.setViewportSize({ width: 320, height: 850 });
   const workspace = await createWorkspace(page);
+  await seedDisplayPreferences(page, "ur", "light");
   await page.goto("/settings?workspace=" + workspace);
   await page.getByRole("button", { name: "Preferences", exact: true }).click();
-  await page.getByRole("combobox", { name: "Language", exact: true }).click();
-  await page.getByRole("option", { name: "ur", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Language", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await page
     .getByRole("button", { name: "Save preferences", exact: true })
     .click();
