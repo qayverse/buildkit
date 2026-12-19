@@ -10,6 +10,7 @@ import {
   Inject,
   Param,
   Patch,
+  Put,
   Post,
   Query,
   Res,
@@ -196,6 +197,19 @@ export class WidgetsController {
     @Param("templateId") templateId: string,
   ): Promise<{ templateId: string; favorited: false }> {
     return this.widgetsService.removeFavoriteTemplate(tenant, templateId);
+  }
+
+  @Put("widgets/:widgetId/draft")
+  @RequireRoles("owner", "admin", "editor")
+  @Header("Cache-Control", "no-store")
+  replaceDraft(
+    @CurrentTenant() tenant: TenantContext,
+    @Param("widgetId") widgetId: string,
+    @Body() body: unknown,
+    @Headers("if-match") revision: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<WidgetDetailDto> {
+    return this.saveDraft(tenant, widgetId, body, revision, res);
   }
 
   @Patch("widgets/:widgetId/draft")

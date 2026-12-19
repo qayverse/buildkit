@@ -1,3 +1,4 @@
+import { buildDistribution, toOriginList } from "../publishing/distribution";
 import {
   assertTemplateAvailable,
   unavailableTemplates,
@@ -302,8 +303,25 @@ export class WidgetsService {
       orderBy: [{ versionNumber: "desc" }],
     });
 
+    const live =
+      row.status === "published" && !row.deletedAt
+        ? versions.find((v) => v.id === row.publishedVersionId)
+        : undefined;
+    const allowedEmbedOrigins = toOriginList(row.allowedEmbedOrigins);
     return {
       ...this.toDraftDto(row),
+      publishedVersionId: live?.id ?? null,
+      allowedEmbedOrigins,
+      distribution: live
+        ? buildDistribution({
+            widgetId: row.id,
+            slug: row.slug,
+            versionId: live.id,
+            versionNumber: live.versionNumber,
+            checksum: live.checksum,
+            allowedEmbedOrigins,
+          })
+        : null,
       deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
       versions: versions.map((v) => ({
         id: v.id,
