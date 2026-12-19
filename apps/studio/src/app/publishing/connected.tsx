@@ -13,9 +13,9 @@ import {
   FileCheck2,
   Link2,
   Pencil,
-  Copy,
 } from "lucide-react";
 import { api, isId, reason, Failure } from "../onboarding/store";
+import { SharePanel, ShareField, type Distribution } from "./share-panel";
 type Capacity = { used: number; limit: number | null };
 type Usage = { published?: Capacity; brandingRemoval?: boolean };
 async function readUsage(
@@ -63,57 +63,40 @@ type Detail = {
   publishedVersionId: string | null;
   versions: Version[];
 };
-type Distribution = {
-  allowedEmbedOrigins: string[];
-  versionNumber: number;
-  publicUrl: string;
-  embedScript: string;
-  iframeCode: string;
-  qrDestinationUrl: string;
-};
-function ShareField({
-  label,
-  value,
-  code = false,
-}: {
-  label: string;
-  value: string;
-  code?: boolean;
-}) {
-  const [message, setMessage] = useState("");
-  const field = useRef<HTMLTextAreaElement>(null);
-  return (
-    <div className="share-field">
-      <div>
-        <strong>{label}</strong>
-        <Button
-          variant="outline"
-          aria-label={"Copy " + label}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(value);
-              setMessage("Copied");
-            } catch {
-              field.current?.focus();
-              field.current?.select();
-              setMessage("Selected. Copy with Ctrl+C or ⌘C.");
-            }
-          }}
-        >
-          <Copy size={15} /> Copy
-        </Button>
-      </div>
-      <textarea
-        aria-label={label}
-        ref={field}
-        rows={code ? 4 : 2}
-        readOnly
-        value={value}
-        onFocus={(e) => e.target.select()}
-      />
-      {message && <small role="status">{message}</small>}
-    </div>
+// Older deployments return distribution only on publish. A live slug is stable.
+function publishedVersion(tool: Detail) {
+  return tool.versions.find((v) =>
+    tool.publishedVersionId
+      ? v.id === tool.publishedVersionId
+      : v.status === "published",
   );
+}
+function liveLinks(tool: Detail): Distribution | undefined {
+  if (tool.status !== "published") return;
+  if (tool.distribution) return tool.distribution;
+  if (!/^[-a-z0-9]{1,120}$/.test(tool.slug)) return;
+  const live = publishedVersion(tool);
+  const origin = window.location.origin;
+  const publicUrl = origin + "/w/" + tool.slug;
+  return {
+    publicUrl,
+    versionNumber: live?.versionNumber ?? 0,
+    allowedEmbedOrigins: tool.allowedEmbedOrigins ?? [],
+    qrDestinationUrl:
+      publicUrl + "?src=qr" + (live ? "&v=" + live.versionNumber : ""),
+    embedScript:
+      '<script src="' +
+      origin +
+      '/widget.js" data-slug="' +
+      tool.slug +
+      '" data-widget-origin="' +
+      origin +
+      '" defer></script>',
+    iframeCode:
+      '<iframe src="' +
+      publicUrl +
+      '?embed=1" title="Interactive estimate" width="100%" height="720" style="border:0" loading="lazy"></iframe>',
+  };
 }
 export function ConnectedPublishing() {
   return (
@@ -196,10 +179,21 @@ function Publishing({ access }: { access: Access }) {
       })
       .then((value) => {
         setPath(target);
-        setDelivery(value.distribution ?? undefined);
-        setOrigins(value.allowedEmbedOrigins?.join("\n") ?? "");
+        const links = liveLinks(value);
+        setDelivery(links);
+        setOrigins(
+          (value.allowedEmbedOrigins ?? links?.allowedEmbedOrigins ?? []).join(
+            "\n",
+          ),
+        );
         setDetail(value);
-        setVersion(String(value.versions[0]?.versionNumber ?? ""));
+        setVersion(
+          String(
+            publishedVersion(value)?.versionNumber ??
+              value.versions[0]?.versionNumber ??
+              "",
+          ),
+        );
       })
       .catch((e) => {
         if (!request.signal.aborted) warn(reason(e));
@@ -212,8 +206,11 @@ function Publishing({ access }: { access: Access }) {
   async function load() {
     const value = await api<Detail>(path);
     setDetail(value);
-    if (value.distribution !== undefined)
-      setDelivery(value.distribution ?? undefined);
+    setDelivery((previous) =>
+      value.status === "published"
+        ? (value.distribution ?? previous ?? liveLinks(value))
+        : undefined,
+    );
     return value;
   }
   const selected = detail?.versions.find(
@@ -275,7 +272,9 @@ function Publishing({ access }: { access: Access }) {
   const unchanged =
     live &&
     !!selected &&
-    selected.id === detail?.publishedVersionId &&
+    (detail?.publishedVersionId
+      ? selected.id === detail.publishedVersionId
+      : selected.status === "published") &&
     allowed.length === savedOrigins.length &&
     allowed.every((origin, index) => origin === savedOrigins[index]);
   const block = !access.publishTools
@@ -381,6 +380,11 @@ function Publishing({ access }: { access: Access }) {
       if (["publish", "unpublish", "rollback"].includes(kind))
         refreshUsage(path.split("/")[1] ?? "");
       await load();
+      if (kind === "publish" || kind === "rollback") {
+        requestAnimationFrame(() =>
+          document.getElementById("live-sharing")?.focus(),
+        );
+      }
     } catch (e) {
       if (
         e instanceof Failure &&
@@ -532,6 +536,13 @@ function Publishing({ access }: { access: Access }) {
           </button>
         </p>
       )}
+      {live && delivery && (
+        <SharePanel
+          key={delivery.publicUrl}
+          delivery={delivery}
+          canPublish={access.publishTools}
+        />
+      )}
       <div className="release-grid">
         <section className="panel lib-card">
           <h2>
@@ -676,8 +687,10 @@ function Publishing({ access }: { access: Access }) {
             </div>
           )}
           <label>
-            Allowed embed origins
+            Websites allowed to embed this tool
             <textarea
+              id="embed-sites"
+              aria-label="Allowed embed origins"
               disabled={!access.publishTools || busy}
               value={origins}
               onChange={(event) => setOrigins(event.target.value)}
@@ -688,7 +701,8 @@ function Publishing({ access }: { access: Access }) {
             />
           </label>
           <small>
-            One exact HTTPS origin per line. Leave empty to disable embedding.
+            Use one address per line, such as https://www.example.com. Leave
+            blank for link sharing only.
           </small>
           {!validOrigins && (
             <p role="alert">
@@ -733,64 +747,6 @@ function Publishing({ access }: { access: Access }) {
                 Restore this approved version
               </Button>
             )}
-          {delivery && (
-            <section className="share-box">
-              <h3>Live · Version {delivery.versionNumber}</h3>
-              {["localhost", "127.0.0.1"].includes(
-                new URL(delivery.publicUrl).hostname,
-              ) && (
-                <p role="alert">
-                  This link only works on this computer. Configure
-                  PUBLIC_WIDGET_ORIGIN on the API for external sharing.
-                </p>
-              )}
-              <a
-                href={delivery.publicUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open public tool ↗
-              </a>
-              <ShareField
-                key={delivery.publicUrl}
-                label="Public link"
-                value={delivery.publicUrl}
-              />
-              {delivery.allowedEmbedOrigins.length ? (
-                <>
-                  <p>
-                    Embedding enabled on{" "}
-                    {delivery.allowedEmbedOrigins.join(", ")}
-                  </p>
-                  <ShareField
-                    label="Embed script"
-                    code
-                    value={delivery.embedScript}
-                  />
-                  <ShareField label="Iframe" code value={delivery.iframeCode} />
-                  <details>
-                    <summary>Install on your site</summary>
-                    <p>
-                      Paste one snippet where the tool should appear. Use Custom
-                      HTML in WordPress, Custom Liquid in Shopify or Code Embed
-                      in Webflow. If scripts are blocked, try the iframe.
-                    </p>
-                    <p>
-                      Save and publish the page. Check the live domain including
-                      www. If the platform blocks both options, use the public
-                      link.
-                    </p>
-                  </details>
-                </>
-              ) : (
-                <p>To embed, enter your site origin above and publish again.</p>
-              )}
-              <ShareField
-                label="QR destination"
-                value={delivery.qrDestinationUrl}
-              />
-            </section>
-          )}
         </section>
       </div>
       <Overlay panel={dialog} title="Stop public access">

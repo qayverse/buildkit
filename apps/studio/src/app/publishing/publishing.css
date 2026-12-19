@@ -345,3 +345,116 @@
     width: 100%;
   }
 }
+
+.lib .share-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(18px, 3vw, 28px);
+  margin-block: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.share-panel .share-heading,
+.share-panel .share-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.share-heading {
+  justify-content: space-between;
+}
+.lib .share-panel :is(h2, p, ul, ol) {
+  margin: 0;
+}
+.lib .share-panel h2 {
+  font-size: 20px;
+}
+.lib .share-panel a,
+.lib .share-panel button[aria-pressed],
+.lib .share-sites button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--purple);
+  width: fit-content;
+  justify-self: start;
+}
+.lib .share-panel button[aria-pressed],
+.lib .share-sites button {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+  cursor: pointer;
+}
+.lib .share-panel button[aria-pressed="true"],
+.lib .share-panel button[aria-pressed]:hover {
+  background: var(--soft);
+  color: var(--purple);
+  border-color: color-mix(in srgb, var(--purple) 28%, var(--border));
+}
+.lib .share-panel :is(p, li) {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.lib .share-panel ol {
+  list-style: decimal;
+  padding-inline-start: 22px;
+}
+.share-panel li + li {
+  margin-top: 8px;
+}
+.share-panel li::marker {
+  font-weight: 700;
+  color: var(--purple);
+}
+.share-sites {
+  display: grid;
+  gap: 10px;
+  background: var(--bg);
+  padding: 16px;
+  border-radius: 12px;
+}
+.share-panel .share-field textarea[rows="1"] {
+  min-height: 48px;
+  resize: vertical;
+}
+.share-panel .share-field textarea {
+  direction: ltr;
+  text-align: left;
+}
+#embed-sites {
+  scroll-margin-block: 120px;
+}
+@media (max-width: 560px) {
+  .lib .share-panel .share-tabs {
+    gap: 6px;
+  }
+  .lib .share-panel button[aria-pressed] {
+    padding: 10px;
+    font-size: 12px;
+  }
+}
+
+#live-sharing {
+  scroll-margin-top: 94px;
+}
+.share-heading h2 small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--purple);
+  background: var(--soft);
+  border-radius: 20px;
+  padding: 5px 10px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
