@@ -190,8 +190,8 @@ export function DataControls({ base, data, busy, act }: Context) {
           <p>Only workspace owners can export all workspace data.</p>
         )}
       </section>
-      <section className="panel lib-card settings-danger">
-        <h2>Delete with care</h2>
+      <section id="danger-zone" className="panel lib-card settings-danger">
+        <h2>Danger Zone</h2>
         <p>
           Deletion is permanent. A confirmation is required before records and
           private files are removed. Export anything you need first. Cancel

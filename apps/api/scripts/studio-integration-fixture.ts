@@ -41,6 +41,7 @@ async function main(): Promise<void> {
     aud: "authenticated",
     role: "authenticated",
     created_at: new Date().toISOString(),
+    email_confirmed_at: new Date().toISOString(),
   }));
   const refresh = new Map<string, (typeof users)[number]>();
   const server = createServer(async (request, response) => {

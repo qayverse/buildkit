@@ -128,27 +128,11 @@ export default function ConnectedTools() {
   if (!workspace && !error)
     return (
       <main className="lib">
-        <Brand />
         <Skeleton />
       </main>
     );
   return (
     <main className="lib">
-      <Brand />
-      <nav>
-        <Link href={"/workspaces?workspace=" + workspace}>
-          Workspace dashboard
-        </Link>
-        <Link href="/workspaces">Switch workspace</Link>
-        {editable && (
-          <Link href={"/workspaces/leads?workspace=" + workspace}>
-            Customer inbox
-          </Link>
-        )}
-        <Link href={"/workspaces/resources?workspace=" + workspace}>
-          Business resources
-        </Link>
-      </nav>
       <div className="lib-head">
         <div>
           <small>Workspace</small>
@@ -258,7 +242,7 @@ export default function ConnectedTools() {
           >
             Archive selected tools
           </Button>
-          <Button disabled={busy} onClick={() => check({})}>
+          <Button variant="quiet" disabled={busy} onClick={() => check({})}>
             Clear selection
           </Button>
         </div>
@@ -287,8 +271,8 @@ export default function ConnectedTools() {
               />
               Select {item.name}
             </label>
-            <small>{item.status}</small>
-            <h2>{item.name}</h2>
+            <div className="kit-tool-top"><span className={"bk-badge " + item.status.toLowerCase()}>{item.status}</span><small>Revision {item.revision}</small></div>
+            <h2>{item.name}</h2><p>{item.config.fields?.length ?? 0} questions · customer estimate tool</p>
             <Link
               className="lib-edit-link"
               href={
@@ -301,6 +285,7 @@ export default function ConnectedTools() {
               {editable ? "Edit tool" : "View tool"}
             </Link>
             <Button
+              variant="outline"
               onClick={() => {
                 choose(item);
                 const url = new URL(location.href);
@@ -324,6 +309,7 @@ export default function ConnectedTools() {
       </div>
       <nav>
         <Button
+          variant="outline"
           disabled={cursors.length === 1}
           onClick={() => paginate(cursors.slice(0, -1))}
         >
@@ -331,6 +317,7 @@ export default function ConnectedTools() {
         </Button>
         <span>Page {cursors.length}</span>
         <Button
+          variant="outline"
           disabled={!next}
           onClick={() => {
             if (next) paginate([...cursors, next]);

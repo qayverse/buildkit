@@ -705,8 +705,18 @@ export const ConfirmExtractedRatesSchema = z
   .object({
     rates: z.array(RateItemSchema).min(1).max(500),
     widgetId: UuidSchema.optional(),
+    widgetRevision: z.number().int().positive().optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => !value.widgetId || value.widgetRevision !== undefined, {
+    message: "The selected tool revision is required",
+    path: ["widgetRevision"],
+  })
+  .refine(
+    (value) =>
+      new Set(value.rates.map((rate) => rate.id)).size === value.rates.length,
+    { message: "Rate IDs must be unique", path: ["rates"] },
+  );
 export type ConfirmExtractedRatesInput = z.infer<
   typeof ConfirmExtractedRatesSchema
 >;

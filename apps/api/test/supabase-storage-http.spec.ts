@@ -11,6 +11,7 @@ describe("BE-15 Supabase key HTTP compatibility", () => {
     authorization: string | undefined;
   }[] = [];
   const nativeFetch = globalThis.fetch;
+  let missingCode: string | null = null;
   const key = `workspaces/${randomUUID()}/rate-cards/${randomUUID()}/${randomUUID()}`;
   beforeAll(async () => {
     server = createServer(async (req, res) => {
@@ -25,6 +26,12 @@ describe("BE-15 Supabase key HTTP compatibility", () => {
             : undefined,
         authorization: req.headers.authorization,
       });
+      if (missingCode) {
+        res.statusCode = 400;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ statusCode: "404", code: missingCode }));
+        return;
+      }
       if (req.method === "HEAD") {
         res.end();
         return;
@@ -93,4 +100,18 @@ describe("BE-15 Supabase key HTTP compatibility", () => {
       Authorization: "Bearer legacy-fixture-jwt",
     });
   });
+  it.each(["NoSuchKey", "InvalidJWT", "NoSuchBucket"])(
+    "only treats the confirmed hosted NoSuchKey error as absent: %s",
+    async (code) => {
+      missingCode = code;
+      try {
+        const check = new PrivateUploadStore().exists(key);
+        if (code === "NoSuchKey") await expect(check).resolves.toBe(false);
+        else
+          await expect(check).rejects.toThrow("Private storage is unavailable");
+      } finally {
+        missingCode = null;
+      }
+    },
+  );
 });

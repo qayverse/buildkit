@@ -131,6 +131,9 @@ export async function proxy(request: NextRequest) {
 }
 export const config = {
   matcher: [
+    "/overview",
+    "/viewplans",
+    "/billings",
     "/",
     "/sign-in",
     "/account",

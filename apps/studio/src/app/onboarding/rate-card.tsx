@@ -71,19 +71,31 @@ export function RateCard({
           </div>
         </>
       ) : (
-        <details>
-          <summary>Import a CSV rate card</summary>
+        <details className="ob-import-box">
+          <summary>Or import a CSV rate card</summary>
           <p>
-            Use up to 100 rows with the header <code>name,rate,fee</code>. Only
-            the reviewed data is saved.
+            CSV only, up to 64 KB and 100 rows. Required columns:{" "}
+            <code>name,rate,fee</code>. Imported rows fill the manual rates
+            below only after you review and choose one. Only reviewed data is
+            saved. One rate applies at a time; multiple zones are stored as
+            rows you can switch between, not calculated together.
           </p>
           <a
+            className="lib-edit-link"
             download="rates.csv"
-            href="data:text/csv;charset=utf-8,name%2Crate%2Cfee%0AStandard%2C2.50%2C0"
+            href="data:text/csv;charset=utf-8,name%2Crate%2Cfee%0AZone%20A%2C2.50%2C5.00%0AZone%20B%2C3.50%2C5.00%0AZone%20C%2C4.50%2C7.50"
           >
             Download CSV template
           </a>
-          <FilePicker csvOnly onChange={select} />
+          <div
+            className="bk-dropzone"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); select(e.dataTransfer.files[0] ?? null); }}
+          >
+            <strong>Drag your CSV here</strong>
+            <span>or choose a file from your computer</span>
+            <FilePicker csvOnly onChange={select} />
+          </div>
           {error && <p role="alert">{error}</p>}
         </details>
       )}

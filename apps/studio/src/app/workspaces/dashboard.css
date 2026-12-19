@@ -371,3 +371,111 @@
     margin: 0;
   }
 }
+
+/* Connected reporting: historical violet surfaces with readable live metrics. */
+.db-analytics-summary {
+  padding: clamp(22px, 3vw, 36px);
+}
+.db-analytics-summary > p {
+  color: var(--muted);
+  line-height: 1.7;
+  max-width: 64ch;
+}
+.db-analytics-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 24px;
+}
+.db-analytics-metrics > div {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--soft), var(--surface));
+}
+.db-analytics-metrics dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.db-analytics-metrics dd {
+  margin: 10px 0 0;
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.db-analytics-summary > a {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+}
+@media (max-width: 800px) {
+  .db-analytics-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 420px) {
+  .db-analytics-metrics {
+    gap: 10px;
+  }
+  .db-analytics-metrics > div {
+    padding: 14px;
+  }
+}
+
+/* Overview: unify the restored hero, saved tools and onboarding guidance. */
+.db-shell .db-hero {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: clamp(24px, 4vw, 40px);
+  background: linear-gradient(115deg, #eeeaff, #f8f6ff);
+  margin-bottom: 24px;
+}
+.db-shell .db-hero h1 {
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.db-shell .db-hero p {
+  max-width: 62ch;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.db-shell .db-grid > .panel {
+  border-radius: 18px;
+  padding: clamp(20px, 3vw, 28px);
+}
+.db-shell .db-live-tools li {
+  padding-block: 18px;
+  gap: 16px;
+}
+.db-shell .db-live-tools li:first-child {
+  border-top: 0;
+}
+.db-shell .db-live-tools a {
+  font-weight: 600;
+  text-decoration: none;
+}
+.db-shell .db-live-tools a:hover {
+  text-decoration: underline;
+}
+.db-shell .db-checklist {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.db-shell .db-checklist li {
+  border-bottom: 1px solid var(--border);
+  padding-block: 15px;
+}
+.db-shell .db-checklist li:last-child {
+  border-bottom: 0;
+}
+@media (max-width: 620px) {
+  .db-shell .db-live-tools li {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .db-shell .db-hero {
+    border-radius: 16px;
+    padding: 22px;
+  }
+}
