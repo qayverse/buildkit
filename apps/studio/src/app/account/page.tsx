@@ -1,5 +1,10 @@
-import { AccessShell } from "../sign-in/shell";
-export const dynamic = "force-dynamic";
-export default function AccountPage() {
-  return <AccessShell step="account" />;
+import { redirect } from "next/navigation";
+import { personalSettings, type WorkspaceQuery } from "../workspace-route";
+
+export default async function AccountRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<WorkspaceQuery>;
+}) {
+  redirect(personalSettings((await searchParams).workspace));
 }

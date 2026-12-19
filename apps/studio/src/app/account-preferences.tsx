@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Personal } from "./workspaces/settings/types";
 
 type Preferences = Personal["preferences"];
@@ -33,20 +33,28 @@ export function AccountPreferences() {
     "/billing",
     "/admin",
   ].some((path) => pathname === path || pathname.startsWith(path + "/"));
+  const lastApplied = useRef<Preferences | undefined>(undefined);
   const [error, warn] = useState(false);
+  const [dismissed, dismiss] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     if (!active) {
+      lastApplied.current = undefined;
       apply();
+      warn(false);
       return;
     }
     const controller = new AbortController();
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let retries = 0;
+    apply(lastApplied.current);
     let inFlight = false,
       lastRead = 0,
       generation = 0;
     async function load(force = false) {
       if (inFlight || (!force && Date.now() - lastRead < 30000)) return;
       inFlight = true;
+      if (retryTimer) clearTimeout(retryTimer);
       const requestGeneration = ++generation;
       lastRead = Date.now();
       try {
@@ -57,6 +65,12 @@ export function AccountPreferences() {
             AbortSignal.timeout(16000),
           ]),
         });
+        if (response.status === 401 || response.status === 403) {
+          lastApplied.current = undefined;
+          apply();
+          warn(false);
+          return;
+        }
         if (!response.ok) throw Error("Preferences unavailable");
         const value: unknown = await response.json();
         if (
@@ -67,12 +81,21 @@ export function AccountPreferences() {
         )
           throw Error("Invalid preferences");
         if (!controller.signal.aborted && requestGeneration === generation) {
+          lastApplied.current = value.preferences;
           apply(value.preferences);
+          retries = 0;
           warn(false);
         }
       } catch {
-        if (!controller.signal.aborted && requestGeneration === generation)
-          warn(true);
+        if (!controller.signal.aborted && requestGeneration === generation) {
+          if (retries < 1) {
+            retries++;
+            retryTimer = setTimeout(() => void load(true), 1500);
+          } else {
+            warn(true);
+            dismiss(false);
+          }
+        }
       } finally {
         inFlight = false;
       }
@@ -83,6 +106,7 @@ export function AccountPreferences() {
     const saved = (event: Event) => {
       if (event instanceof CustomEvent && valid(event.detail)) {
         generation++;
+        lastApplied.current = event.detail;
         apply(event.detail);
         warn(false);
       }
@@ -92,16 +116,30 @@ export function AccountPreferences() {
     window.addEventListener(preferencesChanged, saved);
     return () => {
       controller.abort();
+      if (retryTimer) clearTimeout(retryTimer);
       window.removeEventListener("focus", focus);
       window.removeEventListener(preferencesChanged, saved);
-      apply();
     };
   }, [active, attempt]);
-  return active && error ? (
+  return active && error && !dismissed ? (
     <aside className="preferences-notice" aria-label="Display preferences">
-      <p>Display preferences could not load.</p>
-      <button onClick={() => retry((value) => value + 1)}>
+      <p>
+        Saved display preferences are temporarily unavailable. You can continue
+        using your workspace.
+      </p>
+      <button
+        onClick={() => {
+          warn(false);
+          retry((value) => value + 1);
+        }}
+      >
         Retry display preferences
+      </button>
+      <button
+        onClick={() => dismiss(true)}
+        aria-label="Dismiss display preferences notice"
+      >
+        Dismiss
       </button>
     </aside>
   ) : null;

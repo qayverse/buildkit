@@ -8,6 +8,7 @@ type VerificationFailure =
 type Result =
   | {
       kind: "authenticated";
+
       account: { email: string | undefined; workspaces: string[] };
     }
   | { kind: "expired" }
@@ -44,19 +45,18 @@ export async function verifySession(
       !Array.isArray(memberships)
     )
       return { kind: "unavailable", reason: "identity_mismatch" };
+    const active = memberships.filter(
+      (membership) =>
+        membership &&
+        membership.status === "active" &&
+        membership.workspaceStatus === "active" &&
+        typeof membership.workspaceName === "string",
+    );
     return {
       kind: "authenticated",
       account: {
         email: identity.data.user.email,
-        workspaces: memberships
-          .filter(
-            (membership) =>
-              membership &&
-              membership.status === "active" &&
-              membership.workspaceStatus === "active" &&
-              typeof membership.workspaceName === "string",
-          )
-          .map((membership) => membership.workspaceName),
+        workspaces: active.map((membership) => membership.workspaceName),
       },
     };
   } catch {

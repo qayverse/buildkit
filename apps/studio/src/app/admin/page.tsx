@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   ShieldCheck,
   Activity,
@@ -12,7 +11,6 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
-import { Brand } from "../shared";
 import { Dropdown } from "../dropdown";
 import { Overlay, Skeleton } from "../controls";
 import { validAdmin, type AdminData, type AdminRecord } from "./contracts";
@@ -226,10 +224,6 @@ export default function Administration() {
   }
   return (
     <main className="lib admin">
-      <Brand />
-      <nav>
-        <Link href="/">Workspace dashboard</Link>
-      </nav>
       <div className="lib-head">
         <div>
           <small>Platform control center</small>

@@ -1,0 +1,72 @@
+button.account-trigger,
+.account-popover[popover] > a,
+button.session-exit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  min-height: 42px;
+  cursor: pointer;
+  text-align: start;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.bottom button.account-trigger,
+.account-popover button.session-exit {
+  width: 100%;
+}
+.account-trigger svg:last-child {
+  margin-inline-start: auto;
+}
+button.account-trigger:hover,
+.account-trigger:has(+ :popover-open),
+.account-popover[popover] > a:hover {
+  background: var(--soft);
+  color: var(--purple);
+}
+.account-trigger:has(+ :popover-open) svg:last-child {
+  transform: rotate(180deg);
+}
+.account-popover[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(230px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 10px 36px #24174624;
+}
+.account-popover[popover] > a {
+  color: var(--ink);
+}
+.account-popover[popover] > a:last-of-type {
+  margin-bottom: 6px;
+}
+button.session-exit {
+  color: light-dark(#b42335, #ff97a7);
+}
+button.session-exit:hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.account-popover p[role="alert"] {
+  font-size: 13px;
+  padding: 8px;
+}
+.session-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
