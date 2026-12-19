@@ -1,8 +1,47 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useWorkspaceRefresh } from "../refresh";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { api, reason } from "../../onboarding/store";
-import { Button } from "../../controls";
+import {
+  Star,
+  Search,
+  Eye,
+  ArrowRight,
+  Plus,
+  Package,
+  Printer,
+  Sun,
+  CalendarDays,
+  Truck,
+  Compass,
+  BadgeCheck,
+  Layers,
+  type LucideIcon,
+} from "lucide-react";
+import { Button, Overlay, Loader } from "../../controls";
 import { Dropdown } from "../../dropdown";
+import "./catalogue.css";
+
+const icons: Record<string, LucideIcon> = {
+  "product-pricing": Package,
+  "printing-quote": Printer,
+  "solar-estimator": Sun,
+  "event-budget": CalendarDays,
+  "shipping-estimate": Truck,
+  "product-finder": Compass,
+  "eligibility-check": BadgeCheck,
+};
+function TemplateIcon({ item }: { item: Template }) {
+  const Icon = icons[item.id] ?? Layers;
+  return (
+    <span className="template-icon" data-kind={item.id}>
+      <Icon size={23} strokeWidth={1.8} aria-hidden />
+    </span>
+  );
+}
+const titleCase = (s: string) =>
+  s === "ecommerce" ? "E-commerce" : s.charAt(0).toUpperCase() + s.slice(1);
 type Template = {
   id: string;
   title: string;
@@ -25,11 +64,17 @@ export function Catalogue({
 }: {
   workspace: string;
   editable: boolean;
-  onCreated: () => void;
+  onCreated: (id: string) => void;
 }) {
+  const params = useSearchParams();
+  const preview = useRef<HTMLDialogElement>(null);
   const [items, set] = useState<Template[]>([]),
+    [loading, setLoading] = useState(true),
+    [attempt, retry] = useState(0),
+    [industry, setIndustry] = useState("All"),
+    [opening, setOpening] = useState(""),
     [favorites, favorite] = useState<string[]>([]),
-    [query, search] = useState(""),
+    [query, search] = useState(params.get("q")?.slice(0, 120) ?? ""),
     [goal, filter] = useState("All"),
     [saved, onlySaved] = useState(false),
     [selected, select] = useState<Template>(),
@@ -38,7 +83,12 @@ export function Catalogue({
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
   useEffect(() => {
+    if (selected && !preview.current?.open) preview.current?.showModal();
+  }, [selected]);
+  useEffect(() => {
     let active = true;
+    setLoading(true);
+    warn("");
     Promise.all([
       fetch("/api/templates", { cache: "no-store" }).then(async (response) => {
         if (!response.ok) throw Error("Template service is unavailable.");
@@ -54,41 +104,80 @@ export function Catalogue({
       })
       .catch((e) => {
         if (active) warn(reason(e));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [workspace]);
+  }, [workspace, attempt]);
+  useWorkspaceRefresh(() => {
+    if (!busy) retry((n) => n + 1);
+  });
   async function create(template?: Template) {
     if (busy || !editable) return;
     wait(true);
     warn("");
     try {
-      await api("/" + workspace + "/widgets", "POST", {
-        source: template ? "template" : "blank",
-        templateId: template?.id,
-        name: template?.title ?? "Untitled tool",
-        slug: "tool-" + crypto.randomUUID(),
-      });
-      onCreated();
+      const created = await api<{ id: string }>(
+        "/" + workspace + "/widgets",
+        "POST",
+        {
+          source: template ? "template" : "blank",
+          templateId: template?.id,
+          name: template?.title ?? "Untitled tool",
+          slug: "tool-" + crypto.randomUUID(),
+        },
+      );
+      onCreated(created.id);
     } catch (e) {
       warn(reason(e));
     } finally {
       wait(false);
     }
   }
+  const industries = Array.from(
+    new Set(items.flatMap((t) => t.industryIds)),
+  ).sort();
+  const filtered = items.filter(
+    (t) =>
+      (goal === "All" || t.goal === goal) &&
+      (industry === "All" || t.industryIds.includes(industry)) &&
+      (!saved || favorites.includes(t.id)) &&
+      [t.title, t.description, t.goal, ...t.industryIds]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const activeFilters =
+    !!query || goal !== "All" || industry !== "All" || saved;
+  function clear() {
+    search("");
+    filter("All");
+    setIndustry("All");
+    onlySaved(false);
+  }
   return (
-    <section>
-      <div className="heading">
-        <h2>Workspace template library</h2>
+    <section className="template-browser">
+      <div className="lib-head">
+        <div>
+          <small>New tool</small>
+          <h1>Template library</h1>
+          <p>
+            Choose a starting point, then customize your draft in the builder.
+          </p>
+        </div>
         <Button disabled={busy || !editable} onClick={() => create()}>
-          Start from scratch
+          <Plus size={17} aria-hidden /> Start from scratch
         </Button>
       </div>
-      <div className="lib-filters">
-        <label>
-          Search templates
+      <div className="template-filters">
+        <label className="template-search">
+          <Search size={17} aria-hidden />
           <input
+            aria-label="Search templates"
+            placeholder="Search by name, industry or objective"
             type="search"
             maxLength={120}
             value={query}
@@ -96,161 +185,313 @@ export function Catalogue({
           />
         </label>
         <Dropdown
+          compact
           label="Template objective"
           value={goal}
-          options={["All", "quote", "estimate", "recommend", "eligibility"]}
+          options={[
+            { value: "All", label: "All objectives" },
+            ...Array.from(new Set(items.map((t) => t.goal))).map((value) => ({
+              value,
+              label: titleCase(value),
+            })),
+          ]}
           onChange={filter}
         />
-        <Button variant="outline" aria-pressed={saved} onClick={() => onlySaved(!saved)}>
-          Favorites
+        <Dropdown
+          compact
+          label="Industry"
+          value={industry}
+          options={[
+            { value: "All", label: "All industries" },
+            ...industries.map((value) => ({ value, label: titleCase(value) })),
+          ]}
+          onChange={setIndustry}
+        />
+        <Button
+          variant="outline"
+          aria-pressed={saved}
+          onClick={() => onlySaved(!saved)}
+        >
+          <Star size={16} fill={saved ? "currentColor" : "none"} aria-hidden />{" "}
+          Favorites ({favorites.length})
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="lib-grid">
-        {items
-          .filter(
-            (t) =>
-              (goal === "All" || t.goal === goal) &&
-              (!saved || favorites.includes(t.id)) &&
-              (t.title + " " + t.description + " " + t.industryIds.join(" "))
-                .toLowerCase()
-                .includes(query.trim().toLowerCase()),
-          )
-          .map((t) => (
-            <article className="panel lib-card" key={t.id}>
-              <span className="bk-chip">{t.goal}</span> <small>{t.industryIds.join(" · ")}</small>
-              <h3>{t.title}</h3>
-              <p>{t.description}</p>
-              <Button
-                variant="quiet"
-                disabled={busy}
-                aria-pressed={favorites.includes(t.id)}
-                onClick={async () => {
-                  wait(true);
-                  try {
-                    const selected = favorites.includes(t.id);
-                    await api(
-                      "/" + workspace + "/templates/" + t.id + "/favorite",
-                      selected ? "DELETE" : "POST",
-                      {},
-                    );
-                    favorite(
-                      selected
-                        ? favorites.filter((id) => id !== t.id)
-                        : [...favorites, t.id],
-                    );
-                  } catch (e) {
-                    warn(reason(e));
-                  } finally {
-                    wait(false);
-                  }
-                }}
-              >
-                Favorite {t.title}
+      {error && !selected && (
+        <div role="alert">
+          {error}{" "}
+          {!items.length && (
+            <Button variant="outline" onClick={() => retry((n) => n + 1)}>
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+      {loading ? (
+        <Loader label="Loading templates" />
+      ) : !error || items.length ? (
+        <>
+          <div className="template-count">
+            <strong role="status">
+              {filtered.length}{" "}
+              {filtered.length === 1 ? "template" : "templates"}
+              {saved ? " in favorites" : ""}
+            </strong>
+            {activeFilters && (
+              <Button variant="quiet" onClick={clear}>
+                Clear filters
               </Button>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={async () => {
-                  try {
-                    const response = await fetch("/api/templates?id=" + t.id, {
-                      cache: "no-store",
-                    });
-                    if (!response.ok) throw Error();
-                    const detail: Template = await response.json();
-                    select(detail);
-                    input(
-                      Object.fromEntries(
-                        (detail.defaultConfig?.fields ?? []).map((f) => [
+            )}
+          </div>
+          {!filtered.length && (
+            <div className="panel template-empty">
+              {saved && !favorites.length ? (
+                <>
+                  <Star size={26} />
+                  <h2>No favorites yet</h2>
+                  <p>Select the star on a template to save it here.</p>
+                </>
+              ) : (
+                <>
+                  <Search size={26} />
+                  <h2>No matching templates</h2>
+                  <p>Try another keyword or broaden your filters.</p>
+                </>
+              )}
+              <Button variant="outline" onClick={clear}>
+                Show all templates
+              </Button>
+            </div>
+          )}
+          <div className="template-grid">
+            {filtered.map((t) => (
+              <article key={t.id} className="template-card">
+                <div className="template-card-top">
+                  <TemplateIcon item={t} />
+                  <span className="template-goal">{titleCase(t.goal)}</span>
+                  <Button
+                    variant="quiet"
+                    className="template-star"
+                    aria-label={"Favorite " + t.title}
+                    title={
+                      favorites.includes(t.id)
+                        ? "Remove from favorites"
+                        : "Add to favorites"
+                    }
+                    disabled={busy}
+                    aria-pressed={favorites.includes(t.id)}
+                    onClick={async () => {
+                      wait(true);
+                      warn("");
+                      try {
+                        const selected = favorites.includes(t.id);
+                        await api(
+                          "/" + workspace + "/templates/" + t.id + "/favorite",
+                          selected ? "DELETE" : "POST",
+                          {},
+                        );
+                        favorite(
+                          selected
+                            ? favorites.filter((id) => id !== t.id)
+                            : [...favorites, t.id],
+                        );
+                      } catch (e) {
+                        warn(reason(e));
+                      } finally {
+                        wait(false);
+                      }
+                    }}
+                  >
+                    <Star
+                      size={18}
+                      fill={favorites.includes(t.id) ? "currentColor" : "none"}
+                      aria-hidden
+                    />
+                  </Button>
+                </div>
+                <h2>{t.title}</h2>
+                <p>{t.description}</p>
+                <div className="template-tags">
+                  {t.industryIds.map((id) => (
+                    <span key={id}>{titleCase(id)}</span>
+                  ))}
+                </div>
+                <div className="template-actions">
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        wait(true);
+                        warn("");
+                        setOpening(t.id);
+                        const response = await fetch(
+                          "/api/templates?id=" + t.id,
+                          {
+                            cache: "no-store",
+                          },
+                        );
+                        if (!response.ok) throw Error();
+                        const detail: Template = await response.json();
+                        select(detail);
+                        input(
+                          Object.fromEntries(
+                            (detail.defaultConfig?.fields ?? []).map((f) => [
+                              f.id,
+                              String(f.defaultValue ?? ""),
+                            ]),
+                          ),
+                        );
+                        show("");
+                      } catch {
+                        warn("Couldn’t load template details.");
+                      } finally {
+                        wait(false);
+                        setOpening("");
+                      }
+                    }}
+                    aria-label={"Preview " + t.title}
+                  >
+                    <Eye size={15} aria-hidden />
+                    {opening === t.id ? "Loading…" : "Preview"}
+                  </Button>
+                  <Button
+                    aria-label={"Use " + t.title}
+                    disabled={busy || !editable}
+                    onClick={() => create(t)}
+                  >
+                    Use template <ArrowRight size={15} aria-hidden />
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <Overlay
+        className="template-dialog"
+        panel={preview}
+        title="Template preview"
+        onClose={() => {
+          select(undefined);
+          warn("");
+        }}
+      >
+        {selected && (
+          <section className="template-preview">
+            <div className="template-card-top">
+              <TemplateIcon item={selected} />
+              <span className="template-goal">
+                {titleCase(selected.goal)} · Preview
+              </span>
+            </div>
+            <h2>{selected.title}</h2>
+            <p>
+              {selected.description} Try sample inputs without saving a draft.
+            </p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                warn("");
+                show("");
+                wait(true);
+                try {
+                  const response = await fetch("/api/templates", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      templateId: selected.id,
+                      inputs: Object.fromEntries(
+                        (selected.defaultConfig?.fields ?? []).map((f) => [
                           f.id,
-                          String(f.defaultValue ?? ""),
+                          f.type === "number"
+                            ? Number(values[f.id])
+                            : f.type === "boolean"
+                              ? values[f.id] === "true"
+                              : values[f.id],
                         ]),
                       ),
-                    );
-                    show("");
-                  } catch {
-                    warn("Couldn’t load template details.");
-                  }
-                }}
-              >
-                View {t.title}
-              </Button>
-              <Button variant="outline" disabled={busy || !editable} onClick={() => create(t)}>
-                Use {t.title}
-              </Button>
-            </article>
-          ))}
-      </div>
-      {selected && (
-        <section className="panel lib-card">
-          <h2>{selected.title} details</h2>
-          <p>{selected.description}</p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              wait(true);
-              try {
-                const response = await fetch("/api/templates", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    templateId: selected.id,
-                    inputs: Object.fromEntries(
-                      (selected.defaultConfig?.fields ?? []).map((f) => [
-                        f.id,
-                        f.type === "number"
-                          ? Number(values[f.id])
-                          : f.type === "boolean"
-                            ? values[f.id] === "true"
-                            : values[f.id],
-                      ]),
-                    ),
-                  }),
-                });
-                if (!response.ok) throw Error();
-                const value = await response.json();
-                show(
-                  value.validationErrors?.length
-                    ? value.validationErrors
-                        .map((e: { message: string }) => e.message)
-                        .join(" · ")
-                    : value.decisions?.length
-                      ? value.decisions
-                          .map((d: { label: string }) => d.label)
+                    }),
+                  });
+                  if (!response.ok) throw Error();
+                  const value = await response.json();
+                  show(
+                    value.validationErrors?.length
+                      ? value.validationErrors
+                          .map((e: { message: string }) => e.message)
                           .join(" · ")
-                      : new Intl.NumberFormat("en-US", {
-                          style: "currency",
-                          currency: value.currency,
-                        }).format(value.total),
-                );
-              } catch {
-                warn(
-                  "Template simulation failed. Review the inputs and retry.",
-                );
-              } finally {
-                wait(false);
-              }
-            }}
-          >
-            {selected.defaultConfig?.fields?.map((f) => (
-              <label key={f.id}>
-                {f.label}
-                <input
-                  type={f.type === "number" ? "number" : "text"}
-                  step="any"
-                  required
-                  value={values[f.id] ?? ""}
-                  onChange={(e) => input({ ...values, [f.id]: e.target.value })}
-                />
-              </label>
-            ))}
-            <Button type="submit" disabled={busy}>
-              Test template
+                      : value.decisions?.length
+                        ? value.decisions
+                            .map((d: { label: string }) => d.label)
+                            .join(" · ")
+                        : new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: value.currency,
+                          }).format(value.total),
+                  );
+                } catch {
+                  warn(
+                    "Template simulation failed. Review the inputs and retry.",
+                  );
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              {selected.defaultConfig?.fields?.map((f) =>
+                f.type === "boolean" ? (
+                  <Dropdown
+                    key={f.id}
+                    label={f.label}
+                    disabled={busy}
+                    value={values[f.id] || "false"}
+                    options={[
+                      { value: "true", label: "Yes" },
+                      { value: "false", label: "No" },
+                    ]}
+                    onChange={(v) => {
+                      show("");
+                      input({ ...values, [f.id]: v });
+                    }}
+                  />
+                ) : (
+                  <label key={f.id}>
+                    {f.label}
+                    <input
+                      type={f.type === "number" ? "number" : "text"}
+                      disabled={busy}
+                      step="any"
+                      required
+                      value={values[f.id] ?? ""}
+                      onChange={(e) => {
+                        show("");
+                        input({ ...values, [f.id]: e.target.value });
+                      }}
+                    />
+                  </label>
+                ),
+              )}
+              <Button variant="outline" type="submit" disabled={busy}>
+                Test template
+              </Button>
+            </form>
+            <output aria-live="polite">
+              {result && (
+                <>
+                  <small>Sample result</small>
+                  {result}
+                </>
+              )}
+            </output>
+            {error && <p role="alert">{error}</p>}
+            <Button
+              disabled={busy || !editable}
+              onClick={() => create(selected)}
+            >
+              Use this template
             </Button>
-          </form>
-          <output aria-live="polite">{result}</output>
-        </section>
-      )}
+          </section>
+        )}
+      </Overlay>
     </section>
   );
 }

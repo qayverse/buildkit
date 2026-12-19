@@ -1,0 +1,282 @@
+.tools-page .template-browser {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.template-browser > .lib-head {
+  margin: 0;
+  align-items: center;
+  padding: clamp(22px, 3vw, 34px);
+}
+.template-filters,
+.template-card,
+.template-empty {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px #23204204;
+}
+.template-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(150px, auto)) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.template-filters .drop {
+  min-width: 0;
+  margin: 0;
+  gap: 0;
+}
+.template-filters .drop-trigger,
+.template-filters > button,
+.template-filters .template-search input {
+  height: 44px;
+  width: 100%;
+  margin: 0;
+}
+.template-filters .template-search {
+  display: block;
+  position: relative;
+  margin: 0;
+  min-width: 0;
+}
+.template-search svg {
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.template-filters .template-search input {
+  padding-inline-start: 41px;
+  background: var(--bg);
+  font-size: 14px;
+}
+.template-filters > button[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--purple);
+  color: var(--purple);
+}
+.template-count,
+.template-card-top,
+.template-actions,
+.template-tags {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.template-count {
+  justify-content: space-between;
+  min-height: 28px;
+  font-size: 14px;
+}
+.template-count button {
+  padding: 2px 8px;
+  min-height: 28px;
+  color: var(--purple);
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 306px), 1fr));
+  gap: 18px;
+}
+.template-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(17px, 1.5vw, 22px);
+  overflow-wrap: anywhere;
+}
+.template-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--purple);
+}
+.template-icon[data-kind="solar-estimator"] {
+  background: #fff3d9;
+  color: #996000;
+}
+.template-icon[data-kind="event-budget"] {
+  background: #ffeaf3;
+  color: #ad356c;
+}
+.template-icon[data-kind="shipping-estimate"],
+.template-icon[data-kind="printing-quote"] {
+  background: #e8f1ff;
+  color: #2960be;
+}
+.template-icon[data-kind="eligibility-check"],
+.template-icon[data-kind="product-finder"] {
+  background: #dcf8f1;
+  color: #087962;
+}
+.template-goal {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.template-card-top .template-star {
+  margin-inline-start: auto;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.template-star:is([aria-pressed="true"], :hover) {
+  background: #fff5df;
+  color: #a86303;
+}
+.template-card h2,
+.template-preview h2 {
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+  margin: 17px 0 8px;
+}
+.template-card p,
+.template-preview p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.template-tags {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 18px;
+  margin-top: auto;
+}
+.template-tags span {
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 7px;
+}
+.template-actions {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+.template-actions button {
+  flex: 1 1 auto;
+  font-size: 13px;
+  min-height: 42px;
+  padding: 9px 10px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.template-actions button:last-child {
+  flex-grow: 2;
+}
+.template-card:is(:hover, :focus-within) {
+  border-color: #cfc5fa;
+  box-shadow: 0 9px 25px #25165a0c;
+}
+.template-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 48px 18px;
+  text-align: center;
+}
+.template-empty :is(h2, p) {
+  margin: 0;
+}
+.template-empty > svg {
+  color: var(--purple);
+}
+.template-dialog.bk-dialog {
+  margin: auto;
+  inset: 0;
+  width: min(540px, calc(100vw - 28px));
+  max-height: calc(100dvh - 36px);
+  padding: clamp(20px, 4vw, 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.template-preview .template-card-top {
+  padding-inline-end: 34px;
+}
+.template-preview h2 {
+  margin: 0;
+  font-size: 23px;
+}
+.template-preview form {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+.template-preview label {
+  display: grid;
+  gap: 7px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.template-preview input {
+  width: 100%;
+}
+.template-preview output {
+  display: grid;
+  gap: 5px;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 16px;
+  color: var(--purple);
+  font-weight: 650;
+  font-size: 20px;
+}
+.template-preview output small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.template-preview output:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .template-card,
+  .template-card button svg {
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease,
+      border-color 0.18s ease;
+  }
+  .template-card:hover {
+    transform: translateY(-2px);
+  }
+  .template-card button:enabled:hover svg {
+    transform: scale(1.12);
+  }
+}
+@media (max-width: 1150px) {
+  .template-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .template-search {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 640px) {
+  .template-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    padding: 12px;
+  }
+  .template-filters > button,
+  .template-browser .lib-head > button {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .template-filters .drop-trigger {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
