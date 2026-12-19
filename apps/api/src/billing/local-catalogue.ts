@@ -37,7 +37,7 @@ const defaults = Catalogue.parse([
       "10 published tools",
       "100 AI credits monthly",
       "1,000 monthly inquiries",
-      "Remove BuildKit branding",
+      "BuildKit branding included",
     ],
     limits: {
       widgets: 50,
@@ -45,7 +45,7 @@ const defaults = Catalogue.parse([
       aiCredits: 100,
       leads: 1000,
       seats: 5,
-      brandingRemoval: true,
+      brandingRemoval: false,
     },
   },
   {

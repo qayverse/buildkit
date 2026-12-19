@@ -1,3 +1,4 @@
+import { workspaceLimits } from "./workspace-quota";
 import { PolarAdapter, billingMode, verifyPolar } from "./polar.adapter";
 import {
   BadRequestException,
@@ -182,7 +183,19 @@ export class BillingService {
       periodEnd: current.currentPeriodEnd?.toISOString(),
       pendingPlanId: current.pendingPlanId,
       graceEndsAt: current.graceEndsAt?.toISOString(),
-      plans,
+      plans: plans.map((plan) => {
+        const count = workspaceLimits[plan.id];
+        return {
+          ...plan,
+          features: [
+            count +
+              " owned workspace" +
+              (count === 1 ? "" : "s") +
+              " per account",
+            ...plan.features,
+          ],
+        };
+      }),
       limits: access.limits,
       usage: [
         { label: "Saved tools", used: widgets, limit: access.limits.widgets },
@@ -232,6 +245,13 @@ export class BillingService {
     key: string,
     header: string | undefined,
   ) {
+    if (
+      input.planId === "white_label" &&
+      ["checkout", "downgrade"].includes(input.action)
+    )
+      throw new BadRequestException(
+        "White-label pricing is available by request only.",
+      );
     if (billingMode() === "unconfigured")
       throw new ServiceUnavailableException(
         "Configure Polar credentials or explicitly select the local sandbox",
