@@ -283,6 +283,218 @@ footer {
   }
 }
 
-.bk-question-row{width:100%;justify-content:flex-start;text-align:start}
-output{font-variant-numeric:tabular-nums}
-li strong{font-variant-numeric:tabular-nums}
+.bk-question-row {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+output {
+  font-variant-numeric: tabular-nums;
+}
+li strong {
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  min-height: 100svh;
+  background:
+    radial-gradient(
+      ellipse at 12% 0%,
+      color-mix(in srgb, var(--accent) 7%, transparent),
+      transparent 55%
+    ),
+    #f6f7fb;
+}
+main {
+  width: min(1120px, 100%);
+  padding: clamp(24px, 5vw, 62px) clamp(16px, 3vw, 32px) 36px;
+}
+.widget-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 30px;
+}
+.widget-head header,
+.widget-head .toolbar {
+  margin: 0;
+}
+.widget-head h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  letter-spacing: -0.04em;
+  line-height: 1.14;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.widget-head p {
+  margin: 0;
+  line-height: 1.6;
+}
+.widget-language {
+  position: relative;
+  cursor: help;
+  border-radius: 12px;
+}
+.widget-language label { pointer-events: none; }
+.widget-language strong {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 3px 7px;
+  background: #ede9fe;
+  color: #5332aa;
+  border-radius: 20px;
+  font-size: 11px;
+}
+.widget-language [role="tooltip"] {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  inset-inline-end: 0;
+  top: 100%;
+  width: min(220px, 100%);
+  padding: 10px 12px;
+  background: #212238;
+  color: white;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.widget-language:is(:hover, :focus-within) [role="tooltip"] { display: block; }
+.widget-head .toolbar label {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.widget-head .toolbar select {
+  margin: 0;
+  background-color: white;
+  border-radius: 12px;
+  min-height: 42px;
+  min-width: 136px;
+  color: var(--ink);
+}
+.card {
+  border-radius: 22px;
+  box-shadow:
+    0 8px 32px #17214406,
+    0 1px 3px #17214404;
+}
+.card h2 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+  margin: 10px 0 24px;
+}
+.step,
+.eyebrow {
+  color: color-mix(in srgb, var(--accent) 64%, #152035);
+}
+.summary {
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--accent) 6%, white),
+    white 42%
+  );
+  border-color: color-mix(in srgb, var(--accent) 15%, var(--line));
+}
+#result-title {
+  scroll-margin-top: 28px;
+}
+#total:not(:empty) {
+  display: block;
+  font-size: clamp(32px, 4vw, 46px);
+  font-weight: 720;
+  letter-spacing: -0.045em;
+  color: var(--brand);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+#empty-result {
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: 14px;
+  background: #ffffffa8;
+  padding: 24px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+#contact {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  margin-top: 24px;
+}
+#contact h3 {
+  margin-top: 0;
+}
+#estimate fieldset:last-of-type {
+  margin-bottom: 6px;
+}
+#estimate .error:empty,
+#range:empty,
+#feedback:empty,
+#failure:empty,
+#breakdown:empty {
+  display: none;
+}
+input:not([type="checkbox"], [type="radio"], [type="range"]),
+select {
+  background-color: #fcfcfe;
+  border-radius: 11px;
+  min-height: 46px;
+}
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+button {
+  box-shadow: 0 3px 8px #10182814;
+}
+.privacy {
+  max-width: 620px;
+  margin: 24px auto 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.privacy summary {
+  cursor: pointer;
+  text-align: center;
+  font-weight: 550;
+}
+.privacy[open] {
+  background: white;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+}
+.privacy .choice {
+  margin-bottom: 0;
+}
+@media (max-width: 720px) {
+  .widget-head {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .widget-head .toolbar label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .widget-head .toolbar select {
+    min-width: 112px;
+  }
+  .layout {
+    gap: 16px;
+  }
+  .card {
+    border-radius: 17px;
+  }
+  input,
+  select {
+    font-size: 16px;
+  }
+}
