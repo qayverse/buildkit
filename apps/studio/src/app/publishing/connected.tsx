@@ -318,7 +318,11 @@ function Publishing({ access }: { access: Access }) {
           )}
           <div className="lib-actions">
             <Button
-              className="primary"
+              variant={
+                selected && ["approved", "published"].includes(selected.status)
+                  ? "solid"
+                  : "outline"
+              }
               disabled={
                 !access.publishTools ||
                 busy ||
@@ -332,6 +336,7 @@ function Publishing({ access }: { access: Access }) {
             </Button>
             {detail.status === "published" && (
               <Button
+                variant="outline"
                 disabled={!access.publishTools || busy}
                 onClick={() => dialog.current?.showModal()}
               >
@@ -343,6 +348,7 @@ function Publishing({ access }: { access: Access }) {
             detail.publishedVersionId &&
             selected.id !== detail.publishedVersionId && (
               <Button
+                variant="outline"
                 disabled={
                   !access.publishTools ||
                   busy ||
@@ -401,6 +407,7 @@ function Publishing({ access }: { access: Access }) {
           )}
           <div className="lib-actions">
             <Button
+              variant="outline"
               disabled={!access.editTools || busy || !selected}
               onClick={() => act("preview")}
             >

@@ -101,7 +101,7 @@ export function Catalogue({
           options={["All", "quote", "estimate", "recommend", "eligibility"]}
           onChange={filter}
         />
-        <Button aria-pressed={saved} onClick={() => onlySaved(!saved)}>
+        <Button variant="outline" aria-pressed={saved} onClick={() => onlySaved(!saved)}>
           Favorites
         </Button>
       </div>
@@ -118,10 +118,11 @@ export function Catalogue({
           )
           .map((t) => (
             <article className="panel lib-card" key={t.id}>
-              <small>{t.industryIds.join(" · ")}</small>
+              <span className="bk-chip">{t.goal}</span> <small>{t.industryIds.join(" · ")}</small>
               <h3>{t.title}</h3>
               <p>{t.description}</p>
               <Button
+                variant="quiet"
                 disabled={busy}
                 aria-pressed={favorites.includes(t.id)}
                 onClick={async () => {
@@ -148,6 +149,7 @@ export function Catalogue({
                 Favorite {t.title}
               </Button>
               <Button
+                variant="outline"
                 disabled={busy}
                 onClick={async () => {
                   try {
@@ -173,7 +175,7 @@ export function Catalogue({
               >
                 View {t.title}
               </Button>
-              <Button disabled={busy || !editable} onClick={() => create(t)}>
+              <Button variant="outline" disabled={busy || !editable} onClick={() => create(t)}>
                 Use {t.title}
               </Button>
             </article>

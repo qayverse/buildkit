@@ -258,7 +258,7 @@ export default function ConnectedTools() {
           >
             Archive selected tools
           </Button>
-          <Button disabled={busy} onClick={() => check({})}>
+          <Button variant="quiet" disabled={busy} onClick={() => check({})}>
             Clear selection
           </Button>
         </div>
@@ -287,7 +287,7 @@ export default function ConnectedTools() {
               />
               Select {item.name}
             </label>
-            <small>{item.status}</small>
+            <span className={"bk-status " + item.status.toLowerCase()}>{item.status}</span>
             <h2>{item.name}</h2>
             <Link
               className="lib-edit-link"
@@ -301,6 +301,7 @@ export default function ConnectedTools() {
               {editable ? "Edit tool" : "View tool"}
             </Link>
             <Button
+              variant="outline"
               onClick={() => {
                 choose(item);
                 const url = new URL(location.href);
@@ -324,6 +325,7 @@ export default function ConnectedTools() {
       </div>
       <nav>
         <Button
+          variant="outline"
           disabled={cursors.length === 1}
           onClick={() => paginate(cursors.slice(0, -1))}
         >
@@ -331,6 +333,7 @@ export default function ConnectedTools() {
         </Button>
         <span>Page {cursors.length}</span>
         <Button
+          variant="outline"
           disabled={!next}
           onClick={() => {
             if (next) paginate([...cursors, next]);
