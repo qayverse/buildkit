@@ -187,9 +187,11 @@ export function State({
 }
 export function Loader({ label = "Loading" }: { label?: string }) {
   return (
-    <div className="bk-loader" role="status">
-      <span className="bk-spinner" aria-hidden />
-      {label}…
+    <div className="bk-loader" role="status" aria-label={label}>
+      <span className="bk-loader-mark" aria-hidden>
+        B<span className="dot">.</span>
+      </span>
+      <span>{label}…</span>
     </div>
   );
 }

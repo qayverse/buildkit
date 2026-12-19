@@ -1467,3 +1467,21 @@ h3{font-size:var(--text-lg);line-height:1.35;letter-spacing:-.015em;font-weight:
 @media(prefers-reduced-motion:reduce){.bk-button{transition:none}}
 
 .logo .dot,.workspace-wordmark .dot{margin-inline-start:-.18em}
+
+/* Premium loading + onboarding actions */
+.bk-loader{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:14px;background:#f6f7f9b8;backdrop-filter:blur(8px);color:var(--muted);font-size:14px;font-weight:550;opacity:0;pointer-events:none;animation:bk-loader-in .3s var(--ease) .45s forwards}
+@keyframes bk-loader-in{to{opacity:1}}
+.bk-loader-mark{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--purple);color:#fff;font-size:26px;font-weight:750;letter-spacing:-.03em;animation:bk-pulse 1.4s var(--ease) infinite}
+.bk-loader-mark .dot{color:var(--gold)}
+@keyframes bk-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.bk-loader-mark{animation:none}.bk-loader{animation-duration:.01s}}
+.ob-actions{display:flex;align-items:center;gap:6px;margin-inline-start:auto}
+.ob-menu{position:relative}
+.ob-menu summary{list-style:none;cursor:pointer;width:38px;height:38px;display:grid;place-items:center;border-radius:10px;color:var(--muted);font-weight:700}
+.ob-menu summary::-webkit-details-marker{display:none}
+.ob-menu summary:hover{background:#eef0f4;color:var(--ink)}
+.ob-menu-panel{position:absolute;inset-inline-end:0;top:44px;z-index:20;display:grid;min-width:190px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-l)}
+.ob-menu-panel button{padding:9px 12px;border:0;background:transparent;border-radius:8px;text-align:start;font:inherit;font-size:14px;font-weight:550;cursor:pointer;color:var(--ink)}
+.ob-menu-panel button:hover{background:#eef0f4}
+.ob-menu-panel button.danger{color:var(--danger)}
+.ob-menu-panel button.danger:hover{background:var(--danger-bg)}

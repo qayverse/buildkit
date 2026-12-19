@@ -319,27 +319,26 @@ function SetupJourney({
     <main className="ob">
       <div className="ob-top">
         <Brand />
-        <Button
-          disabled={busy || reading}
-          variant="outline"
-          onClick={() => go(n, true)}
-        >
-          {n ? "Save & exit" : "Exit setup"}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={busy || reading}
-          onClick={() => abandon(false)}
-        >
-          Cancel setup
-        </Button>
-        <Button
-          variant="outline"
-          disabled={busy || reading}
-          onClick={() => abandon(true)}
-        >
-          Start fresh
-        </Button>
+        <div className="ob-actions">
+          <Button
+            disabled={busy || reading}
+            variant="quiet"
+            onClick={() => go(n, true)}
+          >
+            {n ? "Save & exit" : "Exit setup"}
+          </Button>
+          <details className="ob-menu">
+            <summary aria-label="More setup actions">•••</summary>
+            <div className="ob-menu-panel">
+              <button type="button" disabled={busy || reading} onClick={() => abandon(true)}>
+                Start fresh
+              </button>
+              <button type="button" className="danger" disabled={busy || reading} onClick={() => abandon(false)}>
+                Cancel setup
+              </button>
+            </div>
+          </details>
+        </div>
       </div>
       <div className="ob-frame">
         <aside className="ob-rail">
