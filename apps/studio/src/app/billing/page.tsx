@@ -1,4 +1,5 @@
 "use client";
+import { useWorkspaceRefresh } from "../workspaces/refresh";
 import { WorkspaceAccess } from "../workspaces/access";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -10,10 +11,14 @@ import {
   ArrowUpRight,
   Layers,
   RefreshCw,
-  LockKeyhole,
+  CalendarDays,
+  ReceiptText,
+  ArrowRight,
+  ChartNoAxesColumn,
+  Info,
+  Mail,
 } from "lucide-react";
-import { Brand } from "../shared";
-import { Overlay, Skeleton } from "../controls";
+import { Overlay, Loader, Button, SectionSwitch } from "../controls";
 import {
   money,
   safeUrl,
@@ -21,7 +26,6 @@ import {
   type Billing,
   type Plan,
 } from "./contracts";
-import "../library/library.css";
 import "./billing.css";
 
 export default function BillingPage() {
@@ -33,13 +37,7 @@ export default function BillingPage() {
 }
 function BillingPageContent() {
   return (
-    <Suspense
-      fallback={
-        <main className="lib billing">
-          <Skeleton />
-        </main>
-      }
-    >
+    <Suspense fallback={null}>
       <BillingPageBody />
     </Suspense>
   );
@@ -66,13 +64,21 @@ function BillingPageBody() {
   const dialog = useRef<HTMLDialogElement>(null);
   const operation = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
+  const [fetchAttempt, retryFetch] = useState(0);
+  useWorkspaceRefresh(() => {
+    if (!busy && !loading) {
+      warn("");
+      retryFetch((n) => n + 1);
+    }
+  });
   useEffect(() => {
+    wait(true);
     const controller = new AbortController();
     active.current = controller;
     const timer = setTimeout(() => {
       controller.abort();
       wait(false);
-      warn("Billing request timed out. Reload to try again.");
+      warn("Billing request timed out. Please retry.");
     }, 15000);
     fetch(endpoint, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -113,7 +119,7 @@ function BillingPageBody() {
       controller.abort();
       active.current?.abort();
     };
-  }, [endpoint]);
+  }, [endpoint, fetchAttempt]);
   function open(kind: string, plan?: Plan) {
     setAction(kind);
     choose(plan);
@@ -124,7 +130,7 @@ function BillingPageBody() {
     dialog.current?.showModal();
   }
   async function submit() {
-    if (!data || busy) return;
+    if (!data || busy || data.mode === "unconfigured") return;
     work(true);
     warn("");
     notify("");
@@ -149,7 +155,7 @@ function BillingPageBody() {
       if (!response.ok)
         throw Error(
           response.status === 409
-            ? "Your subscription changed. Reload billing before continuing."
+            ? "Your subscription changed. Retry billing before continuing."
             : response.status === 429
               ? "Too many requests. Please try again later."
               : "Billing is unavailable. You can retry this request.",
@@ -193,62 +199,66 @@ function BillingPageBody() {
     }
   }
   const current = data?.plans.find((plan) => plan.id === data.planId);
+  const standardPlans =
+    data?.plans.filter((plan) => plan.id !== "white_label") ?? [];
+  const whiteLabel = data?.plans.find((plan) => plan.id === "white_label");
+  const discount = Math.max(
+    0,
+    ...standardPlans.map((plan) =>
+      plan.monthly > 0
+        ? Math.round(100 * (1 - plan.yearly / (12 * plan.monthly)))
+        : 0,
+    ),
+  );
   return (
-    <main className="lib billing">
-      <Brand />
-      <nav>
-        <Link
-          href={
-            workspace ? "/workspaces?workspace=" + workspace : "/workspaces"
-          }
-        >
-          Dashboard
-        </Link>
-        <Link
-          href={
-            workspace
-              ? "/workspaces/settings?workspace=" + workspace
-              : "/settings"
-          }
-        >
-          Workspace settings
-        </Link>
-      </nav>
-      <div className="lib-head">
+    <main className="billing billing-page">
+      <header className="billing-head">
         <div>
-          <small>Plans and payments</small>
-          <h1>Room to grow</h1>
-          <p>Choose the capacity your business needs.</p>
+          <h1>Plans & billing</h1>
+          <p>Track workspace usage, compare plans and manage payments.</p>
         </div>
-        <ShieldCheck size={38} />
-      </div>
-      <div className="lib-actions">
-        {["Overview", "Plans", "Payment & invoices"].map((name) => (
-          <button
-            key={name}
-            aria-pressed={tab === name}
-            onClick={() => show(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+        {current && (
+          <span className="billing-badge">
+            <Layers size={16} />
+            {current.name} plan
+          </span>
+        )}
+      </header>
+      <SectionSwitch
+        label="Billing sections"
+        value={tab}
+        options={["Overview", "Plans", "Payment & invoices"]}
+        onChange={show}
+      />
       {error && (
         <div role="alert" className="billing-alert">
           {error}
-          <button onClick={() => location.reload()}>
+          <button
+            onClick={() => {
+              warn("");
+              wait(true);
+              retryFetch((n) => n + 1);
+            }}
+          >
             <RefreshCw />
             Reload billing
           </button>
         </div>
       )}
-      {data?.mode && (
-        <p className="billing-notice">
-          {data.pricingNotice ??
-            (data.mode === "local"
-              ? "Local sandbox — no real charges."
-              : "Secure billing by Polar.")}
-        </p>
+      {data?.mode && (data.mode === "local" || tab !== "Overview") && (
+        <div className="billing-note">
+          {data.mode === "unconfigured" ? (
+            <Info size={17} />
+          ) : (
+            <ShieldCheck size={17} />
+          )}
+          {data.mode === "unconfigured"
+            ? "Online payments are unavailable. You can still review plans and invoices."
+            : (data.pricingNotice ??
+              (data.mode === "local"
+                ? "Local sandbox. No real charges."
+                : "Secure billing by Polar."))}
+        </div>
       )}
       {data?.pendingPlanId && (
         <p className="billing-alert">
@@ -259,17 +269,11 @@ function BillingPageBody() {
           available.
         </p>
       )}
-      {data?.usageResetsAt && (
-        <p>
-          Monthly usage resets{" "}
-          {new Date(data.usageResetsAt).toLocaleDateString()} (UTC).
-        </p>
-      )}
-      <p role="status">{notice}</p>
-      {loading ? (
-        <Skeleton />
+      {notice && <p role="status">{notice}</p>}
+      {loading && !data ? (
+        <Loader label="Loading billing" />
       ) : !data ? (
-        <section className="panel lib-card">
+        <section className="bill-box">
           <CreditCard />
           <h2>Connect billing to see your plan</h2>
           <p>
@@ -285,7 +289,10 @@ function BillingPageBody() {
               <p>
                 Update your payment method to resolve the outstanding invoice.
               </p>
-              <button onClick={() => open("payment-recovery")}>
+              <button
+                disabled={busy || data.mode === "unconfigured"}
+                onClick={() => open("payment-recovery")}
+              >
                 Resolve payment
               </button>
             </section>
@@ -296,72 +303,88 @@ function BillingPageBody() {
               {data.periodEnd
                 ? " for " + new Date(data.periodEnd).toLocaleDateString()
                 : " at the end of this billing period"}
-              .<button onClick={() => open("resume")}>Keep subscription</button>
+              .
+              <button
+                disabled={busy || data.mode === "unconfigured"}
+                onClick={() => open("resume")}
+              >
+                Keep subscription
+              </button>
             </p>
           )}
           {tab === "Overview" && (
             <div className="billing-grid">
-              <section className="panel lib-card">
-                <Layers />
-                <small>Current plan</small>
+              <section className="bill-box bill-summary">
+                <div className="bill-row">
+                  <span className="bill-symbol">
+                    <Layers size={22} />
+                  </span>
+                  <span>Current plan</span>
+                </div>
                 <h2>{current?.name ?? data.planId}</h2>
-                <p>
-                  {data.status} · billed {data.interval}
-                </p>
-                {data.periodEnd && (
+                {data.planId === "free" ? (
+                  <p>No subscription fees</p>
+                ) : (
                   <p>
-                    Current period ends{" "}
-                    {new Date(data.periodEnd).toLocaleDateString()}
+                    {data.status.replace("_", " ")} &middot; Billed{" "}
+                    {data.interval}
                   </p>
                 )}
-                <button className="primary" onClick={() => show("Plans")}>
-                  Compare plans
-                </button>
-                <button
-                  disabled={
-                    data.planId === "free" || data.mode === "unconfigured"
-                  }
-                  onClick={() => open("cancel")}
-                >
-                  Cancel subscription
-                </button>
+                {data.periodEnd && (
+                  <p>
+                    Period ends {new Date(data.periodEnd).toLocaleDateString()}
+                  </p>
+                )}
+                <div className="bill-links">
+                  <Button onClick={() => show("Plans")}>
+                    Compare plans <ArrowRight size={16} />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => show("Payment & invoices")}
+                  >
+                    <ReceiptText size={16} />
+                    View invoices
+                  </Button>
+                  {data.planId !== "free" && data.status !== "canceling" && (
+                    <Button
+                      variant="quiet"
+                      disabled={data.mode === "unconfigured" || busy}
+                      onClick={() => open("cancel")}
+                    >
+                      Cancel subscription
+                    </Button>
+                  )}
+                </div>
               </section>
-              <section className="panel lib-card">
-                <h2>Usage this period</h2>
+              <section className="bill-box bill-metrics">
+                <div className="bill-row">
+                  <ChartNoAxesColumn size={20} />
+                  <h2>Usage this period</h2>
+                </div>
+                {data.usageResetsAt && (
+                  <p className="bill-row">
+                    <CalendarDays size={15} />
+                    Monthly usage resets{" "}
+                    {new Date(data.usageResetsAt).toLocaleDateString(
+                      undefined,
+                      {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      },
+                    )}{" "}
+                    (UTC)
+                  </p>
+                )}
                 {data.usage.length ? (
                   data.usage.map((item) => (
-                    <div className="billing-usage" key={item.label}>
-                      <strong>{item.label}</strong>
-                      <span>
-                        {item.used} / {item.limit ?? "Unlimited"}
-                      </span>
-                      {item.limit !== null && (
-                        <progress
-                          aria-label={item.label}
-                          max={item.limit}
-                          value={Math.min(item.used, item.limit)}
-                        />
-                      )}
-                      {item.limit !== null && item.used >= item.limit * 0.8 && (
-                        <p>
-                          {item.used >= item.limit
-                            ? "Limit reached"
-                            : "Approaching your limit"}
-                          <button
-                            onClick={() => {
-                              const upgrade = data.plans.find(
-                                (plan) =>
-                                  plan.monthly > (current?.monthly ?? 0),
-                              );
-                              if (upgrade) open("checkout", upgrade);
-                              else show("Plans");
-                            }}
-                          >
-                            View upgrade options
-                          </button>
-                        </p>
-                      )}
-                    </div>
+                    <UsageMeter
+                      key={item.label}
+                      item={item}
+                      compare={() => show("Plans")}
+                    />
                   ))
                 ) : (
                   <p>Usage details are unavailable.</p>
@@ -371,40 +394,61 @@ function BillingPageBody() {
           )}
           {tab === "Plans" && (
             <>
-              <div className="billing-cycle" aria-label="Billing interval">
-                <button
-                  aria-pressed={interval === "monthly"}
-                  onClick={() => period("monthly")}
-                >
-                  Monthly
-                </button>
-                <button
-                  aria-pressed={interval === "yearly"}
-                  onClick={() => period("yearly")}
-                >
-                  Yearly
-                </button>
+              <div className="bill-row bill-heading">
+                <h2>Compare plans</h2>
+                <SectionSwitch
+                  label="Billing interval"
+                  badge={
+                    discount > 0
+                      ? {
+                          option: "Yearly",
+                          text: "Up to " + discount + "% off",
+                        }
+                      : undefined
+                  }
+                  options={["Monthly", "Yearly"]}
+                  value={interval === "monthly" ? "Monthly" : "Yearly"}
+                  onChange={(value) =>
+                    period(value === "Monthly" ? "monthly" : "yearly")
+                  }
+                />
               </div>
-              <div className="lib-grid">
-                {data.plans.map((plan) => (
+              <div className="bill-plans">
+                {standardPlans.map((plan) => (
                   <article
                     className={
-                      "panel lib-card billing-plan " +
+                      "bill-box billing-plan " +
                       (plan.id === data.planId ? "billing-current" : "")
                     }
                     key={plan.id}
                   >
-                    <small>
-                      {plan.id === data.planId
-                        ? "Your current plan"
-                        : "Available plan"}
-                    </small>
-                    <h2>{plan.name}</h2>
+                    <div className="bill-row">
+                      <h3>{plan.name}</h3>
+                      {plan.id === data.planId && (
+                        <span className="billing-badge">
+                          <Check size={14} />
+                          Current
+                        </span>
+                      )}
+                    </div>
                     <p>{plan.description}</p>
-                    <strong className="billing-price">
-                      {money(plan[interval], plan.currency)}
-                    </strong>
-                    <span> / {interval === "yearly" ? "year" : "month"}</span>
+                    <div className="billing-price-line">
+                      <strong className="billing-price">
+                        {money(plan[interval], plan.currency)}
+                      </strong>
+                      <span> / {interval === "yearly" ? "year" : "month"}</span>
+                    </div>
+                    {interval === "yearly" &&
+                      plan.yearly < plan.monthly * 12 && (
+                        <small>
+                          Save{" "}
+                          {money(
+                            plan.monthly * 12 - plan.yearly,
+                            plan.currency,
+                          )}{" "}
+                          a year
+                        </small>
+                      )}
                     <ul>
                       {plan.features.map((feature) => (
                         <li key={feature}>
@@ -417,7 +461,9 @@ function BillingPageBody() {
                       className="primary"
                       disabled={
                         data.mode === "unconfigured" ||
-                        (plan.id === data.planId && interval === data.interval)
+                        busy ||
+                        (plan.id === data.planId &&
+                          (interval === data.interval || plan.id === "free"))
                       }
                       onClick={() =>
                         open(
@@ -428,57 +474,59 @@ function BillingPageBody() {
                         )
                       }
                     >
-                      {plan.id === data.planId && interval === data.interval
+                      {plan.id === data.planId &&
+                      (interval === data.interval || plan.id === "free")
                         ? "Current plan"
-                        : plan.monthly < (current?.monthly ?? 0)
-                          ? "Review downgrade"
-                          : "Choose plan"}
+                        : data.mode === "unconfigured"
+                          ? "Checkout unavailable"
+                          : plan.monthly < (current?.monthly ?? 0)
+                            ? "Review downgrade"
+                            : "Choose plan"}
                     </button>
                   </article>
                 ))}
               </div>
-              <section className="panel lib-card">
-                <LockKeyhole />
-                <h2>Need more capacity?</h2>
-                <p>
-                  Review the included features before changing your plan.
-                  Checkout confirms the final tax and total.
-                </p>
-                <button
-                  onClick={() => {
-                    const plan = data.plans.find(
-                      (item) => item.id !== data.planId,
-                    );
-                    if (plan) open("checkout", plan);
-                  }}
-                >
-                  Explore upgrades
-                </button>
-              </section>
+              {whiteLabel && (
+                <WhiteLabelRequest
+                  plan={whiteLabel}
+                  current={data.planId === whiteLabel.id}
+                />
+              )}
+              {!data.plans.length && (
+                <p>Plan details are currently unavailable.</p>
+              )}
             </>
           )}
           {tab === "Payment & invoices" && (
             <>
-              <section className="panel lib-card">
-                <h2>Payment method</h2>
-                {data.payment ? (
-                  <p>
-                    {data.payment.brand} ending {data.payment.last4} · Expires{" "}
-                    {data.payment.expiry}
-                  </p>
-                ) : (
-                  <p>No payment method is available.</p>
-                )}
-                <button onClick={() => open("payment-method")}>
+              <section className="bill-box bill-payment">
+                <span className="bill-symbol">
+                  <CreditCard />
+                </span>
+                <div>
+                  <h2>Payment method</h2>
+                  {data.payment ? (
+                    <p>
+                      {data.payment.brand} ending {data.payment.last4} · Expires{" "}
+                      {data.payment.expiry}
+                    </p>
+                  ) : (
+                    <p>No payment method is available.</p>
+                  )}
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={data.mode === "unconfigured" || busy}
+                  onClick={() => open("payment-method")}
+                >
                   Manage payment method
-                </button>
-                <p>
-                  Payment details are entered through the secure billing
-                  service.
-                </p>
+                </Button>
               </section>
-              <section className="panel lib-card">
-                <h2>Billing history</h2>
+              <section className="bill-box bill-history">
+                <div className="bill-row">
+                  <ReceiptText size={19} />
+                  <h2>Billing history</h2>
+                </div>
                 {data.invoices.length ? (
                   <div className="billing-table">
                     <table>
@@ -497,7 +545,14 @@ function BillingPageBody() {
                               {new Date(invoice.date).toLocaleDateString()}
                             </td>
                             <td>{money(invoice.amount, invoice.currency)}</td>
-                            <td>{invoice.status}</td>
+                            <td>
+                              <span
+                                className="billing-badge"
+                                data-state={invoice.status}
+                              >
+                                {invoice.status}
+                              </span>
+                            </td>
                             <td>
                               {data.mode === "local" && workspace ? (
                                 <a
@@ -523,14 +578,22 @@ function BillingPageBody() {
                     </table>
                   </div>
                 ) : (
-                  <p>Your invoices will appear after a payment.</p>
+                  <div className="bill-empty">
+                    <ReceiptText size={30} />
+                    <strong>No invoices yet</strong>
+                    <p>Your invoices will appear after a payment.</p>
+                  </div>
                 )}
               </section>
             </>
           )}
         </>
       )}
-      <Overlay panel={dialog} title="subscription change">
+      <Overlay
+        panel={dialog}
+        title="subscription change"
+        className="billing-confirm-dialog"
+      >
         <h2>
           {action === "cancel"
             ? "Cancel subscription?"
@@ -562,10 +625,14 @@ function BillingPageBody() {
           />
           I reviewed this billing change.
         </label>
-        <div className="lib-actions">
-          <button disabled={busy} onClick={() => dialog.current?.close()}>
+        <div className="dialog-actions">
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => dialog.current?.close()}
+          >
             Go back
-          </button>
+          </Button>
           <button
             className="primary"
             disabled={!confirmed || busy || !!destination}
@@ -593,6 +660,102 @@ function BillingPageBody() {
         {error && <p role="alert">{error}</p>}
       </Overlay>
     </main>
+  );
+}
+function WhiteLabelRequest({
+  plan,
+  current,
+}: {
+  plan: Plan;
+  current: boolean;
+}) {
+  const email = process.env.NEXT_PUBLIC_WHITE_LABEL_EMAIL?.trim();
+  const recipient =
+    email && /^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)
+      ? email
+      : null;
+  const subject = current
+    ? "White-label plan inquiry"
+    : "White-label pricing request";
+  const body =
+    "Hello BuildKit,\n\nI would like to discuss a White-label plan.\n\nCompany: \nNumber of clients: \nBranding requirements: ";
+  return (
+    <section className="bill-custom" aria-labelledby="white-label-title">
+      <div>
+        <div className="bill-row">
+          <h3 id="white-label-title">{plan.name}</h3>
+          <span className="billing-badge">
+            {current ? "Current plan" : "Pricing on request"}
+          </span>
+        </div>
+        <p>{plan.description}</p>
+        <ul>
+          {plan.features.map((feature) => (
+            <li key={feature}>
+              <Check size={15} />
+              {feature}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {recipient ? (
+        <a
+          className="primary"
+          href={
+            "mailto:" +
+            recipient +
+            "?subject=" +
+            encodeURIComponent(subject) +
+            "&body=" +
+            encodeURIComponent(body)
+          }
+        >
+          <Mail size={17} />
+          {current ? "Contact sales" : "Request pricing"}
+        </a>
+      ) : (
+        <span className="billing-badge">Email requests unavailable</span>
+      )}
+    </section>
+  );
+}
+function UsageMeter({
+  item,
+  compare,
+}: {
+  item: Billing["usage"][number];
+  compare: () => void;
+}) {
+  const { label, used, limit } = item;
+  const full = limit !== null && used >= limit;
+  const near = limit !== null && used >= limit * 0.8;
+  return (
+    <div
+      className="billing-usage"
+      data-level={full ? "full" : near ? "near" : "normal"}
+    >
+      <div className="bill-row">
+        <strong>{label}</strong>
+        <span>
+          {used.toLocaleString()} / {limit?.toLocaleString() ?? "Unlimited"}
+        </span>
+      </div>
+      {limit !== null && (
+        <progress
+          aria-label={label}
+          max={limit || 1}
+          value={limit === 0 ? 1 : Math.min(used, limit)}
+        />
+      )}
+      {near && (
+        <div className="bill-row bill-limit">
+          {full ? "Limit reached" : "Approaching your limit"}
+          <button onClick={compare}>
+            View upgrade options <ArrowRight size={13} />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 function InvoiceLink({ url }: { url: string }) {
