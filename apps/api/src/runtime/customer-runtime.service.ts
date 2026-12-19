@@ -1,3 +1,4 @@
+import { eventDimensions } from "../common/widget-analytics";
 import {
   BadRequestException,
   ConflictException,
@@ -159,17 +160,24 @@ export class CustomerRuntimeService {
       declinedAddonIds: input.declinedAddonIds,
     });
 
-    if (input.recordAnalytics)
-      await this.prisma.analyticsEvent.createMany({
-        data: [
-          {
+    if (input.recordAnalytics) {
+      // Count explicit requests without a visitor identifier. A session start
+      // already sent through the opt-in event endpoint is never sent again.
+      const events: ("start" | "calculate")[] = [];
+      if (input.firstEstimateAttempt) events.push("start");
+      if (evaluated.validationErrors.length === 0) events.push("calculate");
+      if (events.length) {
+        await this.prisma.analyticsEvent.createMany({
+          data: events.map((eventType) => ({
             id: randomUUID(),
             workspaceId: widget.workspaceId,
             widgetId: widget.id,
-            eventType: "calculate",
-          },
-        ],
-      });
+            eventType,
+            ...eventDimensions(widget.slug, input.context),
+          })),
+        });
+      }
+    }
 
     return {
       slug: widget.slug,
@@ -341,6 +349,7 @@ export class CustomerRuntimeService {
             workspaceId: widget.workspaceId,
             widgetId: widget.id,
             eventType: "submit",
+            ...eventDimensions(widget.slug, input.context),
           },
         ],
       });
