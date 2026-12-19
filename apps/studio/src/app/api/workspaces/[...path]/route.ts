@@ -103,6 +103,7 @@ async function forward(
                   "validate-rules",
                 ].includes(action) &&
                   method === "POST") ||
+                  (action === "draft" && method === "PUT") ||
                   (["rename", "draft"].includes(action) &&
                     method === "PATCH"))) ||
               (path.length === 6 &&
@@ -119,7 +120,9 @@ async function forward(
               (path.length === 4 &&
                 action === "personal-data" &&
                 method === "DELETE"))))) ||
-      (resource === "analytics" && path.length === 2 && method === "GET") ||
+      (resource === "analytics" &&
+        (path.length === 2 || (path.length === 3 && id === "tools")) &&
+        method === "GET") ||
       (resource === "notifications" &&
         path.length === 3 &&
         ((id === "preferences" && ["GET", "PUT"].includes(method)) ||
@@ -244,7 +247,9 @@ async function forward(
       resource === "leads"
         ? ["q", "status", "widgetId", "cursor", "limit", "followUp"]
         : resource === "analytics"
-          ? ["days", "widgetId"]
+          ? id === "tools"
+            ? ["cursor"]
+            : ["days", "widgetId"]
           : resource === "profile"
             ? ["cursor"]
             : [];

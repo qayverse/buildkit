@@ -758,11 +758,19 @@ test("private deep links automatically resume after login and signed-in sign-in 
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL("http://127.0.0.1:3091/account?view=session");
+  await expect(page).toHaveURL(
+    "http://127.0.0.1:3091/workspaces/settings?tab=personal",
+  );
   await expect(
-    page.getByRole("heading", { name: "Your account" }),
+    page.getByRole("heading", { name: "Personal settings" }),
   ).toBeVisible();
   await expect(page.getByText("Private club")).toHaveCount(0);
+  const workspace = "11111111-1111-4111-8111-111111111111";
+  await page.goto("/account?workspace=" + workspace);
+  await expect(page).toHaveURL(
+    "http://127.0.0.1:3091/workspaces/settings?tab=personal&workspace=" +
+      workspace,
+  );
   for (const step of ["login", "signup", "account"]) {
     await page.goto("/sign-in?step=" + step);
     await expect(page).toHaveURL("http://127.0.0.1:3091/workspaces");

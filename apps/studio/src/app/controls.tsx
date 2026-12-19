@@ -1,5 +1,6 @@
 "use client";
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -81,18 +82,23 @@ export function Overlay({
   panel,
   title,
   drawer,
+  className = "",
+  onClose,
   children,
 }: {
   panel: RefObject<HTMLDialogElement | null>;
   title: string;
   drawer?: boolean;
+  className?: string;
+  onClose?: () => void;
   children: ReactNode;
 }) {
   return (
     <dialog
       ref={panel}
+      onClose={onClose}
       aria-label={title}
-      className={drawer ? "drawer" : "bk-dialog"}
+      className={(drawer ? "drawer" : "bk-dialog") + " " + className}
     >
       <button
         type="button"
@@ -185,25 +191,68 @@ export function State({
     </div>
   );
 }
-export function Loader({ label = "Loading" }: { label?: string }) {
+// A chain of dependent reads should show the brand only once.
+let lastLoaderEnd = -Infinity;
+const loaderDelay = 550;
+const loaderCooldown = 4000;
+export function Loader({ label = "Loading workspace" }: { label?: string }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    let displayed = false;
+    const timer = window.setTimeout(() => {
+      if (performance.now() - lastLoaderEnd < loaderCooldown) return;
+      displayed = true;
+      setVisible(true);
+    }, loaderDelay);
+    return () => {
+      clearTimeout(timer);
+      if (displayed) lastLoaderEnd = performance.now();
+    };
+  }, []);
   return (
-    <div className="bk-loader" role="status" aria-label={label}>
-      <span className="bk-loader-mark" aria-hidden>
-        B<span className="dot">.</span>
-      </span>
-      <span>{label}…</span>
+    <div className="bk-fetch" role="status" aria-label={label}>
+      {visible ? (
+        <div className="bk-loader">
+          <span aria-hidden="true">
+            B<i>.</i>
+          </span>
+          {label}…
+        </div>
+      ) : (
+        <LoadingLines />
+      )}
     </div>
   );
 }
-export function Skeleton() {
+function LoadingLines() {
   return (
-    <div role="status">
-      <Loader label="Loading workspace" />
-      <div className="bk-loading" aria-hidden>
-        <div />
-        <div />
-        <div />
-      </div>
+    <div aria-hidden="true" className="bk-loading">
+      <div />
+      <div />
+      <div />
+    </div>
+  );
+}
+export function FetchError({
+  message,
+  retry,
+}: {
+  message: string;
+  retry: () => void;
+}) {
+  return (
+    <div role="alert" className="bk-fetch-error">
+      <span>{message}</span>
+      <Button variant="outline" onClick={retry}>
+        Retry
+      </Button>
+    </div>
+  );
+}
+export function Skeleton({ label = "Loading content" }: { label?: string }) {
+  return (
+    <div role="status" aria-label={label}>
+      <LoadingLines />
     </div>
   );
 }
@@ -239,6 +288,9 @@ export function Tooltip({
   );
 }
 export function SearchPicker({
+  onQuery,
+  renderItem,
+  emptyMessage,
   label,
   items,
   pick,
@@ -246,6 +298,9 @@ export function SearchPicker({
   label: string;
   items: string[];
   pick: (index: number) => void;
+  onQuery?: (query: string) => void;
+  renderItem?: (index: number) => ReactNode;
+  emptyMessage?: string;
 }) {
   const [query, set] = useState(""),
     [active, focus] = useState(0),
@@ -253,10 +308,12 @@ export function SearchPicker({
   const id = useId();
   const matches = items
     .map((text, index) => ({ text, index }))
-    .filter((item) =>
-      item.text.toLowerCase().includes(query.trim().toLowerCase()),
+    .filter(
+      (item) =>
+        !!onQuery ||
+        item.text.toLowerCase().includes(query.trim().toLowerCase()),
     )
-    .slice(0, 12);
+    .slice(0, onQuery ? 24 : 12);
   function select(i: number) {
     const match = matches[i];
     if (match) {
@@ -277,6 +334,7 @@ export function SearchPicker({
         aria-autocomplete="list"
         aria-label={label}
         placeholder={label}
+        maxLength={120}
         aria-expanded={expanded}
         aria-controls={id}
         aria-activedescendant={
@@ -285,14 +343,17 @@ export function SearchPicker({
         value={query}
         onFocus={() => toggle(true)}
         onClick={() => toggle(true)}
-        onBlur={() => toggle(false)}
+        onBlur={() => {
+          if (!onQuery) toggle(false);
+        }}
         onChange={(e) => {
           set(e.target.value);
+          onQuery?.(e.target.value);
           focus(0);
           toggle(true);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape" && expanded) {
+          if (e.key === "Escape" && expanded && !onQuery) {
             e.preventDefault();
             toggle(false);
           }
@@ -325,12 +386,14 @@ export function SearchPicker({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => select(i)}
           >
-            {text}
+            {renderItem ? renderItem(index) : text}
           </div>
         ))}
       </div>
       {expanded && !matches.length && (
-        <p role="status">No matches. Try a shorter search.</p>
+        <p role="status">
+          {emptyMessage ?? "No matches. Try a shorter search."}
+        </p>
       )}
     </div>
   );
@@ -443,7 +506,11 @@ export function ColorPicker({
           aria-label={"Brand color " + c}
           aria-pressed={value === c}
           style={{ backgroundColor: c, color: readableOn(c) }}
-          onClick={() => { onChange(c); setText(c); setError(""); }}
+          onClick={() => {
+            onChange(c);
+            setText(c);
+            setError("");
+          }}
         >
           {value === c ? "✓" : ""}
         </button>
@@ -455,14 +522,22 @@ export function ColorPicker({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-pressed={custom}
-          style={custom ? { backgroundColor: value, color: readableOn(value) } : undefined}
+          style={
+            custom
+              ? { backgroundColor: value, color: readableOn(value) }
+              : undefined
+          }
           onClick={() => setOpen(!open)}
         >
           {custom ? "✓" : "+"}
         </button>
         <small>Custom</small>
         {open && (
-          <div className="bk-color-pop" role="dialog" aria-label="Custom brand color">
+          <div
+            className="bk-color-pop"
+            role="dialog"
+            aria-label="Custom brand color"
+          >
             <label>
               Pick a color
               <input
@@ -478,15 +553,56 @@ export function ColorPicker({
                 maxLength={7}
                 aria-invalid={!!error}
                 aria-describedby={error ? "bk-color-error" : undefined}
-                onChange={(e) => { setText(e.target.value); if (e.target.value.length >= 7) apply(e.target.value); }}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  if (e.target.value.length >= 7) apply(e.target.value);
+                }}
                 onBlur={() => apply(text)}
               />
             </label>
-            {error && <p id="bk-color-error" role="alert">{error}</p>}
-            <Button variant="outline" onClick={() => setOpen(false)}>Done</Button>
+            {error && (
+              <p id="bk-color-error" role="alert">
+                {error}
+              </p>
+            )}
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Done
+            </Button>
           </div>
         )}
       </span>
+    </div>
+  );
+}
+
+export function SectionSwitch({
+  badge,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly string[];
+  badge?: { option: string; text: string };
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="section-switch" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+        >
+          {option}
+          {badge?.option === option && (
+            <span className="switch-badge">{badge.text}</span>
+          )}
+        </button>
+      ))}
     </div>
   );
 }
