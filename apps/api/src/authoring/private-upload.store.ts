@@ -181,6 +181,39 @@ export class PrivateUploadStore {
       },
     );
     if (response.status === 404) return false;
+    // Hosted Storage can report NoSuchKey as HTTP 400. HEAD has no error
+    // body, so confirm that specific condition without masking other failures.
+    if (response.status === 400) {
+      const detail = await fetch(
+        config.base +
+          "/storage/v1/object/authenticated/" +
+          config.bucket +
+          "/" +
+          key,
+        {
+          headers: { ...supabaseHeaders(config.key), Range: "bytes=0-0" },
+          signal: AbortSignal.timeout(10000),
+          redirect: "error",
+        },
+      );
+      try {
+        if (detail.status === 404) return false;
+        if (detail.status === 400) {
+          const error: unknown = await detail.json().catch(() => null);
+          if (
+            error !== null &&
+            typeof error === "object" &&
+            "code" in error &&
+            error.code === "NoSuchKey" &&
+            "statusCode" in error &&
+            String(error.statusCode) === "404"
+          )
+            return false;
+        }
+      } finally {
+        if (!detail.bodyUsed) await detail.body?.cancel();
+      }
+    }
     if (!response.ok)
       throw new ServiceUnavailableException("Private storage is unavailable");
     return true;
