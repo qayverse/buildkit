@@ -1,9 +1,9 @@
 "use client";
+import { useWorkspaceRefresh } from "../../workspaces/refresh";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ShieldCheck, ArrowLeft, CreditCard } from "lucide-react";
-import { Brand } from "../../shared";
+import { ShieldCheck, CreditCard } from "lucide-react";
 import { Button, Skeleton } from "../../controls";
 import {
   settingsApi as call,
@@ -25,13 +25,7 @@ type Session = {
 };
 export default function LocalBillingPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="lib">
-          <Skeleton />
-        </main>
-      }
-    >
+    <Suspense fallback={null}>
       <Sandbox />
     </Suspense>
   );
@@ -46,6 +40,8 @@ function Sandbox() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState("");
+  const [revision, refresh] = useState(0);
+  useWorkspaceRefresh(() => refresh((n) => n + 1));
   useEffect(() => {
     if (!valid) return;
     let active = true;
@@ -64,7 +60,7 @@ function Sandbox() {
     return () => {
       active = false;
     };
-  }, [valid, endpoint]);
+  }, [valid, endpoint, revision]);
   async function complete(
     outcome: "success" | "failure" | "cancel" | "advance-period",
   ) {
@@ -108,13 +104,6 @@ function Sandbox() {
   );
   return (
     <main className="lib billing billing-sandbox">
-      <Brand />
-      <nav>
-        <Link href={"/billing?workspace=" + workspace}>
-          <ArrowLeft size={16} />
-          Back to billing
-        </Link>
-      </nav>
       <header>
         <small>DEVELOPMENT SANDBOX</small>
         <h1>Try your billing journey</h1>
