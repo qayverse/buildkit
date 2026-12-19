@@ -5,13 +5,11 @@ import type { Tool } from "./model";
 import { useState } from "react";
 import { Field } from "./controls";
 import Link from "next/link";
-import { Layers } from "lucide-react";
 import { type Draft, result, templates } from "./model";
 export function Brand() {
   return (
-    <Link href="/" className="logo">
-      <Layers size={29} strokeWidth={3} />
-      BuildKit
+    <Link href="/" className="logo" aria-label="BuildKit home">
+      BuildKit<span className="dot">.</span>
     </Link>
   );
 }

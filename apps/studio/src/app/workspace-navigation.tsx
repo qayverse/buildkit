@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, Layers } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { isId } from "./onboarding/store";
 
 const destinations = [
@@ -24,6 +24,8 @@ export function WorkspaceNavigation() {
     path === "/workspaces" || path.startsWith("/workspaces/") || path in titles;
   if (!connected) return null;
   const workspace = params.get("workspace") ?? "";
+  // Dashboard has its own sidebar shell; a second header duplicates it.
+  if (path === "/workspaces" && isId(workspace)) return null;
   const scoped = isId(workspace);
   const href = (target: string) =>
     target + (scoped ? "?workspace=" + workspace : "");
@@ -39,8 +41,7 @@ export function WorkspaceNavigation() {
           href="/workspaces"
           aria-label="BuildKit workspaces"
         >
-          <Layers aria-hidden="true" />
-          BuildKit
+          BuildKit<span className="dot">.</span>
         </Link>
         <Link href="/account">Your account</Link>
       </div>

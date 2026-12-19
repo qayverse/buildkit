@@ -185,13 +185,23 @@ export function State({
     </div>
   );
 }
+export function Loader({ label = "Loading" }: { label?: string }) {
+  return (
+    <div className="bk-loader" role="status">
+      <span className="bk-spinner" aria-hidden />
+      {label}…
+    </div>
+  );
+}
 export function Skeleton() {
   return (
-    <div className="bk-loading" role="status">
-      <span className="sr-only">Loading workspace</span>
-      <div />
-      <div />
-      <div />
+    <div role="status">
+      <Loader label="Loading workspace" />
+      <div className="bk-loading" aria-hidden>
+        <div />
+        <div />
+        <div />
+      </div>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import "./globals.css";
+import { Inter } from "next/font/google";
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 import { AccountPreferences } from "./account-preferences";
 export const metadata = {
   title: "BuildKit Studio",
@@ -6,7 +8,7 @@ export const metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={inter.variable}>
       <body>
         <AccountPreferences />
         {children}
