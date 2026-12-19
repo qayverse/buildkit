@@ -222,8 +222,10 @@
     byId("decisions").replaceChildren();
     feedback.textContent = "";
   }
+  // A preselected option is not consent until the visitor confirms it.
+  let analyticsAllowed;
   function track(eventType) {
-    if (config.preview || !byId("analytics").checked || tracked.has(eventType))
+    if (config.preview || !analyticsAllowed || tracked.has(eventType))
       return;
     tracked.add(eventType);
     void api("/events", {
@@ -269,10 +271,12 @@
     start();
     schedule();
   });
-  byId("privacy-open")?.addEventListener("click", () =>
-    byId("privacy").showModal(),
-  );
-  byId("analytics")?.addEventListener("change", () => {
+  byId("privacy-open")?.addEventListener("click", () => {
+    byId("analytics").checked = analyticsAllowed ?? true;
+    byId("privacy").showModal();
+  });
+  byId("privacy")?.addEventListener("submit", () => {
+    analyticsAllowed = byId("analytics").checked;
     track("view");
     if (started) track("start");
   });
