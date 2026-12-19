@@ -1,7 +1,7 @@
 .lib {
-  max-width: 1120px;
-  margin: auto;
-  padding: clamp(18px, 4vw, 54px);
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px;
   min-height: 100dvh;
 }
 .lib nav,
@@ -18,10 +18,7 @@
   color: var(--purple);
 }
 .lib-head {
-  background: linear-gradient(115deg, #eeeaff, #f6f5ff);
-  border: 1px solid var(--border);
-  padding: clamp(20px, 4vw, 42px);
-  border-radius: 20px;
+  padding: 8px 0 4px;
   justify-content: space-between;
 }
 .lib-grid {
