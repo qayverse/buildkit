@@ -13,7 +13,7 @@ export default async function Publishing({
   if (!workspace || !workspaceIdPattern.test(workspace))
     redirect("/workspaces");
   return (
-    <Suspense fallback={<p role="status">Loading publishing…</p>}>
+    <Suspense fallback={null}>
       <ConnectedPublishing />
     </Suspense>
   );
