@@ -1,4 +1,5 @@
 "use client";
+import { useFeedback } from "../../feedback";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Brand } from "../../shared";
@@ -32,6 +33,7 @@ type Simulation = {
   decisions: { label: string }[];
 };
 export default function ConnectedTools() {
+  const { notify } = useFeedback();
   const selecting = useRef(false);
   const [editable, allowEdit] = useState(false);
   const [workspace, setWorkspace] = useState("");
@@ -344,6 +346,7 @@ export default function ConnectedTools() {
           editable={editable}
           id={selected.id}
           onChange={() => {
+            notify("Tool updated.");
             choose(undefined);
             const url = new URL(location.href);
             url.searchParams.delete("tool");

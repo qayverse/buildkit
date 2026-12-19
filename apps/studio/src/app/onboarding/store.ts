@@ -25,12 +25,17 @@ export type Session = {
   recommendations: { templateId: string }[];
 };
 export class Failure extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    public code?: string,
+  ) {
     super("Setup unavailable");
   }
 }
 export function reason(e: unknown) {
   if (e instanceof Failure) {
+    if (e.status === 400 && e.code === "RATE_BINDING_REVIEW_REQUIRED")
+      return "These rates could not be mapped safely. Use unique matching option labels or one unrestricted rate for per-unit pricing. Review formula and tiered prices in the builder. Nothing was applied.";
     if (e.status === 402)
       return "Your current plan capacity has been reached. Review usage and upgrade options in workspace billing.";
     if (e.status === 401)
@@ -68,7 +73,25 @@ export async function api<T>(
       ? AbortSignal.any([signal, AbortSignal.timeout(16000)])
       : AbortSignal.timeout(16000),
   });
-  if (!res.ok) throw new Failure(res.status);
+  if (!res.ok) {
+    let code: string | undefined;
+    try {
+      const body: unknown = await res.json();
+      if (body && typeof body === "object" && "error" in body) {
+        const error = body.error;
+        if (
+          error &&
+          typeof error === "object" &&
+          "code" in error &&
+          typeof error.code === "string"
+        )
+          code = error.code;
+      }
+    } catch {
+      /* Status-based errors still work for empty/non-JSON responses. */
+    }
+    throw new Failure(res.status, code);
+  }
   return res.json();
 }
 export type RecordState = {

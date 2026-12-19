@@ -1,3 +1,4 @@
+import { isStudioOrigin } from "../../auth/server";
 import { uncached } from "../../auth/server";
 import { resolveAccessToken, reply } from "../workspaces/session";
 import {
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await resolveAccessToken();
   if ("error" in auth) return auth.error;
-  if (request.headers.get("origin") !== auth.config.studio)
+  if (!isStudioOrigin(request.headers.get("origin"), auth.config.studio))
     return reply({}, 403);
   const input = await readWorkspaceBody(request);
   if ("error" in input) return input.error;

@@ -1,27 +1,122 @@
 import { test, expect, type Page } from "@playwright/test";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import axe from "axe-core";
 import { readWorkspaceBody } from "../src/app/api/workspaces/transport";
 const email = "member@example.test",
   password = "Local-test-only-123";
-const user = { id: "member", email };
+const user = {
+  id: "member",
+  email,
+  email_confirmed_at: "2020-01-01T00:00:00Z",
+};
 let denied = false;
 let mismatch = false,
   unavailable = false,
   revokedCode = false;
 test.beforeEach(() => {
   calls.length = 0;
+  fixtureMails.length = 0;
+  linkIdentities.clear();
   denied = false;
   mismatch = false;
   unavailable = false;
   revokedCode = false;
 });
+type FixtureMail = {
+  token: string;
+  code: string;
+  purpose: string;
+  challenge: string;
+  redirect: string;
+  visited: boolean;
+  exchanged: boolean;
+  requested: string;
+};
+const fixtureMails: FixtureMail[] = [];
+const linkIdentities = new Map<
+  string,
+  typeof user & { recovery_sent_at?: string }
+>();
+const signingSecret = randomUUID();
+function captureMail(body: Record<string, string>, url: URL, purpose: string) {
+  fixtureMails.push({
+    token: randomUUID(),
+    code: randomUUID(),
+    purpose,
+    challenge: body.code_challenge,
+    redirect: url.searchParams.get("redirect_to") ?? "http://127.0.0.1:3091/",
+    visited: false,
+    exchanged: false,
+    requested: new Date().toISOString(),
+  });
+}
+function linkedSession(mail: FixtureMail) {
+  const now = Math.floor(Date.now() / 1000),
+    encode = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString("base64url");
+  const content =
+    encode({ alg: "HS256", typ: "JWT" }) +
+    "." +
+    encode({
+      sub: user.id,
+      iss: "http://127.0.0.1:3092/auth/v1",
+      aud: "authenticated",
+      role: "authenticated",
+      iat: now,
+      exp: now + 3600,
+      amr: [
+        {
+          method: mail.purpose === "recovery" ? "recovery" : "email/signup",
+          timestamp: now,
+        },
+      ],
+    });
+  const access =
+    content +
+    "." +
+    createHmac("sha256", signingSecret).update(content).digest("base64url");
+  const identity = { ...user, recovery_sent_at: mail.requested };
+  linkIdentities.set(access, identity);
+  return {
+    user: identity,
+    access_token: access,
+    refresh_token: "fixture-refresh",
+    expires_in: 3600,
+    token_type: "bearer",
+  };
+}
+async function openFixtureMail(page: Page) {
+  const mail = fixtureMails.at(-1);
+  if (!mail) throw Error("Expected fixture email link");
+  const target =
+    "http://127.0.0.1:3092/auth/v1/verify?" +
+    new URLSearchParams({ token: mail.token, type: mail.purpose });
+  await page.goto(target);
+  return target;
+}
 let challenge = "";
 const calls: string[] = [];
 const fixture = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1:3092");
   const path = url.pathname;
+  if (path === "/auth/v1/verify" && req.method === "GET") {
+    const mail = fixtureMails.find(
+      (entry) => entry.token === url.searchParams.get("token"),
+    );
+    let destination =
+      "http://127.0.0.1:3091/?error=access_denied&error_code=otp_expired";
+    if (mail && !mail.visited && !revokedCode) {
+      mail.visited = true;
+      const target = new URL(mail.redirect);
+      target.searchParams.set("code", mail.code);
+      destination = target.href;
+    }
+    res.writeHead(303, { Location: destination });
+    res.end();
+    return;
+  }
+
   if (path === "/auth/v1/authorize") {
     const callback = "http://127.0.0.1:3091/auth/callback";
     challenge = url.searchParams.get("code_challenge") ?? "";
@@ -48,6 +143,26 @@ const fixture = createServer(async (req, res) => {
   function reply(data: unknown, status = 200) {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(data));
+  }
+  const linkedIdentity = linkIdentities.get(
+    req.headers.authorization?.replace(/^Bearer /, "") ?? "",
+  );
+  if (path === "/auth/v1/user" && linkedIdentity) return reply(linkedIdentity);
+  if (path === "/api/v1/auth/session" && linkedIdentity)
+    req.headers.authorization = "Bearer fixture-access";
+  if (path === "/auth/v1/token" && body.auth_code) {
+    const mail = fixtureMails.find((entry) => entry.code === body.auth_code);
+    if (
+      mail &&
+      mail.visited &&
+      !mail.exchanged &&
+      body.code_verifier &&
+      createHash("sha256").update(body.code_verifier).digest("base64url") ===
+        mail.challenge
+    ) {
+      mail.exchanged = true;
+      return reply(linkedSession(mail));
+    }
   }
   if (path === "/api/v1/workspaces")
     return reply({
@@ -113,7 +228,10 @@ const fixture = createServer(async (req, res) => {
           challenge))
   )
     return reply(session);
-  if (path === "/auth/v1/signup") return reply(user);
+  if (path === "/auth/v1/signup") {
+    captureMail(body, url, "signup");
+    return reply(user);
+  }
   if (
     path === "/auth/v1/verify" &&
     body.token === "123456" &&
@@ -122,8 +240,17 @@ const fixture = createServer(async (req, res) => {
     revokedCode = true;
     return reply(session);
   }
-  if (["/auth/v1/logout", "/auth/v1/resend", "/auth/v1/recover"].includes(path))
+  if (
+    ["/auth/v1/logout", "/auth/v1/resend", "/auth/v1/recover"].includes(path)
+  ) {
+    if (path !== "/auth/v1/logout")
+      captureMail(
+        body,
+        url,
+        path === "/auth/v1/recover" ? "recovery" : "signup",
+      );
     return reply({});
+  }
   reply(
     { code: "invalid_credentials", message: "Do not expose internal details" },
     400,
@@ -156,8 +283,11 @@ test("signup, confirmation, session and logout", async ({ page }) => {
   ).toEqual([]);
   await fill(page);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByLabel("Email code").fill("123456");
-  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email code")).toHaveCount(0);
+  await openFixtureMail(page);
   await expect(page.getByText("Print club")).toBeVisible();
   await expect(page.getByText("Private club")).toHaveCount(0);
   const cookies = await page.context().cookies();
@@ -213,27 +343,38 @@ test("credentials, revoked access and origin checks", async ({
     denied = false;
   }
 });
-test("recovery requires valid code and never signs browser in", async ({
+test("recovery requires a verified link and never signs browser in", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/sign-in?step=forgot");
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send recovery code" }).click();
+  await page
+    .getByRole("button", { name: "Send reset link", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("New password", { exact: true })).toHaveCount(0);
+  const invalidProof = await page.request.post("/auth", {
+    headers: { Origin: "http://127.0.0.1:3091" },
+    data: { action: "reset", password, email, token: "000000" },
+  });
+  expect(invalidProof.status()).toBe(403);
+  expect(calls).not.toContain("password updated");
+  await openFixtureMail(page);
   await page
     .getByRole("button", { name: "Reset password", exact: true })
     .click();
-  await expect(page.getByLabel("Email code")).toBeFocused();
-  await fill(page);
+  await expect(page.getByLabel("New password", { exact: true })).toBeFocused();
+  await page.getByLabel("New password", { exact: true }).fill(password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(password);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
-  await page.getByLabel("Email code").fill("000000");
-  const reset = page.getByRole("button", { name: "Reset password" });
-  await reset.click();
-  await expect(page.getByText(/could not verify/)).toBeVisible();
-  await page.getByLabel("Email code").fill("123456");
-  await reset.click();
+  await page
+    .getByRole("button", { name: "Reset password", exact: true })
+    .click();
   await expect(page.getByText(/Password updated/)).toBeVisible();
   expect(calls).toContain("/auth/v1/recover");
   expect(calls).toContain("password updated");
@@ -245,7 +386,9 @@ test("Google stays disabled with accessible V2 tooltip and server rejection", as
   page,
 }) => {
   await page.goto("/auth/callback?error=denied");
-  await expect(page.getByText(/cancelled/)).toBeVisible();
+  await expect(
+    page.getByText(/invalid, expired or already used/),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Continue with Google" }),
   ).toBeDisabled();
@@ -292,7 +435,9 @@ test("reject invalid input and anonymous sessions before upstream access", async
     { action: "verify", token: "invalid", email },
     { action: "login", password, email: "invalid" },
   ]) {
-    expect((await request.post("/auth", { headers, data })).status()).toBe(400);
+    expect((await request.post("/auth", { headers, data })).status()).toBe(
+      data.action === "reset" ? 403 : 400,
+    );
   }
   const anon = await request.post("/auth", {
     headers,
@@ -303,34 +448,41 @@ test("reject invalid input and anonymous sessions before upstream access", async
   expect(calls.length).toBe(before);
 });
 
-test("resend handles throttling, expired and reused codes", async ({
+test("resend handles throttling, expired and reused links", async ({
   page,
 }) => {
   await page.goto("/sign-in?step=verify");
-  const send = page.getByRole("button", { name: "Send another code" });
+  const send = page.getByRole("button", {
+    name: "Send confirmation link",
+    exact: true,
+  });
   await page.getByLabel("Email address").fill("limit@example.test");
   await send.click();
   await expect(page.getByText(/Too many attempts/)).toBeVisible();
   await page.getByLabel("Email address").fill(email);
   await send.click();
-  await expect(page.getByText(/new code will arrive/)).toBeVisible();
+  await expect(page.getByText(/new email link/)).toBeVisible();
   revokedCode = true;
-  const submit = page.getByRole("button", { name: "Verify email" });
-  await page.getByLabel("Email code").fill("123456");
-  await submit.click();
-  await expect(page.getByText(/could not verify/)).toBeVisible();
+  await openFixtureMail(page);
+  await expect(
+    page.getByText(/invalid, expired or already used/),
+  ).toBeVisible();
   revokedCode = false;
-  await submit.click();
+  await page.goto("/sign-in?step=verify");
+  await page.getByLabel("Email address").fill(email);
+  await send.click();
+  await expect(page.getByText(/new email link/)).toBeVisible();
+  const usedLink = await openFixtureMail(page);
   await expect(page.getByText("Print club")).toBeVisible();
   await page.goto("/account");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText(/signed out on this device/)).toBeVisible();
-  await page.goto("/sign-in?step=verify");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Email code").fill("123456");
-  await submit.click();
-  await expect(page.getByText(/could not verify/)).toBeVisible();
+  await page.goto(usedLink);
+  await expect(
+    page.getByText(/invalid, expired or already used/),
+  ).toBeVisible();
 });
+
 test("password mismatch and duplicate form submission", async ({ page }) => {
   await page.goto("/sign-in?step=signup");
   await fill(page);
@@ -343,7 +495,10 @@ test("password mismatch and duplicate form submission", async ({ page }) => {
   expect(calls).toHaveLength(0);
   await page.getByLabel("Confirm password", { exact: true }).fill(password);
   await submit.dblclick();
-  await expect(page.getByLabel("Email code")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email code")).toHaveCount(0);
   expect(calls.filter((p) => p === "/auth/v1/signup")).toHaveLength(1);
 });
 test("API outage and mismatched identity fail closed, retry recovers", async ({
@@ -358,6 +513,8 @@ test("API outage and mismatched identity fail closed, retry recovers", async ({
     name: "Account service unavailable",
   });
   await expect(failure).toBeVisible();
+  await expect(page.locator(".availability-card")).toBeVisible();
+  await expect(page.getByText("Reference: BK-AUTH-002")).toBeVisible();
   unavailable = false;
   mismatch = true;
   const retry = page.getByRole("link", { name: "Try again" });
@@ -374,16 +531,26 @@ test("API outage and mismatched identity fail closed, retry recovers", async ({
 });
 test("invalid OAuth code cannot redirect off site", async ({ page }) => {
   await page.goto("/auth/callback?code=invalid&next=https://example.test");
-  await expect(page).toHaveURL("http://127.0.0.1:3091/sign-in?step=failed");
-  await expect(page.getByText(/cancelled/)).toBeVisible();
+  await expect(page).toHaveURL(
+    "http://127.0.0.1:3091/sign-in?step=link-invalid",
+  );
+  await expect(
+    page.getByText(/invalid, expired or already used/),
+  ).toBeVisible();
 });
 test("auth forms support keyboard, RTL, narrow layouts and axe", async ({
   page,
 }) => {
   for (const step of ["login", "signup", "verify", "forgot", "reset"]) {
     await page.goto("/sign-in?step=" + step);
+    if (step === "reset")
+      await expect(page).toHaveURL("http://127.0.0.1:3091/reset-password");
     await page.addScriptTag({ content: axe.source });
-    await expect(page.getByLabel("Email address")).toBeEnabled();
+    if (step === "reset")
+      await expect(
+        page.getByRole("heading", { name: "Reset link required" }),
+      ).toBeVisible();
+    else await expect(page.getByLabel("Email address")).toBeEnabled();
     await page.setViewportSize({ width: 320, height: 800 });
     await page.evaluate(() => {
       document.documentElement.dir = "rtl";
@@ -399,9 +566,19 @@ test("auth forms support keyboard, RTL, narrow layouts and axe", async ({
         ]),
       ),
     ).toEqual([]);
-    await page.getByLabel("Email address").focus();
-    await page.keyboard.press("Tab");
-    await expect(page.locator("form :focus")).toHaveCount(1);
+    if (step === "reset") {
+      await page
+        .getByRole("link", { name: "Request a new reset link" })
+        .focus();
+      await page.keyboard.press("Tab");
+      await expect(
+        page.getByRole("link", { name: "Back to sign in" }),
+      ).toBeFocused();
+    } else {
+      await page.getByLabel("Email address").focus();
+      await page.keyboard.press("Tab");
+      await expect(page.locator("form :focus")).toHaveCount(1);
+    }
   }
 });
 test("concurrent session checks and bounded inputs", async ({ request }) => {
@@ -661,4 +838,45 @@ test("forged cookies never unlock private pages and public resources stay public
   const publicResult = await request.get("/horizon.svg", { maxRedirects: 0 });
   expect(publicResult.status()).toBe(200);
   expect(publicResult.headers().location).toBeUndefined();
+});
+
+test("loopback aliases accept the configured port and reject foreign origins", async ({
+  request,
+}) => {
+  for (const [origin, status] of [
+    ["http://localhost:3091", 200],
+    ["http://127.0.0.1:3091", 200],
+    ["http://localhost:3099", 403],
+    ["https://localhost:3091", 403],
+    ["https://example.test", 403],
+    ["null", 403],
+  ] as const) {
+    const response = await request.post("/auth", {
+      headers: { Origin: origin },
+      data: { action: "logout" },
+    });
+    expect(response.status(), origin).toBe(status);
+  }
+});
+
+test("callback preserves the validated loopback alias and rejects foreign hosts", async ({
+  request,
+}) => {
+  const response = await request.get("/auth/callback?error=denied", {
+    headers: { Host: "localhost:3091" },
+    maxRedirects: 0,
+  });
+  expect(response.status()).toBe(303);
+  const destination = new URL(
+    response.headers().location,
+    "http://localhost:3091",
+  );
+  expect(destination.origin).toBe("http://localhost:3091");
+  expect(destination.pathname).toBe("/sign-in");
+  expect(destination.searchParams.get("step")).toBe("link-invalid");
+  const foreign = await request.get("/auth/callback?error=denied", {
+    headers: { Host: "example.test" },
+    maxRedirects: 0,
+  });
+  expect(foreign.status()).toBe(403);
 });

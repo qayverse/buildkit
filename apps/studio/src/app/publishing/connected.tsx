@@ -1,4 +1,5 @@
 "use client";
+import { useNotice } from "../feedback";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { WorkspaceAccess, type Access } from "../workspaces/access";
@@ -47,6 +48,7 @@ function Publishing({ access }: { access: Access }) {
     [message, tell] = useState(""),
     [delivery, setDelivery] = useState<Distribution>(),
     [review, setReview] = useState("");
+  useNotice(message);
   const dialog = useRef<HTMLDialogElement>(null),
     controller = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -255,7 +257,7 @@ function Publishing({ access }: { access: Access }) {
           </p>
           <p>
             Review this version snapshot before approving. To include newer
-            draft edits, save a checkpoint in the builder first.
+            draft edits, save a version in the builder first.
           </p>
           <details>
             <summary>Review configuration</summary>

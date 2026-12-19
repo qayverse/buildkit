@@ -1,3 +1,4 @@
+import { isStudioOrigin } from "../../auth/server";
 import { uncached } from "../../auth/server";
 import { reply, resolveAccessToken } from "./session";
 import { readWorkspaceBody, withUpstreamHeaders } from "./transport";
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
   const session = await resolveAccessToken();
   if ("error" in session) return session.error;
 
-  if (request.headers.get("origin") !== session.config.studio) {
+  if (!isStudioOrigin(request.headers.get("origin"), session.config.studio)) {
     return reply({ message: "Invalid origin." }, 403);
   }
   const input = await readWorkspaceBody(request);

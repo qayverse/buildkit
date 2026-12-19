@@ -12,6 +12,235 @@ async function login(page: Page, email = "owner@example.test") {
   await page.getByLabel("New workspace name").waitFor();
 }
 
+test("Reviewed rate binding persists a draft and changes customer pricing only after publication", async ({
+  page,
+  browser,
+}) => {
+  await login(page);
+  await page.getByLabel("New workspace name").fill("Reviewed pricing business");
+  await page
+    .getByRole("button", { name: "Create workspace", exact: true })
+    .click();
+  await page.waitForURL(/workspace=/);
+  const workspace = new URL(page.url()).searchParams.get("workspace");
+  const root = `/api/workspaces/${workspace}`;
+  const headers = { Origin: "http://127.0.0.1:3097" };
+  const made = await page.request.post(root + "/widgets", {
+    headers,
+    data: {
+      source: "blank",
+      name: "Reviewed quantity estimate",
+      slug: "reviewed-" + crypto.randomUUID(),
+      config: {
+        fields: [
+          {
+            id: "quantity",
+            label: "Quantity",
+            type: "number",
+            defaultValue: 2,
+          },
+        ],
+        pricing: { mode: "per_unit", unitFieldId: "quantity", unitRate: 20 },
+      },
+    },
+  });
+  expect(made.status()).toBe(201);
+  const original = await made.json();
+  const approve = async (id: string) => {
+    const current = await (
+      await page.request.get(`${root}/widgets/${original.id}`)
+    ).json();
+    expect(
+      (
+        await page.request.post(
+          `${root}/widgets/${original.id}/versions/${id}/approve`,
+          {
+            headers: { ...headers, "If-Match": `"${current.revision}"` },
+            data: {},
+          },
+        )
+      ).status(),
+    ).toBe(200);
+  };
+  const publish = async (id: string) => {
+    const current = await (
+      await page.request.get(`${root}/widgets/${original.id}`)
+    ).json();
+    expect(
+      (
+        await page.request.post(`${root}/widgets/${original.id}/publish`, {
+          headers: { ...headers, "If-Match": `"${current.revision}"` },
+          data: { versionId: id },
+        })
+      ).status(),
+    ).toBe(200);
+  };
+  await approve(original.versions[0].id);
+  await publish(original.versions[0].id);
+  const publicContext = await browser.newContext();
+  try {
+    const publicPage = await publicContext.newPage();
+    const expectPrice = async (amount: string) => {
+      await publicPage.goto(`http://127.0.0.1:3097/w/${original.slug}`);
+      await publicPage
+        .getByRole("button", { name: /Calculate estimate/ })
+        .click();
+      await expect(publicPage.locator("#total")).toHaveText(amount);
+    };
+    await expectPrice("$40.00");
+    await page.goto(`/workspaces/resources?workspace=${workspace}`);
+    await expect(
+      page.getByLabel("Choose rate card", { exact: true }),
+    ).toBeEnabled();
+    await page.getByLabel("Choose rate card", { exact: true }).setInputFiles({
+      name: "reviewed-prices.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("item,unit,rate\nPrinted sheet,copy,30"),
+    });
+    await expect(
+      page.getByRole("heading", {
+        name: "Review extracted rates",
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 25000 });
+    const jobId = new URL(page.url()).searchParams.get("job");
+    const job = await (
+      await page.request.get(`${root}/rate-cards/jobs/${jobId}`)
+    ).json();
+    const bindingBody = {
+      rates: job.extractedVersion.extractedRates,
+      widgetId: original.id,
+      widgetRevision: original.revision,
+    };
+    expect(
+      (
+        await page.request.post(`${root}/rate-cards/jobs/${jobId}/confirm`, {
+          headers,
+          data: bindingBody,
+        })
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await (
+          await page.request.get(`${root}/rate-cards/jobs/${jobId}`)
+        ).json()
+      ).status,
+    ).toBe("extracted");
+    expect(
+      (await (await page.request.get(`${root}/widgets/${original.id}`)).json())
+        .config.pricing.unitRate,
+    ).toBe(20);
+    const outside = await page.request.post(
+      "http://127.0.0.1:3096/auth/v1/token?grant_type=password",
+      {
+        data: { email: "other@example.test", password: "Local-only-test-123" },
+      },
+    );
+    expect(outside.status()).toBe(200);
+    const outsideToken = (await outside.json()).access_token;
+    expect(
+      (
+        await page.request.post(
+          `http://127.0.0.1:3095/api/v1/workspaces/${workspace}/rate-cards/jobs/${jobId}/confirm`,
+          {
+            headers: { Authorization: "Bearer " + outsideToken },
+            data: bindingBody,
+          },
+        )
+      ).status(),
+    ).toBe(404);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.addScriptTag({ content: axe.source });
+    expect(
+      await page.evaluate(async () => {
+        const shell = document.querySelector(".workspace-shell");
+        if (!shell) throw new Error("Workspace navigation missing");
+        return (
+          await window.axe.run(shell, {
+            runOnly: {
+              type: "tag",
+              values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+            },
+          })
+        ).violations;
+      }),
+    ).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath("reviewed-rates-mobile.png"),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const toolsLoaded = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        response.url().includes("/widgets?limit=50"),
+    );
+    await page
+      .getByRole("button", { name: "Load available tools", exact: true })
+      .click();
+    expect((await toolsLoaded).ok()).toBe(true);
+    await expect(
+      page
+        .getByRole("combobox", { name: "Tool to update", exact: true })
+        .locator("option", { hasText: "Reviewed quantity estimate" }),
+    ).toHaveCount(1, { timeout: 15000 });
+    await page
+      .getByRole("combobox", { name: "Tool to update", exact: true })
+      .selectOption(original.id);
+    await page
+      .getByLabel("I reviewed every item, unit and rate.", { exact: true })
+      .check();
+    await page
+      .getByRole("button", { name: "Confirm reviewed rates", exact: true })
+      .click();
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Rates applied to a new saved draft version" }),
+    ).toContainText("Rates applied to a new saved draft version");
+    await page.reload();
+    const draft = await (
+      await page.request.get(`${root}/widgets/${original.id}`)
+    ).json();
+    expect(draft.config.pricing.unitRate).toBe(30);
+    const saved = draft.versions.find(
+      (version: { versionNumber: number }) =>
+        version.versionNumber > original.versions[0].versionNumber,
+    );
+    expect(saved.status).toBe("draft");
+    const duplicate = await page.request.post(
+      `${root}/rate-cards/jobs/${jobId}/confirm`,
+      { headers, data: { ...bindingBody, widgetRevision: draft.revision } },
+    );
+    expect(duplicate.status()).toBe(409);
+    expect(
+      (await (await page.request.get(`${root}/widgets/${original.id}`)).json())
+        .versions,
+    ).toHaveLength(draft.versions.length);
+    await expectPrice("$40.00");
+    // Approval is mandatory; a newly created draft version cannot be published.
+    expect(
+      (
+        await page.request.post(`${root}/widgets/${original.id}/publish`, {
+          headers: { ...headers, "If-Match": `"${draft.revision}"` },
+          data: { versionId: saved.id },
+        })
+      ).status(),
+    ).toBe(409);
+    await approve(saved.id);
+    await publish(saved.id);
+    await expectPrice("$60.00");
+  } finally {
+    await publicContext.close();
+  }
+});
+
 test("Studio completes onboarding through signed auth, NestJS and real PostgreSQL", async ({
   page,
   browser,
@@ -213,10 +442,8 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .getByLabel("Question label", { exact: true })
     .fill("Print quantity");
   await expect(page.getByRole("status")).toHaveText("All changes saved");
-  await page
-    .getByRole("button", { name: "Save checkpoint", exact: true })
-    .click();
-  await expect(page.getByRole("status")).toHaveText("Checkpoint saved");
+  await page.getByRole("button", { name: "Save version", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Version saved");
   await page
     .getByRole("combobox", { name: "Editor section", exact: true })
     .click();
@@ -264,11 +491,28 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .getByRole("combobox", { name: "Editor section", exact: true })
     .click();
   await page.getByRole("option", { name: "Versions", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("button", { name: "Restore version 1", exact: true })
     .click();
-  await expect(page.getByRole("status")).toHaveText("Checkpoint restored");
+  const restoreDialog = page.getByRole("dialog", {
+    name: "Restore saved version?",
+  });
+  await expect(
+    restoreDialog.getByRole("button", { name: "Cancel", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(restoreDialog).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Restore version 1", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Restore version 1", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Restore saved version?" })
+    .getByRole("button", { name: "Restore version", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toHaveText("Saved version restored");
 });
 
 test("Business resources upload actual files, review rates and preserve live tools", async ({
@@ -304,8 +548,8 @@ test("Business resources upload actual files, review rates and preserve live too
     .getByRole("button", { name: "Confirm reviewed rates", exact: true })
     .click();
   await expect(
-    page.getByText("Rates confirmed. Published tools have not changed.", {
-      exact: true,
+    page.getByRole("status").filter({
+      hasText: "Rates confirmed. Published tools have not changed.",
     }),
   ).toBeVisible();
   await page.reload();
@@ -380,9 +624,11 @@ test("Connected CRM manages a real customer lead, notes, reports, notifications 
     { exact: true },
   );
   await preference.check();
-  await expect(page.getByRole("status")).toHaveText(
-    "Lead email notifications enabled",
-  );
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Lead email notifications enabled" }),
+  ).toHaveText("Lead email notifications enabled");
   const sessionId = crypto.randomUUID();
   for (const eventType of ["view", "start"]) {
     const event = await page.request.post(
@@ -459,9 +705,11 @@ test("Connected CRM manages a real customer lead, notes, reports, notifications 
     .getByRole("button", { name: "Notifications", exact: true })
     .click();
   await preference.uncheck();
-  await expect(page.getByRole("status")).toHaveText(
-    "Lead email notifications disabled",
-  );
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Lead email notifications disabled" }),
+  ).toHaveText("Lead email notifications disabled");
   await page.getByRole("button", { name: "Inbox", exact: true }).click();
   await page
     .getByRole("button", { name: "Delete customer information", exact: true })
@@ -1306,8 +1554,11 @@ test("Onboarding resumes saved steps, supports browser history and explicitly ca
       exact: true,
     }),
   ).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Start fresh", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Start fresh", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "Get started", exact: true }),
   ).toBeVisible();
@@ -1334,8 +1585,11 @@ test("Onboarding resumes saved steps, supports browser history and explicitly ca
       await route.fulfill({ status: 409, json: {} });
     } else await route.continue();
   });
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Cancel setup", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel setup", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Setup paused", exact: true }),
   ).toBeVisible();
@@ -1355,8 +1609,11 @@ test("Onboarding resumes saved steps, supports browser history and explicitly ca
   await expect(
     page.getByRole("button", { name: "Cancel setup", exact: true }),
   ).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Cancel setup", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel setup", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Workspace dashboard", exact: true }),
   ).toBeVisible();
@@ -1464,7 +1721,7 @@ for (const role of ["analyst", "editor", "admin"] as const) {
           .getByLabel("Question label", { exact: true })
           .fill(`${role} quantity`);
         await expect(
-          member.getByText("All changes saved", { exact: true }),
+          member.getByRole("status").filter({ hasText: "All changes saved" }),
         ).toBeVisible();
       }
       if (role === "analyst") {

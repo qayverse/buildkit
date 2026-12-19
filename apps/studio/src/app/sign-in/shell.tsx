@@ -1,6 +1,7 @@
 import { Access } from "./access";
 import { settings } from "../auth/server";
 import { Brand } from "../shared";
+import Link from "next/link";
 import "./sign-in.css";
 export function AccessShell({
   step,
@@ -37,6 +38,11 @@ export function AccessShell({
             returnTo={returnTo}
             enabled={Boolean(settings())}
           />
+          <nav className="auth-legal" aria-label="Legal information">
+            <Link href="/terms">Terms</Link>
+            <span aria-hidden="true"> · </span>
+            <Link href="/privacy">Privacy</Link>
+          </nav>
         </div>
       </section>
     </main>

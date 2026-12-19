@@ -1,11 +1,53 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { CookieOptions } from "@supabase/ssr";
-import { provider, settings } from "./app/auth/server";
+import { provider, isStudioOrigin } from "./app/auth/server";
+import { analyzeConfiguration } from "./app/auth/configuration";
+import {
+  unavailableDocument,
+  type AvailabilityCode,
+} from "./app/auth/unavailable";
 import { verifySession } from "./app/auth/session";
 import { returnDestination } from "./app/auth/paths";
 export async function proxy(request: NextRequest) {
-  const config = settings();
+  const configuration = analyzeConfiguration(process.env);
+  const config = configuration.config;
   const signIn = request.nextUrl.pathname === "/sign-in";
+  if (
+    config &&
+    request.nextUrl.pathname === "/" &&
+    (request.nextUrl.searchParams.has("code") ||
+      request.nextUrl.searchParams.has("error"))
+  ) {
+    const host = request.headers.get("host");
+    const studio = host
+      ? request.nextUrl.protocol + "//" + host
+      : config.studio;
+    if (!isStudioOrigin(studio, config.studio))
+      return new NextResponse("Invalid Studio origin", {
+        status: 403,
+        headers: { "Cache-Control": "no-store" },
+      });
+    const target = new URL(
+      request.nextUrl.searchParams.has("error")
+        ? "/sign-in?step=link-invalid"
+        : request.cookies.get("bk-email-flow")?.value === "recovery"
+          ? "/auth/recovery/callback"
+          : "/auth/callback",
+      studio,
+    );
+    if (!request.nextUrl.searchParams.has("error"))
+      for (const key of ["code", "sb_flow_id"]) {
+        const value = request.nextUrl.searchParams.get(key);
+        if (value) target.searchParams.set(key, value);
+      }
+    return NextResponse.redirect(target.href + "#", {
+      status: 303,
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
   const changes = new Map<string, { value: string; options: CookieOptions }>();
   function finish(response: NextResponse) {
     for (const [name, { value, options }] of changes)
@@ -13,20 +55,30 @@ export async function proxy(request: NextRequest) {
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }
-  function unavailable() {
+  function unavailable(
+    code: AvailabilityCode = "BK-AUTH-002",
+    reason = "session_verification_unavailable",
+  ) {
+    console.error(
+      "studio.auth.unavailable",
+      JSON.stringify({
+        code,
+        reason,
+        ...(code === "BK-AUTH-001" ? { issues: configuration.issues } : {}),
+      }),
+    );
     return finish(
-      new NextResponse(
-        '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account service unavailable</title></head><body><main><h1>Account service unavailable</h1><p>We could not verify your session. Please try again shortly.</p><a href="">Try again</a></main></body></html>',
-        {
-          status: 503,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Content-Security-Policy":
-              "default-src \'none\'; frame-ancestors \'none\'; base-uri \'none\'",
-            "Retry-After": "5",
-          },
+      new NextResponse(unavailableDocument(code), {
+        status: 503,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy":
+            "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+          "Referrer-Policy": "no-referrer",
+          "Retry-After": "5",
+          "X-Buildkit-Error": code,
         },
-      ),
+      }),
     );
   }
   function login(expired = false) {
@@ -39,7 +91,10 @@ export async function proxy(request: NextRequest) {
     if (expired) url.searchParams.set("step", "expired");
     return finish(NextResponse.redirect(url, 303));
   }
-  if (!config) return signIn ? finish(NextResponse.next()) : unavailable();
+  if (!config)
+    return signIn
+      ? finish(NextResponse.next())
+      : unavailable("BK-AUTH-001", "invalid_configuration");
   const hasSession = request.cookies
     .getAll()
     .some(({ name }) => name === "bk-auth" || /^bk-auth\.\d+$/.test(name));
@@ -53,7 +108,8 @@ export async function proxy(request: NextRequest) {
       },
     });
     const result = await verifySession(config, auth);
-    if (result.kind === "unavailable") return unavailable();
+    if (result.kind === "unavailable")
+      return unavailable("BK-AUTH-002", result.reason);
     if (result.kind === "expired") {
       clear();
       return login(true);

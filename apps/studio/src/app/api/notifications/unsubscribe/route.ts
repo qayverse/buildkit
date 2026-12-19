@@ -1,7 +1,13 @@
+import { isStudioOrigin } from "../../../auth/server";
 import { reply } from "../../workspaces/session";
 import { readWorkspaceBody } from "../../workspaces/transport";
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== process.env.STUDIO_ORIGIN)
+  if (
+    !isStudioOrigin(
+      request.headers.get("origin"),
+      process.env.STUDIO_ORIGIN ?? "",
+    )
+  )
     return reply({}, 403);
   const input = await readWorkspaceBody(request);
   if ("error" in input) return input.error;

@@ -1,4 +1,5 @@
 "use client";
+import { useNotice } from "../../feedback";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -55,6 +56,7 @@ function Settings() {
     [busy, wait] = useState(false),
     [notice, notify] = useState(""),
     [error, warn] = useState("");
+  useNotice(notice);
   useEffect(() => {
     let active = true;
     if (!isId(workspace)) {

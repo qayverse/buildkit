@@ -1,3 +1,4 @@
+import { isStudioOrigin } from "../../../auth/server";
 import { resolveAccessToken, reply } from "../../workspaces/session";
 import {
   readWorkspaceBody,
@@ -32,7 +33,7 @@ async function forward(
   const headers = new Headers({ Authorization: "Bearer " + auth.token });
   let body: string | undefined;
   if (method !== "GET") {
-    if (request.headers.get("origin") !== auth.config.studio)
+    if (!isStudioOrigin(request.headers.get("origin"), auth.config.studio))
       return reply({}, 403);
     const input = await readWorkspaceBody(request);
     if ("error" in input) return input.error;
