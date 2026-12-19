@@ -1544,3 +1544,7 @@ h3{font-size:var(--text-lg);line-height:1.35;letter-spacing:-.015em;font-weight:
  .app-mobile-nav nav a{padding:10px 12px;border-radius:9px;color:var(--muted);font-weight:550;text-decoration:none}
  .app-mobile-nav nav a[aria-current=page]{background:#efeaff;color:var(--purple)}
 }
+
+/* Phase 5-9 */
+.lib-card .bk-line{margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+.ob-preview .total dd{color:var(--purple)}
