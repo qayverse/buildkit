@@ -231,6 +231,12 @@ export function Dashboard({
               </h1>
               <p>{name}</p>
             </div>
+            <a
+              className="bk-button outline bk-danger-outline"
+              href={`/workspaces/settings?workspace=${workspace}#danger-zone`}
+            >
+              Delete workspace
+            </a>
             {access.editTools && (
               <a className="primary" href={next}>
                 <Plus />

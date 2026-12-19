@@ -1558,3 +1558,7 @@ h3{font-size:var(--text-lg);line-height:1.35;letter-spacing:-.015em;font-weight:
 .ob-rates .ob-row[aria-pressed=true]{border-color:var(--purple);background:#efeaff}
 
 .bk-readiness{list-style:none;padding:12px 16px;margin:12px 0;display:grid;gap:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;font-size:14px}
+
+.bk-danger-outline{color:var(--danger);border-color:#f0c4c8;text-decoration:none}
+.bk-danger-outline:hover{background:var(--danger-bg);border-color:var(--danger)}
+.settings-danger{border-color:#f0c4c8}
