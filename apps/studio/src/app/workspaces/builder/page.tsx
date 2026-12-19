@@ -236,6 +236,7 @@ function Builder({ access }: { access: Access }) {
             Save changes
           </Button>
           <Button
+            variant="outline"
             disabled={!access.editTools || busy || dirty || conflict}
             onClick={() => checkpoint()}
           >
@@ -294,6 +295,7 @@ function Builder({ access }: { access: Access }) {
           onChange={setTab}
         />
         <Button
+          variant="quiet"
           disabled={!access.editTools || !past.length || busy || conflict}
           onClick={() => {
             forward([draft, ...future].slice(0, 40));
@@ -305,6 +307,7 @@ function Builder({ access }: { access: Access }) {
           Undo
         </Button>
         <Button
+          variant="quiet"
           disabled={!access.editTools || !future.length || busy || conflict}
           onClick={() => {
             remember([...past, draft]);
@@ -330,6 +333,8 @@ function Builder({ access }: { access: Access }) {
             {draft.fields.map((f) => (
               <Button
                 key={f.id}
+                variant={selected === f.id ? "outline" : "quiet"}
+                className="bk-question-row"
                 aria-pressed={selected === f.id}
                 onClick={() => select(f.id)}
               >
@@ -337,6 +342,7 @@ function Builder({ access }: { access: Access }) {
               </Button>
             ))}
             <Button
+              variant="outline"
               disabled={
                 !access.editTools || draft.fields.length >= 100 || conflict
               }
