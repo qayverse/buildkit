@@ -29,6 +29,7 @@ test("build, reorder, undo, recover and simulate without changing the saved draf
   );
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(questions.getByRole("button").first()).toHaveText("City");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("All changes saved");
   await page.reload();
   await expect(questions.getByRole("button").first()).toHaveText("City");
@@ -80,10 +81,14 @@ test("missing tool and stale tabs protect newer saved edits", async ({
   await page
     .getByLabel("Question label", { exact: true })
     .fill("Latest quantity");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("All changes saved");
   await other
     .getByLabel("Question label", { exact: true })
     .fill("Stale quantity");
+  await other
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
   await expect(
     other.getByRole("heading", { name: "A newer draft exists", exact: true }),
   ).toBeVisible();
