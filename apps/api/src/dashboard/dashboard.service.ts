@@ -127,13 +127,25 @@ export class DashboardService {
       totalSessions,
     ] = await Promise.all([
       this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: "draft" },
+        where: {
+          workspaceId: tenant.workspaceId,
+          status: "draft",
+          deletedAt: null,
+        },
       }),
       this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: "published" },
+        where: {
+          workspaceId: tenant.workspaceId,
+          status: "published",
+          deletedAt: null,
+        },
       }),
       this.prisma.widget.count({
-        where: { workspaceId: tenant.workspaceId, status: "archived" },
+        where: {
+          workspaceId: tenant.workspaceId,
+          status: "archived",
+          deletedAt: null,
+        },
       }),
       this.prisma.discoverySession.count({
         where: {
@@ -143,7 +155,7 @@ export class DashboardService {
         },
       }),
       this.prisma.widget.findMany({
-        where: { workspaceId: tenant.workspaceId },
+        where: { workspaceId: tenant.workspaceId, deletedAt: null },
         orderBy: [{ updatedAt: "desc" }],
         take: 4,
       }),
@@ -367,10 +379,18 @@ export class DashboardService {
     const [draftCount, publishedCount, submissionsUsed, aiAgg] =
       await Promise.all([
         this.prisma.widget.count({
-          where: { workspaceId: tenant.workspaceId, status: "draft" },
+          where: {
+            workspaceId: tenant.workspaceId,
+            status: "draft",
+            deletedAt: null,
+          },
         }),
         this.prisma.widget.count({
-          where: { workspaceId: tenant.workspaceId, status: "published" },
+          where: {
+            workspaceId: tenant.workspaceId,
+            status: "published",
+            deletedAt: null,
+          },
         }),
         this.countLeads(tenant, {
           where: {
@@ -393,6 +413,15 @@ export class DashboardService {
 
     return {
       planTier,
+      brandingRemoval: access.limits.brandingRemoval,
+      published: {
+        used: publishedCount,
+        limit: access.limits.published,
+        remaining:
+          access.limits.published === null
+            ? null
+            : Math.max(0, access.limits.published - publishedCount),
+      },
       widgets: {
         used: widgetsUsed,
         limit: quota.widgets,
@@ -429,6 +458,7 @@ export class DashboardService {
       this.prisma.widget.findMany({
         where: {
           workspaceId: tenant.workspaceId,
+          deletedAt: null,
           name: { contains: query.q, mode: "insensitive" },
         },
         orderBy: [{ updatedAt: "desc" }],
