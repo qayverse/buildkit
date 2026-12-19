@@ -273,7 +273,37 @@ export class InMemoryPrismaService {
     return new Date(1_760_000_000_000 + this.clockTick);
   }
 
-  async $queryRaw(query: { sql: string; values: unknown[] }) {
+  async $queryRaw(
+    query: { sql: string; values: unknown[] } | TemplateStringsArray,
+    ...params: unknown[]
+  ) {
+    if (!("sql" in query)) {
+      const sql = query.join("?");
+      // These fixtures run serially. Lock contention requires PostgreSQL.
+      if (
+        sql === "SELECT 1 FROM pg_advisory_xact_lock(28417,hashtext(?))" ||
+        sql === "SELECT 1 FROM pg_advisory_xact_lock(hashtext(?))"
+      ) return [{ value: 1 }];
+      if (
+        sql.includes("FROM public.memberships m JOIN public.workspaces") &&
+        sql.includes('GROUP BY e."planId"')
+      ) {
+        const owned = [...this.memberships.values()]
+          .filter(
+            (m) =>
+              m.userId === params[0] &&
+              m.status === "active" &&
+              m.role === "owner" &&
+              this.workspaces.get(m.workspaceId)?.status === "active",
+          )
+          .map((m) => m.workspaceId)
+          .sort();
+        return owned.length
+          ? [{ planId: "free", count: owned.length, workspaceId: owned[0] }]
+          : [];
+      }
+      throw Error("Unsupported in-memory tagged SQL query");
+    }
     if (query.sql.includes("buildkit_private.entitlements")) {
       const id = query.values[0];
       if (typeof id !== "string" || !this.workspaces.has(id)) return [];
@@ -763,7 +793,7 @@ export class InMemoryPrismaService {
       where: {
         workspaceId?: string;
         slug?: string;
-        id?: string;
+        id?: string | { not: string };
         status?: WidgetStatus;
         deletedAt?: null;
       };
@@ -772,7 +802,8 @@ export class InMemoryPrismaService {
         if (args.where.workspaceId && w.workspaceId !== args.where.workspaceId)
           continue;
         if (args.where.slug && w.slug !== args.where.slug) continue;
-        if (args.where.id && w.id !== args.where.id) continue;
+        const id = args.where.id;
+        if (typeof id === "string" ? w.id !== id : id?.not === w.id) continue;
         if (args.where.status && w.status !== args.where.status) continue;
         if (args.where.deletedAt === null && w.deletedAt !== null) continue;
         return w;

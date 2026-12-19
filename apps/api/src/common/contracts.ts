@@ -1,3 +1,4 @@
+import { AnalyticsContext } from "./widget-analytics";
 import { z } from "zod";
 
 export const WorkspaceStatusSchema = z.enum([
@@ -872,7 +873,6 @@ export interface LocaleContractDto {
   };
 }
 
-import { AnalyticsContext } from "./widget-analytics";
 export const PublicEvaluateSchema = z
   .object({
     recordAnalytics: z.boolean().default(true),

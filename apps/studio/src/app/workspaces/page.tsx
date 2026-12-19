@@ -43,7 +43,7 @@ export default function Workspaces() {
   const full = !!quota && quota.used >= quota.limit;
   const [cursor, paginate] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [expired, setExpired] = useState(false);
+  const [failure, setFailure] = useState(0);
   const [items, set] = useState<Workspace[]>(),
     [sessions, list] = useState<Session[]>(),
     [error, warn] = useState(""),
@@ -56,7 +56,7 @@ export default function Workspaces() {
     let active = true;
     const controller = new AbortController();
     warn("");
-    setExpired(false);
+    setFailure(0);
     select("");
     setAccess(undefined);
     list(undefined);
@@ -125,7 +125,7 @@ export default function Workspaces() {
     load().catch((e) => {
       if (active) {
         warn(reason(e));
-        setExpired(e instanceof Failure && e.status === 401);
+        setFailure(e instanceof Failure ? e.status : 0);
       }
     });
     return () => {
@@ -153,7 +153,7 @@ export default function Workspaces() {
     workspace === requestedWorkspace &&
     access &&
     (!error || access.businessReady) &&
-    !expired
+    ![401, 403, 404].includes(failure)
   )
     return (
       <Dashboard
@@ -183,7 +183,10 @@ export default function Workspaces() {
         <h1>{workspace ? "Workspace dashboard" : "Your workspaces"}</h1>
         {error && (
           <div role="alert">
-            {error} {expired && <Link href="/sign-in">Sign in</Link>}
+            {error} {failure === 401 && <Link href="/sign-in">Sign in</Link>}{" "}
+            {[403, 404].includes(failure) && (
+              <Link href="/workspaces">Choose a workspace</Link>
+            )}
             <Button
               variant="outline"
               onClick={() => {

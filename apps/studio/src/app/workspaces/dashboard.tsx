@@ -76,6 +76,16 @@ function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
         <Link className="primary" href="/sign-in">
           Sign in
         </Link>
+      ) : error instanceof Failure && [403, 404].includes(error.status) ? (
+        <>
+          <a className="primary" href="/workspaces">
+            Choose a workspace
+          </a>
+          <Button variant="outline" onClick={retry}>
+            <RefreshCw />
+            Try again
+          </Button>
+        </>
       ) : (
         <Button variant="outline" onClick={retry}>
           <RefreshCw />

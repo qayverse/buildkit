@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { provider, settings, isStudioOrigin } from "./server";
 import { recoveryAccess } from "./recovery";
-import { returnDestination } from "./paths";
+import { signupDestination } from "./paths";
 export async function completeEmailLink(
   request: Request,
   purpose: "auth" | "recovery",
@@ -70,7 +70,7 @@ export async function completeEmailLink(
                   : "/sign-in?step=link-invalid";
             }
           } else if (purpose === "auth")
-            destination = returnDestination(url.searchParams.get("returnTo"));
+            destination = signupDestination(url.searchParams.get("returnTo"));
           else client.clear();
         } else client.clear();
       }
