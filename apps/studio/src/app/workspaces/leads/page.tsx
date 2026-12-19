@@ -1,16 +1,26 @@
 "use client";
+import { useWorkspaceRefresh } from "../refresh";
 import { useFeedback } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Brand } from "../../shared";
-import { Button, Overlay, Skeleton } from "../../controls";
+import {
+  Button,
+  Overlay,
+  Skeleton,
+  Loader,
+  FetchError,
+  SectionSwitch,
+} from "../../controls";
 import { Dropdown } from "../../dropdown";
 import { api, isId, Failure } from "../../onboarding/store";
 import "../../library/library.css";
 import "./leads.css";
+type Tool = { id: string; name: string; status: string };
+type ToolCounts = Record<string, Record<string, number>>;
 type Lead = {
+  widgetId: string;
   id: string;
   name: string;
   contact: string;
@@ -35,6 +45,7 @@ type Count = {
   country?: string;
 };
 type Report = {
+  byTool?: ToolCounts;
   totals: Record<string, number>;
   conversion: number | null;
   abandoned: number;
@@ -77,32 +88,139 @@ export default function LeadsPage() {
 }
 function LeadsPageContent({ access }: { access: Access }) {
   return (
-    <Suspense
-      fallback={
-        <main className="lib">
-          <Skeleton />
-        </main>
-      }
-    >
+    <Suspense fallback={null}>
       <Inbox access={access} />
     </Suspense>
   );
 }
 function Inbox({ access }: { access: Access }) {
+  const params = useSearchParams();
+  return (
+    <WorkspaceInbox
+      key={params.get("workspace") + ":" + (params.get("lead") ?? "")}
+      access={access}
+    />
+  );
+}
+function WorkspaceInbox({ access }: { access: Access }) {
   const params = useSearchParams(),
     workspace = params.get("workspace") ?? "";
-  const [tab, setTab] = useState(
-    !access.editTools || params.get("view") === "analytics"
+  const view = params.get("view")?.toLowerCase();
+  const tab =
+    !access.editTools || view === "analytics"
       ? "Analytics"
-      : "Inbox",
-  );
+      : view === "notifications"
+        ? "Notifications"
+        : "Inbox";
+  const [toolId, setToolId] = useState("");
+  const [tools, setTools] = useState<Tool[]>();
+  const [toolError, setToolError] = useState("");
+  const [attempt, retryTools] = useState(0);
+  useEffect(() => {
+    if (!isId(workspace)) return;
+    const controller = new AbortController();
+    setToolError("");
+    async function loadTools() {
+      async function readDirectory(legacy: boolean) {
+        const rows: Tool[] = [];
+        const cursors = new Set<string>();
+        let cursor: string | null = null;
+        do {
+          const query = new URLSearchParams();
+          if (legacy) query.set("limit", "100");
+          if (cursor) query.set("cursor", cursor);
+          const path =
+            "/" +
+            workspace +
+            (legacy ? "/widgets" : "/analytics/tools") +
+            (query.size ? "?" + query : "");
+          const page: { items: Tool[]; nextCursor: string | null } = await api(
+            path,
+            "GET",
+            undefined,
+            undefined,
+            controller.signal,
+          );
+          for (const { id, name, status } of page.items)
+            rows.push({ id, name, status });
+          cursor = page.nextCursor;
+          if (cursor && cursors.has(cursor))
+            throw new Error("Invalid tool cursor");
+          if (cursor) cursors.add(cursor);
+        } while (cursor && !controller.signal.aborted);
+        return rows;
+      }
+      let rows: Tool[];
+      try {
+        rows = await readDirectory(false);
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          !(error instanceof Failure) ||
+          ![404, 405, 500, 502, 503].includes(error.status)
+        )
+          throw error;
+        // Previous API deployments expose the workspace widget list only.
+        rows = await readDirectory(true);
+      }
+      const names = new Set<string>(),
+        duplicates = new Set<string>();
+      for (const item of rows) {
+        if (names.has(item.name)) duplicates.add(item.name);
+        names.add(item.name);
+      }
+      if (!controller.signal.aborted)
+        setTools(
+          rows
+            .map((item) => ({
+              ...item,
+              name:
+                item.name +
+                (duplicates.has(item.name) ? " · " + item.id.slice(0, 8) : "") +
+                (item.status === "deleted"
+                  ? " (deleted)"
+                  : item.status === "archived"
+                    ? " (archived)"
+                    : ""),
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        );
+    }
+    void loadTools().catch((failure) => {
+      if (!controller.signal.aborted)
+        setToolError("Tool names could not load. " + message(failure));
+    });
+    return () => controller.abort();
+  }, [workspace, attempt]);
+  useWorkspaceRefresh(() => {
+    if (tab !== "Notifications") retryTools((n) => n + 1);
+    if (tab === "Inbox") reload((n) => n + 1);
+  });
+  const toolNames = new Map(tools?.map((t) => [t.id, t.name] as const));
+  const toolName = (id: string) =>
+    toolNames.get(id) ?? "Tool · " + id.slice(0, 8);
+  function chooseTool(id: string) {
+    if (id === toolId) return;
+    setToolId(id);
+    setItems(undefined);
+    setNext(null);
+    paginate([""]);
+    select("");
+    setDetail(undefined);
+    setDetailError("");
+    warn("");
+  }
+  const [detailError, setDetailError] = useState("");
   const [items, setItems] = useState<Lead[]>(),
     [query, search] = useState(""),
     [status, filter] = useState("All"),
     [followUp, setFollowUp] = useState("all"),
     [cursors, paginate] = useState<string[]>([""]),
     [next, setNext] = useState<string | null>(null),
-    [selected, select] = useState(""),
+    [selected, select] = useState(() => {
+      const id = params.get("lead") ?? "";
+      return isId(id) ? id : "";
+    }),
     [detail, setDetail] = useState<Lead>(),
     [error, warn] = useState(""),
     [refresh, reload] = useState(0),
@@ -111,54 +229,68 @@ function Inbox({ access }: { access: Access }) {
   useEffect(() => {
     if (!isId(workspace) || tab !== "Inbox") return;
     let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        const queryParams = new URLSearchParams({ limit: "25", followUp });
-        if (query.trim()) queryParams.set("q", query.trim());
-        if (status !== "All") queryParams.set("status", status);
-        if (cursors.at(-1)) queryParams.set("cursor", cursors.at(-1)!);
-        const response = await api<{
-          items: Lead[];
-          nextCursor: string | null;
-          permissions?: { canExport: boolean };
-        }>("/" + workspace + "/leads?" + queryParams);
-        if (active) {
-          setItems(response.items);
-          setNext(response.nextCursor);
-          allowExport(response.permissions?.canExport ?? false);
-          warn("");
+    const controller = new AbortController();
+    const timer = setTimeout(
+      async () => {
+        try {
+          const queryParams = new URLSearchParams({ limit: "25", followUp });
+          if (toolId) queryParams.set("widgetId", toolId);
+          if (query.trim()) queryParams.set("q", query.trim());
+          if (status !== "All") queryParams.set("status", status);
+          if (cursors.at(-1)) queryParams.set("cursor", cursors.at(-1)!);
+          const response = await api<{
+            items: Lead[];
+            nextCursor: string | null;
+            permissions?: { canExport: boolean };
+          }>(
+            "/" + workspace + "/leads?" + queryParams,
+            "GET",
+            undefined,
+            undefined,
+            controller.signal,
+          );
+          if (active) {
+            setItems(response.items);
+            setNext(response.nextCursor);
+            allowExport(response.permissions?.canExport ?? false);
+            warn("");
+          }
+        } catch (error) {
+          if (active) {
+            setItems(undefined);
+            warn(message(error));
+          }
         }
-      } catch (error) {
-        if (active) {
-          setItems(undefined);
-          warn(message(error));
-        }
-      }
-    }, 250);
+      },
+      query.trim() ? 250 : 0,
+    );
     return () => {
       active = false;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [workspace, tab, query, status, followUp, cursors, refresh]);
+  }, [workspace, tab, toolId, query, status, followUp, cursors, refresh]);
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || tab !== "Inbox") return;
+    setDetailError("");
     let active = true;
     api<Lead>("/" + workspace + "/leads/" + selected)
       .then((value) => {
         if (active) setDetail(value);
       })
       .catch((error) => {
-        if (active) warn(message(error));
+        if (active) setDetailError(message(error));
       });
     return () => {
       active = false;
     };
-  }, [selected, workspace]);
+  }, [selected, workspace, tab]);
   async function download() {
     wait(true);
     warn("");
     try {
       const parameters = new URLSearchParams({ followUp });
+      if (toolId) parameters.set("widgetId", toolId);
       if (query.trim()) parameters.set("q", query.trim());
       if (status !== "All") parameters.set("status", status);
       const response = await fetch(
@@ -181,21 +313,16 @@ function Inbox({ access }: { access: Access }) {
   }
   return (
     <main className="lib crm-connected">
-      <Brand />
-      <nav>
-        <Link href={"/workspaces?workspace=" + workspace}>
-          Workspace dashboard
-        </Link>
-        <Link href={"/workspaces/tools?workspace=" + workspace}>
-          Saved tools
-        </Link>
-      </nav>
       <header className="lib-head">
         <div>
           <small>Customer relationships</small>
-          <h1>Turn interest into your next conversation.</h1>
+          <h1>{tab === "Inbox" ? "Leads" : "Lead " + tab.toLowerCase()}</h1>
           <p>
-            A clear view of inquiries, follow-ups and the outcomes that matter.
+            {tab === "Inbox"
+              ? "Review quote requests, track outcomes and plan your next follow-up."
+              : tab === "Analytics"
+                ? "See how visitors move from estimates to inquiries."
+                : "Manage new inquiry alerts for your account."}
           </p>
         </div>
         {tab === "Inbox" && canExport && (
@@ -210,27 +337,62 @@ function Inbox({ access }: { access: Access }) {
           require editing access.
         </p>
       )}
-      <nav className="crm-tabs" aria-label="Customer workspace">
-        {(access.editTools
-          ? ["Inbox", "Analytics", "Notifications"]
-          : ["Analytics"]
-        ).map((value) => (
-          <Button
-            key={value}
-            aria-pressed={tab === value}
-            onClick={() => {
-              setTab(value);
+      <div className="lead-toolbar">
+        {access.editTools && (
+          <SectionSwitch
+            label="Lead views"
+            value={tab}
+            options={["Inbox", "Analytics", "Notifications"]}
+            onChange={(value) => {
+              if (value === tab) return;
+              const url = new URL(location.href);
+              url.searchParams.set("view", value.toLowerCase());
+              history.pushState(null, "", url);
               warn("");
             }}
-          >
-            {value}
+          />
+        )}
+        {tab !== "Notifications" && (
+          <div className="lead-tool-filter">
+            <Dropdown
+              label="Filter by tool"
+              compact
+              disabled={!tools}
+              value={toolId || "all"}
+              options={[
+                { value: "all", label: "All tools" },
+                ...(tools ?? []).map((t) => ({ value: t.id, label: t.name })),
+              ]}
+              onChange={(v) => chooseTool(v === "all" ? "" : v)}
+            />
+            {toolId && (
+              <Button variant="quiet" onClick={() => chooseTool("")}>
+                Clear
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {toolError && tab !== "Notifications" && (
+        <p role="alert">
+          {toolError}{" "}
+          <Button variant="outline" onClick={() => retryTools((n) => n + 1)}>
+            Retry
           </Button>
-        ))}
-      </nav>
+        </p>
+      )}
       {!isId(workspace) && (
         <p role="alert">Choose a workspace to open its customer inbox.</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <FetchError
+          message={error}
+          retry={() => {
+            warn("");
+            reload((v) => v + 1);
+          }}
+        />
+      )}
       {isId(workspace) && tab === "Inbox" && (
         <>
           <div className="lib-filters">
@@ -271,17 +433,48 @@ function Inbox({ access }: { access: Access }) {
           </div>
           <div className="crm-layout">
             <section className="panel crm-inbox" aria-label="Leads inbox">
-              {!items && !error && <Skeleton />}
+              {!items && !error && <Loader label="Loading leads" />}
               {items?.length === 0 && (
                 <div className="crm-empty">
-                  <h2>A conversation starts with a useful result.</h2>
-                  <p>
-                    No inquiries match this view. Share a published tool or
-                    adjust your filters.
-                  </p>
-                  <Link href={"/workspaces/tools?workspace=" + workspace}>
-                    Open saved tools
-                  </Link>
+                  {toolId ||
+                  query.trim() ||
+                  status !== "All" ||
+                  followUp !== "all" ? (
+                    <>
+                      <h2>No matching inquiries</h2>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          chooseTool("");
+                          search("");
+                          filter("All");
+                          setFollowUp("all");
+                          paginate([""]);
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <h2>Collect your first inquiry</h2>
+                      <p>
+                        Open a tool and enable lead capture under Appearance.
+                        Save a version, approve it and publish.
+                      </p>
+                      <p>
+                        Share the public link or embed the tool. Requests appear
+                        here after a customer submits their contact details.
+                        Private previews do not create leads.
+                      </p>
+                      <Link
+                        className="lib-edit-link"
+                        href={"/workspaces/tools?workspace=" + workspace}
+                      >
+                        Open saved tools →
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
               {!!items?.length && (
@@ -290,6 +483,7 @@ function Inbox({ access }: { access: Access }) {
                     <thead>
                       <tr>
                         <th>Customer</th>
+                        <th>Source tool</th>
                         <th>Quote</th>
                         <th>Status</th>
                         <th>Follow-up</th>
@@ -301,7 +495,11 @@ function Inbox({ access }: { access: Access }) {
                         <tr key={lead.id} data-selected={selected === lead.id}>
                           <td>
                             <Button
+                              variant="quiet"
+                              className="lead-customer"
                               onClick={() => {
+                                if (selected === lead.id) return;
+                                setDetailError("");
                                 select(lead.id);
                                 setDetail(undefined);
                               }}
@@ -311,6 +509,15 @@ function Inbox({ access }: { access: Access }) {
                             <small>
                               {lead.contact || "Personal information removed"}
                             </small>
+                          </td>
+                          <td className="lead-origin">
+                            <button
+                              type="button"
+                              title="Filter inbox by this tool"
+                              onClick={() => chooseTool(lead.widgetId)}
+                            >
+                              {toolName(lead.widgetId)}
+                            </button>
                           </td>
                           <td>
                             {money(lead)}
@@ -335,30 +542,47 @@ function Inbox({ access }: { access: Access }) {
                   </table>
                 </div>
               )}
-              <nav className="crm-pagination">
-                <Button
-                  disabled={cursors.length === 1}
-                  onClick={() => paginate(cursors.slice(0, -1))}
-                >
-                  Previous
-                </Button>
-                <span>
-                  Page {cursors.length}
-                  {items ? " / " + items.length + " shown" : ""}
-                </span>
-                <Button
-                  disabled={!next}
-                  onClick={() => {
-                    if (next) paginate([...cursors, next]);
-                  }}
-                >
-                  Next
-                </Button>
-              </nav>
+              {(cursors.length > 1 || next) && (
+                <nav className="crm-pagination">
+                  <Button
+                    disabled={cursors.length === 1}
+                    onClick={() => paginate(cursors.slice(0, -1))}
+                  >
+                    Previous
+                  </Button>
+                  <span>
+                    Page {cursors.length}
+                    {items ? " / " + items.length + " shown" : ""}
+                  </span>
+                  <Button
+                    disabled={!next}
+                    onClick={() => {
+                      if (next) paginate([...cursors, next]);
+                    }}
+                  >
+                    Next
+                  </Button>
+                </nav>
+              )}
             </section>
             <aside>
-              {detail ? (
+              {detailError ? (
+                <section className="panel crm-empty" role="alert">
+                  <p>{detailError}</p>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      select("");
+                      setDetailError("");
+                      setDetail(undefined);
+                    }}
+                  >
+                    Back to inbox
+                  </Button>
+                </section>
+              ) : detail ? (
                 <LeadDetails
+                  toolName={toolName(detail.widgetId)}
                   key={detail.id + ":" + detail.revision}
                   workspace={workspace}
                   lead={detail}
@@ -385,7 +609,12 @@ function Inbox({ access }: { access: Access }) {
         </>
       )}
       {isId(workspace) && tab === "Analytics" && (
-        <Analytics workspace={workspace} />
+        <Analytics
+          workspace={workspace}
+          tools={tools}
+          toolId={toolId}
+          chooseTool={chooseTool}
+        />
       )}
       {isId(workspace) && tab === "Notifications" && (
         <Notifications workspace={workspace} />
@@ -394,12 +623,14 @@ function Inbox({ access }: { access: Access }) {
   );
 }
 function LeadDetails({
+  toolName,
   workspace,
   lead,
   canErase,
   changed,
 }: {
   workspace: string;
+  toolName: string;
   lead: Lead;
   canErase: boolean;
   changed: (lead: Lead) => void;
@@ -441,7 +672,31 @@ function LeadDetails({
     <section className="panel crm-detail">
       <small>{lead.receiptCode ?? "Customer inquiry"}</small>
       <h2>{lead.name}</h2>
+      <p className="lead-source-label">
+        From <strong>{toolName}</strong>
+      </p>
       <p>{lead.contact || "Personal information removed"}</p>
+      {lead.contact &&
+        !lead.anonymizedAt &&
+        (/^[^\s@?&#]+@[^\s@?&#]+$/.test(lead.contact) ? (
+          <a
+            className="crm-link"
+            href={
+              "mailto:" + encodeURIComponent(lead.contact).replace("%40", "@")
+            }
+          >
+            Email customer
+          </a>
+        ) : (
+          /^\+?[0-9 ()-]{6,24}$/.test(lead.contact) && (
+            <a
+              className="crm-link"
+              href={"tel:" + lead.contact.replace(/[^+0-9]/g, "")}
+            >
+              Call customer
+            </a>
+          )
+        ))}
       <strong className="crm-amount">{money(lead)}</strong>
       {error && <p role="alert">{error}</p>}
       {lead.anonymizedAt && (
@@ -592,45 +847,110 @@ function LeadDetails({
     </section>
   );
 }
-function Analytics({ workspace }: { workspace: string }) {
+function Analytics({
+  workspace,
+  tools,
+  toolId,
+  chooseTool,
+}: {
+  workspace: string;
+  tools?: Tool[];
+  toolId: string;
+  chooseTool: (id: string) => void;
+}) {
+  const [revision, refresh] = useState(0);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      if (document.visibilityState === "visible") refresh((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
   const [days, setDays] = useState("30"),
-    [report, setReport] = useState<Report>(),
+    [snapshot, setReport] = useState<
+      Report & { toolId: string; period: string }
+    >(),
     [error, warn] = useState("");
   useEffect(() => {
     let active = true;
-    api<Report>("/" + workspace + "/analytics?days=" + days)
+    const controller = new AbortController();
+    setLoading(true);
+    warn("");
+    api<Report>(
+      "/" +
+        workspace +
+        "/analytics?days=" +
+        days +
+        (toolId ? "&widgetId=" + toolId : ""),
+      "GET",
+      undefined,
+      undefined,
+      controller.signal,
+    )
       .then((value) => {
         if (active) {
-          setReport(value);
+          setReport({ ...value, toolId, period: days });
           warn("");
         }
       })
       .catch((error) => {
         if (active) warn(message(error));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [workspace, days]);
+  }, [workspace, days, revision, toolId]);
+  useWorkspaceRefresh(() => refresh((n) => n + 1));
+  const report =
+    snapshot?.toolId === toolId && snapshot.period === days
+      ? snapshot
+      : undefined;
   return (
     <section>
       <div className="heading">
         <div>
-          <h2>Understand your customer journey.</h2>
+          <h2>
+            {toolId ? tools?.find((t) => t.id === toolId)?.name : "All tools"} ·
+            Performance
+          </h2>
           <p>
-            Actual recorded events from published tools. Builder simulations are
-            excluded.
+            Started counts the first calculation attempt or an opted-in first
+            edit. Quotes calculated counts each successful estimate, even
+            without a submission. Views are opt-in.
           </p>
         </div>
         <Dropdown
           label="Reporting period"
           value={days}
           options={["7", "30", "90"]}
-          onChange={setDays}
+          onChange={(value) => {
+            setDays(value);
+            setReport(undefined);
+          }}
         />
+        <Button
+          variant="outline"
+          disabled={loading}
+          onClick={() => refresh((n) => n + 1)}
+        >
+          {loading ? "Refreshing…" : "Refresh"}
+        </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {!report && !error && <Skeleton />}
+      {error && (
+        <FetchError
+          message={error}
+          retry={() => {
+            warn("");
+            refresh((n) => n + 1);
+          }}
+        />
+      )}
+      {!report && !error && <Loader label="Loading analytics" />}
       {report && (
         <>
           <div className="crm-metrics">
@@ -655,6 +975,16 @@ function Analytics({ workspace }: { workspace: string }) {
                 "% start-to-submission conversion"}{" "}
             / {report.abandoned} starts without a submission
           </p>
+          {!toolId && tools && report.byTool && (
+            <ToolComparison
+              tools={tools}
+              counts={report.byTool}
+              choose={(id) => {
+                setReport(undefined);
+                chooseTool(id);
+              }}
+            />
+          )}
           <div className="lib-grid">
             <Breakdown
               title="Discovery sources"
@@ -673,8 +1003,10 @@ function Analytics({ workspace }: { workspace: string }) {
             />
           </div>
           <p>{report.geoNotice}</p>
-          <section className="panel crm-inbox">
-            <h3>Daily activity / UTC</h3>
+          <section className="panel crm-inbox daily-activity">
+            <h3>
+              Daily activity <small>UTC</small>
+            </h3>
             {!report.daily.length ? (
               <p>
                 Recorded activity will appear after customers use a published
@@ -691,17 +1023,19 @@ function Analytics({ workspace }: { workspace: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {report.daily.map((row) => (
-                      <tr key={row.day + row.eventType}>
-                        <td>
-                          {new Date(row.day).toLocaleDateString("en-US", {
-                            timeZone: "UTC",
-                          })}
-                        </td>
-                        <td>{row.eventType}</td>
-                        <td>{row.count}</td>
-                      </tr>
-                    ))}
+                    {[...report.daily]
+                      .sort((a, b) => Date.parse(b.day) - Date.parse(a.day))
+                      .map((row) => (
+                        <tr key={row.day + row.eventType}>
+                          <td>
+                            {new Date(row.day).toLocaleDateString("en-US", {
+                              timeZone: "UTC",
+                            })}
+                          </td>
+                          <td>{row.eventType}</td>
+                          <td>{row.count}</td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
@@ -711,6 +1045,79 @@ function Analytics({ workspace }: { workspace: string }) {
       )}
     </section>
   );
+}
+function ToolComparison({
+  tools,
+  counts,
+  choose,
+}: {
+  tools: Tool[];
+  counts: ToolCounts;
+  choose: (id: string) => void;
+}) {
+  const ranked = [...tools]
+    .filter((t) => t.status !== "deleted" || counts[t.id])
+    .sort((a, b) => (counts[b.id]?.submit ?? 0) - (counts[a.id]?.submit ?? 0));
+  if (!ranked.length) return null;
+  return (
+    <section className="panel crm-inbox tool-comparison">
+      <h3>Tool performance</h3>
+      <p>
+        Sorted by submissions. Choose a tool to see its sources, devices and
+        daily activity.
+      </p>
+      <div className="crm-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Tool</th>
+              <th>Views</th>
+              <th>Started</th>
+              <th>Calculated</th>
+              <th>Submitted</th>
+              <th>Start to submit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked.map((t) => {
+              const row = counts[t.id] ?? {};
+              return (
+                <tr key={t.id}>
+                  <th scope="row">
+                    <button type="button" onClick={() => choose(t.id)}>
+                      {t.name}
+                    </button>
+                  </th>
+                  <td>{row.view ?? 0}</td>
+                  <td>{row.start ?? 0}</td>
+                  <td>{row.calculate ?? 0}</td>
+                  <td>
+                    <strong>{row.submit ?? 0}</strong>
+                  </td>
+                  <td>
+                    {row.start
+                      ? Math.min(
+                          100,
+                          (100 * (row.submit ?? 0)) / row.start,
+                        ).toFixed(1) + "%"
+                      : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+function dimensionLabel(field: string, value?: string) {
+  if (!value || value === "unknown") return "Unavailable";
+  if (field === "country" && /^[A-Z]{2}$/.test(value))
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(value) ?? value;
+  return value === "qr"
+    ? "QR code"
+    : value.charAt(0).toUpperCase() + value.slice(1);
 }
 function Breakdown({
   title,
@@ -728,7 +1135,7 @@ function Breakdown({
       {rows.map((row) => (
         <div className="crm-breakdown" key={String(row[field]) + row.eventType}>
           <span>
-            {row[field] ?? "unknown"} / {row.eventType}
+            {dimensionLabel(field, row[field])} / {row.eventType}
           </span>
           <strong>{row._count._all}</strong>
         </div>
@@ -737,7 +1144,10 @@ function Breakdown({
   );
 }
 function Notifications({ workspace }: { workspace: string }) {
+  const [historyError, setHistoryError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [preference, setPreference] = useState<{
+      canViewDeliveries?: boolean;
       deliveryMode?: string;
       enabled: boolean;
       email: string | null;
@@ -756,6 +1166,8 @@ function Notifications({ workspace }: { workspace: string }) {
     [refresh, reload] = useState(0);
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setHistoryError("");
     api<{
       deliveryMode?: string;
       enabled: boolean;
@@ -763,29 +1175,46 @@ function Notifications({ workspace }: { workspace: string }) {
       canViewDeliveries?: boolean;
     }>("/" + workspace + "/notifications/preferences")
       .then(async (settings) => {
-        const history = settings.canViewDeliveries
-          ? await api<{ items: typeof deliveries }>(
-              "/" + workspace + "/notifications/deliveries",
-            )
-          : { items: [] };
-        if (active) {
-          setPreference(settings);
-          setDeliveries(history.items);
-          warn("");
+        if (!active) return;
+        setPreference(settings);
+        warn("");
+        if (!settings.canViewDeliveries) return;
+        try {
+          const history = await api<{ items: typeof deliveries }>(
+            "/" + workspace + "/notifications/deliveries",
+          );
+          if (active) setDeliveries(history.items);
+        } catch (error) {
+          if (active) setHistoryError(message(error));
         }
       })
       .catch((error) => {
         if (active) warn(message(error));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
   }, [workspace, refresh]);
+  useWorkspaceRefresh(() => {
+    if (!busy) reload((n) => n + 1);
+  });
   return (
-    <div className="lib-grid">
+    <div className="lead-notifications">
       <section className="panel crm-detail">
-        <small>Stay in the loop</small>
-        <h2>New inquiries, on your terms.</h2>
+        <h2>Email alerts</h2>
+        {loading && !preference && <Loader label="Loading notifications" />}
+        {error && (
+          <Button
+            variant="outline"
+            disabled={busy || loading}
+            onClick={() => reload((value) => value + 1)}
+          >
+            Retry preferences
+          </Button>
+        )}
         <p>
           Opt in to lead emails for your signed-in address. Unsubscribing stops
           queued deliveries.
@@ -803,11 +1232,11 @@ function Notifications({ workspace }: { workspace: string }) {
               {preference.email ??
                 "Your signed-in email will be used when you enable notifications."}
             </p>
-            <label>
+            <label className="alert-choice">
               <input
                 type="checkbox"
                 checked={preference.enabled}
-                disabled={busy}
+                disabled={busy || loading}
                 onChange={async (event) => {
                   const enabled = event.target.checked;
                   const previous = preference;
@@ -842,35 +1271,45 @@ function Notifications({ workspace }: { workspace: string }) {
           </>
         )}
       </section>
-      <section className="panel crm-detail">
-        <div className="heading">
-          <h2>Delivery history</h2>
-          <Button disabled={busy} onClick={() => reload((value) => value + 1)}>
-            Refresh deliveries
-          </Button>
-        </div>
-        {!deliveries.length && <p>No lead notifications have been queued.</p>}
-        {deliveries.map((item) => (
-          <article className="crm-note" key={item.id}>
-            <strong>
-              {item.status === "delivered" &&
-              preference?.deliveryMode === "capture"
-                ? "Captured locally"
-                : item.status}
-            </strong>
-            <p>
-              {item.attempts} delivery attempts /{" "}
-              {new Date(item.createdAt).toLocaleString()}
-            </p>
-            {item.errorCode && (
+      {preference?.canViewDeliveries && (
+        <section className="panel crm-detail">
+          <div className="heading">
+            <h2>Delivery history</h2>
+            <Button
+              variant="outline"
+              disabled={busy || loading}
+              onClick={() => reload((value) => value + 1)}
+            >
+              Refresh deliveries
+            </Button>
+          </div>
+          {loading && !deliveries.length && <Skeleton />}
+          {historyError && <p role="alert">{historyError}</p>}
+          {!loading && !historyError && !deliveries.length && (
+            <p>No lead notifications have been queued.</p>
+          )}
+          {deliveries.map((item) => (
+            <article className="crm-note" key={item.id}>
+              <strong>
+                {item.status === "delivered" &&
+                preference?.deliveryMode === "capture"
+                  ? "Captured locally"
+                  : item.status}
+              </strong>
               <p>
-                Delivery needs attention. The worker retries temporary failures
-                automatically.
+                {item.attempts} delivery attempts /{" "}
+                {new Date(item.createdAt).toLocaleString()}
               </p>
-            )}
-          </article>
-        ))}
-      </section>
+              {item.errorCode && (
+                <p>
+                  Delivery needs attention. The worker retries temporary
+                  failures automatically.
+                </p>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

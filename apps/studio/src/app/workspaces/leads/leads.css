@@ -270,3 +270,209 @@
     flex-wrap: wrap;
   }
 }
+
+.lead-notifications {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 22px;
+  align-items: start;
+}
+.lead-notifications .crm-detail {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lead-notifications .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.lead-notifications label.alert-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  cursor: pointer;
+}
+.lead-notifications .alert-choice input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.crm-connected > .section-switch {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.crm-connected .daily-activity h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+.daily-activity h3 small {
+  border-radius: 6px;
+  background: var(--soft);
+  padding: 4px 8px;
+  color: var(--purple);
+  font-size: 11px;
+}
+.daily-activity .crm-table {
+  max-height: 460px;
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.crm-connected .daily-activity th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--soft);
+  padding: 15px 18px;
+}
+.crm-connected .daily-activity td {
+  padding: 16px 18px;
+  text-transform: capitalize;
+}
+.daily-activity :is(td, th):last-child {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.daily-activity tbody tr:hover {
+  background: var(--bg);
+}
+
+.lead-toolbar,
+.lead-tool-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.lead-toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-block: 20px;
+}
+.lead-toolbar .section-switch {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.lead-tool-filter {
+  width: min(100%, 320px);
+}
+.lead-tool-filter .drop {
+  flex: 1;
+  min-width: 0;
+}
+.lead-tool-filter .drop-trigger {
+  width: 100%;
+  max-width: 100%;
+  background: var(--surface);
+}
+.lead-tool-filter .drop-trigger span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crm-connected .crm-table .lead-customer,
+.lead-origin button,
+.tool-comparison tbody button {
+  display: inline-block;
+  text-align: start;
+  white-space: normal;
+  max-width: 190px;
+  min-height: 0;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--purple);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.crm-connected .crm-table .lead-customer {
+  color: var(--ink);
+}
+.crm-connected .crm-table .lead-customer:hover,
+.lead-origin button:hover,
+.tool-comparison tbody button:hover {
+  text-decoration: underline;
+}
+.lead-origin {
+  min-width: 134px;
+  white-space: normal;
+}
+.lead-source-label {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.lead-source-label strong {
+  color: var(--purple);
+}
+.tool-comparison {
+  margin-block: 22px;
+}
+.tool-comparison h3 {
+  margin: 0 0 6px;
+}
+.tool-comparison p {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+.tool-comparison .crm-table {
+  max-height: 420px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.tool-comparison thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--soft);
+}
+.crm-connected .tool-comparison tbody th {
+  background: transparent;
+  text-transform: none;
+  letter-spacing: normal;
+  min-width: 170px;
+}
+.tool-comparison :is(td, th):not(:first-child) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.tool-comparison tbody tr:hover {
+  background: var(--bg);
+}
+.tool-comparison td strong {
+  color: var(--purple);
+}
+.crm-connected .crm-inbox:has(.lead-origin) {
+  padding: 16px;
+}
+.crm-connected .crm-table:has(.lead-origin) td:first-child small {
+  max-width: 180px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  .lead-tool-filter {
+    width: 100%;
+  }
+  .lead-toolbar .section-switch {
+    width: 100%;
+  }
+}
