@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { workspaceQuota } from "../billing/workspace-quota";
 import type { Prisma } from "@prisma/client";
 import {
   type BusinessProfileDto,
@@ -91,7 +92,11 @@ export class WorkspacesService {
   async listForUser(
     userId: string,
     query: PaginationQueryInput,
-  ): Promise<PageDto<WorkspaceDto>> {
+  ): Promise<
+    PageDto<WorkspaceDto> & {
+      creationQuota: Awaited<ReturnType<typeof workspaceQuota>>;
+    }
+  > {
     const cursor = query.cursor ? decodeCursor(query.cursor) : null;
     const take = query.limit + 1;
 
@@ -136,6 +141,9 @@ export class WorkspacesService {
     const last = pageRows[pageRows.length - 1];
 
     return {
+      creationQuota: await this.prisma.$transaction((tx) =>
+        workspaceQuota(tx, userId),
+      ),
       items: pageRows.map((row) => ({
         id: row.id,
         name: row.name,
@@ -179,6 +187,14 @@ export class WorkspacesService {
         update: {},
       });
 
+      // Serialize simultaneous creation attempts for the same owner.
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(28417,hashtext(${userId}))`;
+      const quota = await workspaceQuota(tx, userId);
+      if (quota.used >= quota.limit)
+        throw new ConflictException({
+          code: "WORKSPACE_LIMIT_REACHED",
+          message: "Your account has reached its workspace limit.",
+        });
       const workspace = await tx.workspace.create({
         data: {
           id: workspaceId,

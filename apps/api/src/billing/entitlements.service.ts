@@ -46,9 +46,16 @@ export class EntitlementsService {
       throw new ServiceUnavailableException(
         "Approved billing plan configuration is required",
       );
+    const planId = Tier.parse(record.planId);
+    const limits = Limits.parse(record.limits);
     return {
-      planId: Tier.parse(record.planId),
-      limits: Limits.parse(record.limits),
+      planId,
+      limits: {
+        ...limits,
+        brandingRemoval:
+          limits.brandingRemoval &&
+          ["business", "agency", "white_label"].includes(planId),
+      },
       ...monthlyWindow(),
     };
   }
