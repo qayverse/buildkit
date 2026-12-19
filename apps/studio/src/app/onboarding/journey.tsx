@@ -24,7 +24,7 @@ import {
   Mail,
 } from "lucide-react";
 import { Brand, Test } from "../shared";
-import { Field, Button, Skeleton } from "../controls";
+import { Field, Button, Skeleton, ColorPicker, readableOn } from "../controls";
 import { Dropdown } from "../dropdown";
 import { templates } from "../model";
 import {
@@ -594,23 +594,8 @@ function SetupJourney({
                   onChange={(e) => edit({ brand: e.target.value })}
                 />
                 <strong>Brand color</strong>
-                <div className="ob-swatches">
-                  {colors.map((c, i) => (
-                    <button
-                      key={c}
-                      aria-label={
-                        ["Violet", "Teal", "Blue", "Rose", "Slate", "Amber"][i]
-                      }
-                      type="button"
-                      aria-pressed={s.color === c}
-                      style={{ backgroundColor: c }}
-                      onClick={() => edit({ color: c })}
-                    >
-                      {s.color === c && <Check />}
-                    </button>
-                  ))}
-                </div>
-                <div className="ob-brand" style={{ backgroundColor: s.color }}>
+                <ColorPicker value={s.color} presets={colors} onChange={(color) => edit({ color })} />
+                <div className="ob-brand" style={{ backgroundColor: s.color, color: readableOn(s.color) }}>
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name || t.title}</strong>
                 </div>
@@ -650,7 +635,7 @@ function SetupJourney({
             )}
             {n === 6 && (
               <>
-                <div className="ob-brand" style={{ backgroundColor: s.color }}>
+                <div className="ob-brand" style={{ backgroundColor: s.color, color: readableOn(s.color) }}>
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name}</strong>
                 </div>

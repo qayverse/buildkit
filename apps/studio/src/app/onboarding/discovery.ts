@@ -184,7 +184,7 @@ export function issue(s: Setup, n = s.step) {
       return "Enter the WhatsApp number with country code, for example +923001234567.";
   }
   if (n === 3 && !ids[s.template]) return "Choose a template to continue.";
-  if (n === 4 && (!s.name.trim() || !colors.includes(s.color)))
+  if (n === 4 && (!s.name.trim() || !/^#[0-9a-f]{6}$/i.test(s.color)))
     return "Enter a tool name and choose a brand color.";
   if (n === 5) {
     if (s.rows.length && (!Number.isInteger(s.row) || !s.rows[s.row]))
@@ -217,7 +217,7 @@ export function readSetup(value: unknown): Setup {
         row.length !== 3 ||
         row.some((v) => typeof v !== "string"),
     ) ||
-    !colors.includes(s.color) ||
+    !/^#[0-9a-f]{6}$/i.test(s.color) ||
     !countries.includes(s.country) ||
     !channels.includes(s.channel) ||
     !models.includes(s.model)
