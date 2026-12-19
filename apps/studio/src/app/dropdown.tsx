@@ -9,6 +9,7 @@ type Props = {
   onChange: (value: string) => void;
   icon?: LucideIcon;
   compact?: boolean;
+  disabled?: boolean;
 };
 export function Dropdown({
   label,
@@ -17,6 +18,7 @@ export function Dropdown({
   onChange,
   icon: Icon,
   compact = false,
+  disabled = false,
 }: Props) {
   const id = useId();
   const [dir, setDir] = useState<"ltr" | "rtl">("ltr");
@@ -26,6 +28,7 @@ export function Dropdown({
         {label}
       </span>
       <Select.Root
+        disabled={disabled}
         dir={dir}
         onOpenChange={(open) => {
           if (open)

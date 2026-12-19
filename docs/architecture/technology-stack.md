@@ -19,6 +19,7 @@ The product owner explicitly approved this stack in the supplied amendment. It s
 | Verification | Vitest, Playwright, fast-check, Supertest, axe-core, k6, ESLint, Prettier, Gitleaks, Trivy |
 | Delivery | Git, GitHub, GitHub Actions, Docker; Vercel frontend; Railway backend/workers |
 | Services | Resend transactional email; Sentry and OpenTelemetry |
+| Payments | Polar.sh, subsequently approved by the owner in BE-13; explicit local signed-event sandbox — [ADR-009](decisions/ADR-009-polar-billing.md) |
 | Research | Mobbin for targeted professional UX research; existing paid-plan access limitation remains |
 
 Conditional tools: Next.js Bundle Analyzer, Lighthouse CI, Web Vitals monitoring, TanStack Virtual, NestJS Throttler and Helmet. Introduce only for an identified requirement; no blanket installation.

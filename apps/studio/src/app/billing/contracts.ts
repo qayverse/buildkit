@@ -21,10 +21,16 @@ export type Billing = {
   interval: "monthly" | "yearly";
   periodEnd?: string;
   plans: Plan[];
-  usage: { label: string; used: number; limit: number }[];
+  usage: { label: string; used: number; limit: number | null }[];
   invoices: Invoice[];
   payment?: { brand: string; last4: string; expiry: string };
   revision: string;
+  mode?: "local" | "polar" | "unconfigured";
+  pricingNotice?: string;
+  subscribedPlanId?: string;
+  pendingPlanId?: string | null;
+  graceEndsAt?: string;
+  usageResetsAt?: string;
 };
 export function safeUrl(value: unknown): string {
   if (typeof value !== "string" || value.length > 2048)
@@ -63,8 +69,8 @@ export function validBilling(value: unknown): value is Billing {
         typeof item.label === "string" &&
         Number.isFinite(item.used) &&
         item.used >= 0 &&
-        Number.isFinite(item.limit) &&
-        item.limit > 0,
+        (item.limit === null ||
+          (Number.isFinite(item.limit) && item.limit > 0)),
     ) &&
     Array.isArray(data.invoices) &&
     data.invoices.length <= 100 &&

@@ -1,39 +1,47 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
-import {
-  ArrowRight,
-  Monitor,
-  ShieldCheck,
-  LockKeyhole,
-  MailCheck,
-} from "lucide-react";
+import { ArrowRight, ShieldCheck, LockKeyhole, MailCheck } from "lucide-react";
 import { Button, Field } from "../controls";
+import type { ChangeEvent } from "react";
+import { PasswordField } from "./password-field";
+import { validate, type Values, type Screen } from "./validation";
+import { returnDestination } from "../auth/paths";
 
 const screens = {
   login: ["Welcome back", "Sign in to your BuildKit workspace.", "Sign in"],
   signup: [
     "Create your account",
-    "Use your work email to get started.",
+    "Use your email to get started.",
     "Create account",
   ],
   forgot: [
     "Forgot your password?",
-    "Enter your email to request a recovery code.",
-    "Send recovery code",
+    "Enter your email and we’ll send a password-reset link if your account is eligible.",
+    "Send reset link",
   ],
   reset: [
     "Choose a new password",
-    "If your account is eligible, a code will arrive by email. Use the most recent one.",
+    "Your reset link has been verified. Choose a new password below.",
     "Reset password",
   ],
   verify: [
-    "Verify your email",
-    "Enter the code from your confirmation email to finish setting up your account.",
-    "Verify email",
+    "Check your email",
+    "Open the confirmation link in your email to activate your account. Use the latest link in this browser.",
+    "Send confirmation link",
+  ],
+  "recovery-sent": [
+    "Check your email",
+    "If your account is eligible, a password-reset link will arrive shortly. Open the latest link in this browser to continue.",
+    "Send reset link",
   ],
 };
 const messages = {
+  "link-invalid":
+    "This email link is invalid, expired or already used. Request a fresh confirmation or password-reset link.",
+  "verify-first":
+    "Confirm your signup email before requesting a password reset, then request a fresh reset link.",
+  expired: "Session expired or access disabled. Please sign in again.",
   failed: "Sign-in was cancelled or the link expired. Please try again.",
   out: "You’re signed out on this device.",
   local: "Browser session cleared. Remote sign-out could not be confirmed.",
@@ -53,7 +61,7 @@ async function send(
       ? AbortSignal.any([signal, AbortSignal.timeout(35000)])
       : AbortSignal.timeout(35000),
   });
-  return response.json();
+  return { ...(await response.json()), status: response.status };
 }
 const retry = "Connection interrupted. Check your network and try again.";
 function Account() {
@@ -74,6 +82,10 @@ function Account() {
       try {
         const data = await send("session", {}, controller.signal);
         if (!controller.signal.aborted && !document.hidden) {
+          if (data.status === 401) {
+            location.replace("/sign-in?step=expired&returnTo=%2Faccount");
+            return;
+          }
           setAccount(data.account);
           warn(data.message || "");
         }
@@ -166,28 +178,39 @@ function Account() {
     </>
   );
 }
-// Keep credential inputs disabled until React can handle submission.
 const subscribe = () => () => {};
 export function Access({
   start,
   enabled,
+  returnTo = "/workspaces",
 }: {
   start?: string;
   enabled: boolean;
+  returnTo?: string;
 }) {
   const ready = useSyncExternalStore(
     subscribe,
     () => true,
     () => false,
   );
-  const initial =
-    start && Object.hasOwn(screens, start)
-      ? (start as keyof typeof screens)
-      : "login";
+  const initial: Screen =
+    start && Object.hasOwn(screens, start) ? (start as Screen) : "login";
   const [step, change] = useState(initial);
-  const [email, setEmail] = useState("");
+  const [linkRequested, setLinkRequested] = useState(false);
+  const [values, setValues] = useState<Values>({
+    email: "",
+    password: "",
+    repeat: "",
+  });
+  const [touched, touch] = useState<Partial<Record<keyof Values, boolean>>>({});
+  const [submitted, markSubmitted] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, warn] = useState("");
+  const [googleHintHidden, hideGoogleHint] = useState(false);
+  const [recovery, setRecovery] = useState<
+    "checking" | "ready" | "invalid" | "unavailable"
+  >("checking");
+  const [checkAttempt, checkAgain] = useState(0);
   const [note, notify] = useState(
     start && Object.hasOwn(messages, start)
       ? messages[start as keyof typeof messages]
@@ -195,39 +218,156 @@ export function Access({
   );
   const title = useRef<HTMLHeadingElement>(null);
   const [heading, detail, label] = screens[step];
-  const entry = step === "login" || step === "signup",
-    code = step === "verify" || step === "reset",
-    newPassword = step === "reset" || step === "signup";
-  async function submit(action: string, fields: Record<string, string>) {
+  const entry = step === "login" || step === "signup";
+  const holding = step === "verify" || step === "recovery-sent";
+  const newPassword = step === "reset" || step === "signup";
+  const errors = validate(values, step);
+  useEffect(() => {
+    if (location.hash)
+      history.replaceState(null, "", location.pathname + location.search);
+  }, []);
+  const stepHref = (value: string) =>
+    "/sign-in?" + new URLSearchParams({ step: value, returnTo });
+  useEffect(() => {
+    if (step !== "reset" || !enabled) return;
+    const controller = new AbortController();
+    void send("recovery-session", {}, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setRecovery(
+          result.recovery === true
+            ? "ready"
+            : result.status === 503
+              ? "unavailable"
+              : "invalid",
+        );
+        if (result.message) warn(result.message);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setRecovery("unavailable");
+          warn(retry);
+        }
+      });
+    return () => controller.abort();
+  }, [step, enabled, checkAttempt]);
+  useEffect(() => {
+    if (step !== "verify" || !enabled) return;
+    const controller = new AbortController();
+    let inFlight = false;
+    async function check() {
+      if (inFlight || document.hidden) return;
+      inFlight = true;
+      try {
+        const result = await send("confirmation-status", {}, controller.signal);
+        if (!controller.signal.aborted && result.confirmed === true)
+          location.replace(returnDestination(returnTo));
+      } catch {
+        /* A passive focus check never discards the pending confirmation UI. */
+      } finally {
+        inFlight = false;
+      }
+    }
+    void check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [step, enabled, returnTo]);
+  function input(name: keyof Values) {
+    return {
+      name,
+      value: values[name],
+      error: submitted || touched[name] ? errors[name] : undefined,
+      onBlur: () => touch((current) => ({ ...current, [name]: true })),
+      onChange: (event: ChangeEvent<HTMLInputElement>) => {
+        const value = event.target.value;
+        setValues((current) => ({ ...current, [name]: value }));
+        warn("");
+      },
+    };
+  }
+  async function submit(action: string) {
     if (busy || !enabled) return;
     setBusy(action);
     warn("");
     notify("");
     try {
-      const result = await send(action, fields);
+      const result = await send(action, {
+        email: values.email.trim(),
+        password: values.password,
+        returnTo,
+      });
       if (result.message) warn(result.message);
       else if (result.redirect) {
-        location.assign(result.redirect);
+        location.replace(returnDestination(result.redirect));
         return;
-      } else if (result.step === "verify" || result.step === "reset") {
+      } else if (result.step === "verify" || result.step === "recovery-sent") {
+        setLinkRequested(true);
         change(result.step);
-        history.replaceState(null, "", "/sign-in?step=" + result.step);
-        if (action === "resend" || (action === "forgot" && step === "reset"))
-          notify("If eligible, a new code will arrive shortly.");
-        title.current?.focus();
-      } else {
-        location.replace("/sign-in?step=" + result.step);
+        markSubmitted(false);
+        touch({});
+        setValues((current) => ({ ...current, password: "", repeat: "" }));
+        history.replaceState(null, "", stepHref(result.step));
+        if (action === "resend" || (holding && action === "forgot"))
+          notify("If eligible, a new email link will arrive shortly.");
+        requestAnimationFrame(() => title.current?.focus());
+      } else if (typeof result.step === "string") {
+        location.replace(stepHref(result.step));
         return;
-      }
+      } else warn(retry);
     } catch {
       warn(retry);
     }
     setBusy("");
   }
+  if (step === "reset" && recovery !== "ready")
+    return (
+      <>
+        <div className="auth-emblem">
+          <MailCheck />
+        </div>
+        <h1 id="sign-in-title">
+          {recovery === "checking"
+            ? "Checking your reset link"
+            : recovery === "unavailable"
+              ? "We couldn’t verify your link"
+              : "Reset link required"}
+        </h1>
+        <p
+          className="auth-description"
+          role={recovery === "checking" ? "status" : "alert"}
+        >
+          {!enabled
+            ? "Account access is not configured in this environment."
+            : recovery === "checking"
+              ? "Please wait while we verify access."
+              : error ||
+                "Open a valid password-reset link from your inbox, or request a new one."}
+        </p>
+        {recovery === "unavailable" && (
+          <Button
+            onClick={() => {
+              setRecovery("checking");
+              checkAgain((value) => value + 1);
+            }}
+          >
+            Try again
+          </Button>
+        )}
+        <div className="auth-links">
+          <a href="/sign-in?step=forgot">Request a new reset link</a>
+          <a href="/sign-in">Back to sign in</a>
+        </div>
+      </>
+    );
   return (
     <>
       <div className="auth-emblem">
-        {code ? <MailCheck /> : <LockKeyhole />}
+        {holding || step === "reset" ? <MailCheck /> : <LockKeyhole />}
       </div>
       {enabled && start === "account" ? (
         <Account />
@@ -236,7 +376,7 @@ export function Access({
           <h1 id="sign-in-title" tabIndex={-1} ref={title}>
             {heading}
           </h1>
-          <p>{detail}</p>
+          <p className="auth-description">{detail}</p>
           {!enabled && (
             <div id="access-note">
               <ShieldCheck />
@@ -253,126 +393,143 @@ export function Access({
               {error}
             </p>
           )}
-          {entry && enabled && (
+          {entry && (
             <>
-              <Button
-                variant="outline"
-                disabled={!ready || !!busy}
-                onClick={() => submit("google", {})}
+              <span
+                className="bk-tip auth-google"
+                tabIndex={0}
+                role="group"
+                aria-label="Google sign-in availability"
+                aria-describedby="google-availability"
+                onFocus={() => hideGoogleHint(false)}
+                onMouseEnter={() => hideGoogleHint(false)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") hideGoogleHint(true);
+                }}
               >
-                <span className="google-mark" aria-hidden="true">
-                  G
+                <Button
+                  variant="outline"
+                  disabled
+                  aria-describedby="google-availability"
+                >
+                  <span className="google-mark" aria-hidden="true">
+                    G
+                  </span>
+                  Continue with Google
+                </Button>
+                <span
+                  id="google-availability"
+                  role="tooltip"
+                  hidden={googleHintHidden}
+                >
+                  Coming in V2
                 </span>
-                {busy === "google" ? "Connecting…" : "Continue with Google"}
-              </Button>
+              </span>
               <div className="auth-divider">or use email</div>
             </>
           )}
           <form
+            noValidate
             method="post"
             action="/auth"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = new FormData(e.currentTarget);
-              const password = String(form.get("password") ?? "");
-              if (newPassword && password !== form.get("repeat")) {
-                warn("Passwords don’t match. Check both fields.");
+            aria-busy={!!busy}
+            onSubmit={(event) => {
+              event.preventDefault();
+              markSubmitted(true);
+              const invalid = Object.keys(errors)[0];
+              if (invalid) {
+                const field = event.currentTarget.elements.namedItem(invalid);
+                if (field instanceof HTMLElement) field.focus();
                 return;
               }
-              const address = String(form.get("email") ?? "");
-              setEmail(address);
-              void submit(step, {
-                email: address,
-                password,
-                token: String(form.get("token") ?? ""),
-              });
+              void submit(
+                step === "verify"
+                  ? "resend"
+                  : step === "recovery-sent"
+                    ? "forgot"
+                    : step,
+              );
             }}
           >
             <fieldset disabled={!ready || !enabled || !!busy} key={step}>
-              <Field
-                required
-                label="Email address"
-                type="email"
-                name="email"
-                autoComplete="email"
-                maxLength={254}
-                placeholder="you@company.com"
-                defaultValue={email}
-              />
-              {code && (
+              {step !== "reset" && (!holding || !linkRequested) && (
                 <Field
-                  label="Email code"
-                  name="token"
+                  {...input("email")}
                   required
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  pattern="[0-9]{6,10}"
-                  maxLength={10}
+                  label="Email address"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
+                  placeholder="you@company.com"
                 />
               )}
+              {holding && linkRequested && (
+                <p className="auth-email-summary">{values.email}</p>
+              )}
               {(entry || newPassword) && (
-                <Field
+                <PasswordField
+                  {...input("password")}
                   required
                   label={newPassword ? "New password" : "Password"}
-                  type="password"
-                  name="password"
                   autoComplete={
                     newPassword ? "new-password" : "current-password"
                   }
                   minLength={newPassword ? 12 : 1}
                   maxLength={128}
-                  hint={newPassword ? "Use at least 12 characters." : undefined}
+                  hint={
+                    newPassword
+                      ? "Use 12–128 characters. A passphrase works well."
+                      : undefined
+                  }
                 />
               )}
               {newPassword && (
-                <Field
+                <PasswordField
+                  {...input("repeat")}
                   required
                   label="Confirm password"
-                  name="repeat"
-                  type="password"
                   autoComplete="new-password"
                   maxLength={128}
                 />
               )}
               <Button type="submit">
-                {busy === step ? "Working…" : label}
-                <ArrowRight />
+                {busy
+                  ? "Please wait…"
+                  : holding && linkRequested
+                    ? "Send another link"
+                    : label}
+                {!holding && <ArrowRight />}
               </Button>
-              {code && (
-                <Button
-                  variant="quiet"
-                  onClick={(event) => {
-                    const form = event.currentTarget.form;
-                    if (form)
-                      void submit(step === "reset" ? "forgot" : "resend", {
-                        email: String(new FormData(form).get("email") ?? ""),
-                      });
-                  }}
-                >
-                  Send another code
-                </Button>
-              )}
             </fieldset>
           </form>
+          {holding && (
+            <p className="auth-inbox-help">
+              Check your spam folder too. Links are single-use; request a fresh
+              link if the latest one has expired.
+            </p>
+          )}
           <div className="auth-links">
             {step === "login" ? (
               <>
-                <a href="?step=forgot">Forgot password?</a>
-                <a href="?step=signup">Create account</a>
-                <a href="?step=verify">Verify email</a>
-                {enabled && <a href="?step=account">Check session</a>}
+                <a href={stepHref("forgot")}>Forgot password?</a>
+                <a href={stepHref("signup")}>Create account</a>
+                <a href={stepHref("verify")}>Resend confirmation</a>
               </>
             ) : (
-              <a href="/sign-in">Back to sign in</a>
+              <>
+                <a href={stepHref("login")}>Back to sign in</a>
+                {holding && (
+                  <a href={stepHref(step === "verify" ? "signup" : "forgot")}>
+                    Use a different email
+                  </a>
+                )}
+              </>
             )}
           </div>
         </>
       )}
-      <Link className={enabled ? "local-entry" : "primary"} href="/">
-        <Monitor />
-        Continue to workspace
-        <ArrowRight />
-      </Link>
     </>
   );
 }

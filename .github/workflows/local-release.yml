@@ -1,0 +1,79 @@
+name: Local integration and release gates
+on:
+  pull_request:
+    branches: [development, main]
+  push:
+    branches: [development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17.9-bookworm
+        env:
+          POSTGRES_DB: buildkit_local
+          POSTGRES_PASSWORD: ci-ephemeral-database
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d buildkit_local"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4.8-bookworm
+        ports: ["63799:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.17.0
+      - name: Install locked workspace
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.17.0 --activate
+          pnpm install --frozen-lockfile
+      - name: Bootstrap isolated synthetic services
+        env:
+          DIRECT_URL: postgresql://postgres:ci-ephemeral-database@127.0.0.1:54329/buildkit_local
+        run: |
+          pnpm --filter @buildkit/api exec node scripts/setup-ci.mjs
+          pnpm --filter @buildkit/api prisma:generate
+          pnpm --filter @buildkit/api exec prisma migrate deploy
+          pnpm --filter @buildkit/api db:provision-local
+          pnpm --filter @buildkit/api notifications:setup-local
+          pnpm --filter @buildkit/api billing:setup-local
+      - name: Static and dependency gates
+        run: |
+          pnpm --filter @buildkit/api lint
+          pnpm --filter @buildkit/api typecheck
+          pnpm lint:studio
+          pnpm typecheck:studio
+          node scripts/scan-secrets.mjs
+          pnpm audit --prod --audit-level=moderate
+      - name: Real local service regressions
+        run: pnpm --filter @buildkit/api test:services
+      - name: Compile production applications
+        run: |
+          pnpm --filter @buildkit/api build
+          pnpm build:studio
+          node scripts/check-runtime-budget.mjs
+      - name: Signed local browser journeys
+        env:
+          STUDIO_BROWSER: chromium
+          BUILDKIT_FIXTURE_COMPILED: "true"
+        run: |
+          pnpm --filter studio exec playwright install --with-deps chromium firefox
+          pnpm --filter studio exec playwright test -c playwright.connected.config.ts
+      - name: Migration rollback rehearsal
+        run: pnpm --filter @buildkit/api db:verify-rollback
+# No deployment, hosted project secrets or production database credentials belong in this workflow.

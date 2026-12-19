@@ -37,20 +37,38 @@ export function Field({
   label,
   error,
   hint,
+  trailing,
   id,
   ...props
-}: ComponentProps<"input"> & { label: string; error?: string; hint?: string }) {
+}: ComponentProps<"input"> & {
+  label: string;
+  error?: string;
+  hint?: string;
+  trailing?: ReactNode;
+}) {
   const auto = useId(),
     key = id ?? auto;
   return (
     <div className="bk-field">
       <label htmlFor={key}>{label}</label>
-      <input
-        {...props}
-        id={key}
-        aria-invalid={!!error}
-        aria-describedby={error || hint ? key + "-note" : undefined}
-      />
+      {trailing ? (
+        <span className="bk-input-wrap">
+          <input
+            {...props}
+            id={key}
+            aria-invalid={!!error}
+            aria-describedby={error || hint ? key + "-note" : undefined}
+          />{" "}
+          {trailing}
+        </span>
+      ) : (
+        <input
+          {...props}
+          id={key}
+          aria-invalid={!!error}
+          aria-describedby={error || hint ? key + "-note" : undefined}
+        />
+      )}
       {(error || hint) && (
         <small id={key + "-note"} role={error ? "alert" : undefined}>
           {error || hint}
@@ -131,12 +149,14 @@ export function ConfirmDelete({
 export function Toast({
   message,
   dismiss,
+  announce = true,
 }: {
   message: string;
   dismiss: () => void;
+  announce?: boolean;
 }) {
   return message ? (
-    <div role="status" className="bk-toast">
+    <div role={announce ? "status" : undefined} className="bk-toast">
       <CheckCircle2 />
       {message}
       <button type="button" aria-label="Dismiss" onClick={dismiss}>
@@ -165,13 +185,25 @@ export function State({
     </div>
   );
 }
+export function Loader({ label = "Loading" }: { label?: string }) {
+  return (
+    <div className="bk-loader" role="status" aria-label={label}>
+      <span className="bk-loader-mark" aria-hidden>
+        B<span className="dot">.</span>
+      </span>
+      <span>{label}…</span>
+    </div>
+  );
+}
 export function Skeleton() {
   return (
-    <div className="bk-loading" role="status">
-      <span className="sr-only">Loading workspace</span>
-      <div />
-      <div />
-      <div />
+    <div role="status">
+      <Loader label="Loading workspace" />
+      <div className="bk-loading" aria-hidden>
+        <div />
+        <div />
+        <div />
+      </div>
     </div>
   );
 }
@@ -367,5 +399,94 @@ export function DataTable<T>({
         </div>
       )}
     </>
+  );
+}
+
+export function readableOn(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.35 ? "#14161f" : "#ffffff";
+}
+export function ColorPicker({
+  value,
+  onChange,
+  presets,
+}: {
+  value: string;
+  onChange: (color: string) => void;
+  presets: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(value);
+  const [error, setError] = useState("");
+  const custom = !presets.includes(value);
+  function apply(raw: string) {
+    const hex = raw.trim().startsWith("#") ? raw.trim() : "#" + raw.trim();
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) {
+      setError("Enter a HEX color like #4C2FB3.");
+      return;
+    }
+    setError("");
+    setText(hex.toLowerCase());
+    onChange(hex.toLowerCase());
+  }
+  return (
+    <div className="bk-swatches">
+      {presets.map((c) => (
+        <button
+          key={c}
+          type="button"
+          className="bk-swatch"
+          aria-label={"Brand color " + c}
+          aria-pressed={value === c}
+          style={{ backgroundColor: c, color: readableOn(c) }}
+          onClick={() => { onChange(c); setText(c); setError(""); }}
+        >
+          {value === c ? "✓" : ""}
+        </button>
+      ))}
+      <span className="bk-custom-wrap">
+        <button
+          type="button"
+          className="bk-swatch bk-swatch-custom"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-pressed={custom}
+          style={custom ? { backgroundColor: value, color: readableOn(value) } : undefined}
+          onClick={() => setOpen(!open)}
+        >
+          {custom ? "✓" : "+"}
+        </button>
+        <small>Custom</small>
+        {open && (
+          <div className="bk-color-pop" role="dialog" aria-label="Custom brand color">
+            <label>
+              Pick a color
+              <input
+                type="color"
+                value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#4c2fb3"}
+                onChange={(e) => apply(e.target.value)}
+              />
+            </label>
+            <label>
+              HEX
+              <input
+                value={text}
+                maxLength={7}
+                aria-invalid={!!error}
+                aria-describedby={error ? "bk-color-error" : undefined}
+                onChange={(e) => { setText(e.target.value); if (e.target.value.length >= 7) apply(e.target.value); }}
+                onBlur={() => apply(text)}
+              />
+            </label>
+            {error && <p id="bk-color-error" role="alert">{error}</p>}
+            <Button variant="outline" onClick={() => setOpen(false)}>Done</Button>
+          </div>
+        )}
+      </span>
+    </div>
   );
 }

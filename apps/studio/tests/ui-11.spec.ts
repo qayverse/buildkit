@@ -1,52 +1,63 @@
 import { test, expect } from "@playwright/test";
-import { defaults, initial, storageKey } from "../src/app/model";
 import { csv } from "../src/app/leads/data";
-
-test("lead inbox and analytics follow a customer journey", async ({ page }) => {
-  await page.goto("/tools");
-  await page.evaluate(
-    ({ key, data }) => localStorage.setItem(key, JSON.stringify(data)),
-    {
-      key: storageKey,
-      data: {
-        ...defaults,
-        tools: [
-          {
-            ...initial,
-            id: "quote",
-            name: "Quote",
-            rate: "2",
-            fee: "1",
-            live: false,
-            views: 0,
-            leads: 0,
-          },
-        ],
-      },
-    },
-  );
-  await page.goto("/customer?id=quote&source=campaign");
-  await page.getByLabel("Quantity").fill("3");
-  await page.getByRole("button", { name: "See result" }).click();
-  await page.getByLabel("Name").fill("Alex");
-  await page.getByLabel("Email").fill("alex@example.com");
-  await page.getByLabel(/I agree/).check();
-  await page.getByRole("button", { name: "Submit request" }).click();
-  await page.goto("/leads");
-  await expect(page.getByRole("button", { name: /Alex/ })).toBeVisible();
-  await page.getByRole("button", { name: /Alex/ }).click();
-  await page.getByRole("combobox", { name: "Qualification" }).click();
-  await page.getByRole("option", { name: "qualified" }).click();
+import {
+  createWorkspace,
+  createTool,
+  publishTool,
+  pick,
+  noBrowserStorage,
+} from "./live-workspace";
+test("lead inbox, follow-up and analytics follow a real customer journey", async ({
+  page,
+}) => {
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
+  const url = await publishTool(page, workspace, tool.id);
+  await page.goto(url);
+  await page.getByRole("button", { name: /Calculate estimate/ }).click();
+  await page.getByLabel("Your name", { exact: true }).fill("Alex");
+  await page
+    .getByLabel("Email or phone", { exact: true })
+    .fill("alex@example.test");
+  await page.locator("#consent").check();
+  await page
+    .getByRole("button", { name: "Send my request", exact: true })
+    .click();
+  await expect(page.locator("#receipt-code")).toContainText("Reference:");
+  await page.goto(`/leads?workspace=${workspace}`);
+  await page.getByRole("button", { name: "Alex", exact: true }).click();
+  await pick(page, "Customer status", "qualified");
+  await page
+    .getByLabel("Follow-up date", { exact: true })
+    .fill("2027-01-05T10:30");
+  await page
+    .getByRole("button", { name: "Save lead changes", exact: true })
+    .click();
+  await expect(page.locator(".crm-status.qualified")).toBeVisible();
+  await page
+    .getByLabel("New private note", { exact: true })
+    .fill("Call tomorrow");
+  await page
+    .getByRole("button", { name: "Add private note", exact: true })
+    .click();
+  await expect(page.getByText("Call tomorrow", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: /Alex/ }).click();
+  await page.getByRole("button", { name: "Alex", exact: true }).click();
+  await expect(page.getByText("Call tomorrow", { exact: true })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Export filtered leads", exact: true })
+    .click();
+  expect((await download).suggestedFilename()).toBe("buildkit-leads.csv");
+  await page.getByRole("button", { name: "Analytics", exact: true }).click();
   await expect(
-    page.getByRole("combobox", { name: "Qualification" }),
-  ).toContainText("qualified");
-  await page.goto("/analytics");
-  await expect(page.getByText("campaign · 1")).toBeVisible();
-  await expect(page.getByText("100%", { exact: true })).toBeVisible();
+    page
+      .locator(".crm-metrics article")
+      .filter({ hasText: "Submitted" })
+      .locator("strong"),
+  ).toHaveText("1");
+  await noBrowserStorage(page);
 });
-
 test("CSV export neutralizes spreadsheet formulas", () => {
   expect(
     csv([

@@ -1,137 +1,127 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import axe from "axe-core";
-import { defaults, initial, storageKey } from "../src/app/model";
-async function seed(page: Page) {
-  await page.goto("/tools");
-  await page.evaluate(
-    ({ key, data }) => localStorage.setItem(key, JSON.stringify(data)),
-    {
-      key: storageKey,
-      data: {
-        ...defaults,
-        tools: [
-          {
-            ...initial,
-            id: "one",
-            name: "Print quote",
-            business: "Internal business",
-            live: false,
-            views: 0,
-            leads: 0,
-          },
-        ],
-      },
-    },
-  );
-  await page.goto("/publishing?id=one");
-}
-async function approve(page: Page) {
-  await page.getByLabel("Reviewer name").fill("Owner");
-  await page
-    .getByLabel(
-      "I checked the customer experience, prices and publishing settings.",
-    )
-    .check();
-  await page.getByText("Save reviewed version", { exact: true }).click();
-  await expect(
-    page.getByText("Publish reviewed version", { exact: true }),
-  ).toBeEnabled();
-}
-test("review snapshot, changed settings, restore and unavailable service", async ({
+import {
+  createWorkspace,
+  createTool,
+  publishTool,
+  origin,
+  noBrowserStorage,
+} from "./live-workspace";
+
+test("immutable review snapshot, changed draft and unavailable service", async ({
   page,
 }) => {
-  await seed(page);
-  await page
-    .getByRole("button", { name: "Customer preview", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toContainText("$30.00");
-  await page.keyboard.press("Escape");
-  await approve(page);
-  const release = await page.evaluate(
-    (k) =>
-      JSON.parse(localStorage.getItem(k)!).tools[0].publication.releases[0],
-    storageKey,
-  );
-  expect(release.checksum).toMatch(/^[a-f0-9]{64}$/);
-  expect(release.snapshot.business).toBeUndefined();
-  await page.getByText("Settings", { exact: true }).click();
-  await page.getByLabel("URL slug").fill("Changed slug");
-  await expect(page.getByText("Save settings", { exact: true })).toBeDisabled();
-  await page.getByLabel("URL slug").fill("changed-slug");
-  await page.getByText("Save settings", { exact: true }).click();
-  await page.getByText("Review", { exact: true }).click();
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
+  await page.goto(`/publishing?workspace=${workspace}&tool=${tool.id}`);
   await expect(
-    page.getByText("Publish reviewed version", { exact: true }),
+    page.getByRole("button", { name: "Publish approved version", exact: true }),
   ).toBeDisabled();
-  await page.getByText("Versions", { exact: true }).click();
-  await page.getByText("Restore this version to draft").click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByText("Restore this version to draft").click();
-  await page.getByText("Confirm restore draft").click();
-  await page.getByText("Review", { exact: true }).click();
-  await page.getByText("Publish reviewed version", { exact: true }).click();
-  await page.getByText("Confirm publish", { exact: true }).click();
-  await expect(page.locator("main [role=alert]")).toContainText(
-    "awaiting connection",
+  await page
+    .getByRole("checkbox", {
+      name: "I have reviewed the inputs, prices and expected results",
+    })
+    .check();
+  await page
+    .getByRole("button", { name: "Approve this version", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "approved by your signed-in account",
   );
+  const path = `/api/workspaces/${workspace}/widgets/${tool.id}`;
+  const latest = await (await page.request.get(path)).json();
+  expect(
+    (
+      await page.request.patch(path + "/draft", {
+        headers: { Origin: origin, "If-Match": `"${latest.revision}"` },
+        data: { ...latest.config, currency: "EUR" },
+      })
+    ).status(),
+  ).toBe(200);
+  const saved = await (await page.request.get(path)).json();
+  expect(saved.versions[0].config.currency).toBe("USD");
+  await page.reload();
+  await page.getByText("Review configuration", { exact: true }).click();
+  await expect(page.locator("pre")).toContainText('"currency": "USD"');
+  await page.route("**/widgets/*/publish", (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  );
+  await page
+    .getByRole("button", { name: "Publish approved version", exact: true })
+    .click();
+  await expect(page.locator("main [role=alert]")).toBeVisible();
+  expect((await (await page.request.get(path)).json()).status).toBe("draft");
 });
-test("connected response contract exposes distribution and supports revocation", async ({
+test("real distribution, private review revocation and public unpublish", async ({
+  page,
+  browser,
+}) => {
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
+  const url = await publishTool(page, workspace, tool.id);
+  await expect(
+    page.getByRole("textbox", { name: "Iframe code", exact: true }),
+  ).toHaveValue(new RegExp(tool.slug));
+  await page
+    .getByRole("button", { name: "Create private review link", exact: true })
+    .click();
+  const preview = await page
+    .getByRole("link", { name: "Open private review", exact: true })
+    .getAttribute("href");
+  const context = await browser.newContext();
+  try {
+    const customer = await context.newPage();
+    expect((await customer.goto(String(preview)))?.status()).toBe(200);
+    await page
+      .getByRole("button", { name: "Revoke review link", exact: true })
+      .click();
+    await expect(
+      page.getByRole("link", { name: "Open private review", exact: true }),
+    ).toHaveCount(0);
+    expect((await customer.goto(String(preview)))?.status()).not.toBe(200);
+    expect((await customer.goto(url))?.status()).toBe(200);
+    await page
+      .getByRole("button", { name: "Unpublish tool", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Keep published", exact: true })
+      .click();
+    expect((await customer.goto(url))?.status()).toBe(200);
+    await page
+      .getByRole("button", { name: "Unpublish tool", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Confirm unpublish", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText(
+      "Public access stopped",
+    );
+    expect((await customer.goto(url))?.status()).toBe(404);
+  } finally {
+    await context.close();
+  }
+  await noBrowserStorage(page);
+});
+test("publishing page supports narrow RTL and accessible controls", async ({
   page,
 }) => {
-  await seed(page);
-  await approve(page);
-  await page.route("**/api/publishing", (route) => {
-    const body = route.request().postDataJSON();
-    if (body.action === "create-review-link")
-      return route.fulfill({
-        json: {
-          url: "https://review.example.test/token",
-          token: "review-token",
-        },
-      });
-    if (body.action === "revoke-review-link")
-      return route.fulfill({ json: { status: "revoked" } });
-    if (body.action === "unpublish")
-      return route.fulfill({ json: { status: "unpublished" } });
-    return route.fulfill({
-      json: {
-        url: "https://tools.example.test/print",
-        checksum: body.checksum,
-      },
-    });
-  });
-  await page.getByText("Publish reviewed version", { exact: true }).click();
-  await page.getByText("Confirm publish", { exact: true }).click();
-  await expect(page.getByText("Service confirmed publication.")).toBeVisible();
-  await page.getByText("Share & embed", { exact: true }).click();
-  await expect(page.getByLabel("Embed code")).toContainText(
-    'src="https://tools.example.test/print"',
-  );
-  await page.getByText("Create approval link").click();
-  await expect(page.getByText("Open client review")).toHaveAttribute(
-    "href",
-    "https://review.example.test/token",
-  );
-  await page.getByText("Revoke review link").click();
-  await expect(page.getByText("Open client review")).toHaveCount(0);
-  await page.getByText("Versions", { exact: true }).click();
-  await page.getByText("Request unpublish").click();
-  await page.getByText("Confirm unpublish", { exact: true }).click();
-  await expect(
-    page.getByText("Service confirmed unpublication."),
-  ).toBeVisible();
-});
-test("publishing page is usable on narrow RTL screens", async ({ page }) => {
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
   await page.setViewportSize({ width: 320, height: 850 });
-  await seed(page);
-  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  await page.goto(`/publishing?workspace=${workspace}&tool=${tool.id}`);
+  await page
+    .getByRole("heading", { name: "Regression quote", exact: true })
+    .waitFor();
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
   await page.addScriptTag({ content: axe.source });
   expect(
     await page.evaluate(async () =>
-      (await window.axe.run()).violations.map((v) => [v.id, v.nodes[0].target]),
+      (await window.axe.run()).violations.map((v) => v.id),
     ),
   ).toEqual([]);
 });

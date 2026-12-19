@@ -1,104 +1,16 @@
 import axe from "axe-core";
 import { test, expect } from "@playwright/test";
-import { defaults, initial, storageKey } from "../src/app/model";
+import { initial, defaults } from "../src/app/model";
 import {
   parseRates,
   applyVersion,
   validCards,
 } from "../src/app/resources/data";
-test("rate import corrections, linking, change approval and versions", async ({
-  page,
-}) => {
-  await page.goto("/tools");
-  await page.evaluate(
-    ({ key, data }) => localStorage.setItem(key, JSON.stringify(data)),
-    {
-      key: storageKey,
-      data: {
-        ...defaults,
-        tools: [
-          {
-            ...initial,
-            id: "draft",
-            name: "Quote",
-            live: false,
-            views: 0,
-            leads: 0,
-          },
-        ],
-      },
-    },
-  );
-  await page.goto("/resources");
-  const upload = async (text: string) =>
-    page.getByLabel("Choose document").setInputFiles({
-      name: "rates.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(text),
-    });
-  await upload("name,rate,fee\nStandard,-1,0");
-  await expect(page.locator("main [role=alert]")).toContainText("Check row");
-  await upload("name,rate,fee\nStandard,2,0");
-  await page.getByLabel("rate row 1", { exact: true }).fill("3");
-  await page.getByText("Review changes", { exact: true }).click();
-  await page
-    .getByLabel("I reviewed the rates, currency and selected tools.")
-    .check();
-  await page.getByText("Approve and save").click();
-  await page.goto("/tools/detail?id=draft");
-  await page
-    .getByLabel("Approved rate")
-    .selectOption({ label: "rates · Standard" });
-  await page.getByLabel("Apply these reviewed rates to this draft.").check();
-  await page.getByText("Link and apply rates").click();
-  await page.goto("/resources");
-  await page.getByText("Open rate card").click();
-  await upload("name,rate,fee\nStandard,5,0");
-  await page.getByText("Review changes", { exact: true }).click();
-  await expect(page.getByText(/Standard · Changed/)).toBeVisible();
-  await page.getByRole("checkbox", { name: "Quote", exact: true }).check();
-  await page
-    .getByLabel("I reviewed the rates, currency and selected tools.")
-    .check();
-  await page.getByText("Approve and save").click();
-  await page.goto("/tools/detail?id=draft");
-  await expect(page.getByLabel("Rate per unit")).toHaveValue("5");
-  await page.goto("/resources");
-  await expect(page.getByText(/Version 2/)).toBeVisible();
-});
-test("AI unavailable response and reviewed provider contract", async ({
-  page,
-}) => {
-  await page.goto("/resources");
-  await page.getByRole("button", { name: "AI assistant", exact: true }).click();
-  await page.getByLabel("Your request").fill("Create a shipping quote");
-  await page.getByText("Generate proposal", { exact: true }).click();
-  await expect(page.locator("main [role=alert]")).toContainText(
-    "awaiting connection",
-  );
-  await page.route("**/api/assistant", (r) =>
-    r.fulfill({
-      json: {
-        name: "Shipping",
-        rate: "4",
-        fee: "1",
-        template: 2,
-        explanation: "Reviewed example response",
-      },
-    }),
-  );
-  await page.getByText("Retry generation").click();
-  await expect(page.getByText("Accept proposal")).toBeDisabled();
-  await page.getByLabel("I reviewed the proposed values.").check();
-  await page.getByText("Accept proposal").click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Proposal saved as a draft.",
-  );
-  await page.goto("/tools");
-  await expect(
-    page.getByRole("link", { name: "Shipping", exact: true }),
-  ).toBeVisible();
-});
+import {
+  createWorkspace,
+  createTool,
+  noBrowserStorage,
+} from "./live-workspace";
 test("reject hostile imports and incompatible affected tools", () => {
   expect(() => parseRates("name,rate,fee\n=IMPORTXML(x),1,0")).toThrow();
   expect(() => parseRates("name,rate,fee\nOne,1,0\none,2,0")).toThrow();
@@ -134,65 +46,177 @@ test("reject hostile imports and incompatible affected tools", () => {
   ).toThrow();
 });
 
-test("clarification, quota feedback and rejection preserve local drafts", async ({
+test("rate import correction, reviewed versions and saved tools remain independent", async ({
   page,
 }) => {
-  await page.goto("/resources");
-  await page.getByRole("button", { name: "AI assistant", exact: true }).click();
-  let calls = 0;
-  await page.route("**/api/assistant", (r) => {
-    calls++;
-    if (calls === 1)
-      return r.fulfill({ json: { question: "What is your unit rate?" } });
-    if (calls === 2) return r.fulfill({ status: 429, json: {} });
-    return r.fulfill({
-      json: {
-        name: "Draft",
-        rate: "5",
-        fee: "0",
-        template: 0,
-        explanation: "Unit rate supplied by the owner.",
-      },
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
+  const baseline = await (
+    await page.request.get(`/api/workspaces/${workspace}/widgets/${tool.id}`)
+  ).json();
+  await page.goto(`/resources?workspace=${workspace}`);
+  const upload = async (rate: string) => {
+    await expect(
+      page.getByLabel("Choose rate card", { exact: true }),
+    ).toBeEnabled();
+    await page.getByLabel("Choose rate card", { exact: true }).setInputFiles({
+      name: "rates.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("item,unit,rate\nStandard,copy," + rate),
     });
-  });
-  await page.getByLabel("Your request").fill("Create a quote");
-  await page.getByText("Generate proposal", { exact: true }).click();
-  await page.getByLabel("What is your unit rate?").fill("5");
-  await page.getByText("Generate proposal", { exact: true }).click();
-  await expect(page.locator("main [role=alert]")).toContainText("limit");
-  const before = await page.evaluate(
-    (k) => localStorage.getItem(k),
-    storageKey,
-  );
-  await page.getByText("Retry generation").click();
-  await page.getByText("Reject", { exact: true }).click();
-  expect(await page.evaluate((k) => localStorage.getItem(k), storageKey)).toBe(
-    before,
-  );
+    await expect(
+      page.getByRole("heading", {
+        name: "Review extracted rates",
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 20000 });
+    await page.getByLabel("Rate 1", { exact: true }).fill(rate);
+    await page
+      .getByLabel("I reviewed every item, unit and rate.", { exact: true })
+      .check();
+    await page
+      .getByRole("button", { name: "Confirm reviewed rates", exact: true })
+      .click();
+    await expect(
+      page.getByText("Rates confirmed. Published tools have not changed.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+  };
+  await upload("2.25");
+  const cards = await (
+    await page.request.get(`/api/workspaces/${workspace}/rate-cards`)
+  ).json();
+  const name = cards.items[0].name;
+  await page
+    .getByRole("button", { name: "Add version to " + name, exact: true })
+    .click();
+  await upload("3.25");
+  await page
+    .getByRole("button", { name: "Compare latest rates", exact: true })
+    .click();
+  await expect(page.getByText(/1 rates changed/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Rate 1", { exact: true })).toHaveValue("3.25");
+  expect(
+    await (
+      await page.request.get(`/api/workspaces/${workspace}/widgets/${tool.id}`)
+    ).json(),
+  ).toEqual(baseline);
 });
-
+test("AI unavailable and reviewed proposal contract never silently save", async ({
+  page,
+}) => {
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
+  await page.goto(`/resources?workspace=${workspace}`);
+  await page
+    .getByLabel("Describe your tool", { exact: true })
+    .fill("Create a printing quote with reviewed rates");
+  await page
+    .getByRole("button", { name: "Generate proposal", exact: true })
+    .click();
+  await expect(page.getByText(/AI authoring is unavailable/)).toBeVisible();
+  // Inject only a provider response; draft validation/persistence still use real NestJS/PostgreSQL.
+  await page.route("**/ai/generate-draft", (route) =>
+    route.fulfill({
+      json: { recommendedTitle: "Reviewed shipping", draftConfig: tool.config },
+    }),
+  );
+  await page
+    .getByRole("button", { name: "Generate proposal", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Save reviewed draft", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByLabel("I reviewed the proposed business facts and pricing.", {
+      exact: true,
+    })
+    .check();
+  await page
+    .getByRole("button", { name: "Save reviewed draft", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Open your draft", exact: true }),
+  ).toBeVisible();
+  const tools = await (
+    await page.request.get(`/api/workspaces/${workspace}/widgets`)
+  ).json();
+  expect(
+    tools.items.some(
+      (item: { name: string }) => item.name === "Reviewed shipping",
+    ),
+  ).toBe(true);
+  await noBrowserStorage(page);
+});
+test("clarification, quota feedback and rejection preserve saved server drafts", async ({
+  page,
+}) => {
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
+  const path = `/api/workspaces/${workspace}/widgets/${tool.id}`;
+  const baseline = await (await page.request.get(path)).json();
+  let calls = 0;
+  await page.route("**/ai/generate-draft", (route) => {
+    calls++;
+    return calls === 1
+      ? route.fulfill({
+          json: {
+            recommendedTitle: "Review",
+            clarificationQuestions: [
+              {
+                id: "rate",
+                prompt: "What is your unit rate?",
+                type: "text",
+                required: true,
+              },
+            ],
+          },
+        })
+      : calls === 2
+        ? route.fulfill({ status: 429, json: {} })
+        : route.fulfill({ json: { draftConfig: tool.config } });
+  });
+  await page.goto(`/resources?workspace=${workspace}`);
+  await page
+    .getByLabel("Describe your tool", { exact: true })
+    .fill("Create a printing quote");
+  await page
+    .getByRole("button", { name: "Generate proposal", exact: true })
+    .click();
+  await page.getByLabel("What is your unit rate?", { exact: true }).fill("5");
+  await page
+    .getByRole("button", { name: "Refine proposal", exact: true })
+    .click();
+  await expect(page.locator("main [role=alert]")).toContainText("Too many");
+  await page
+    .getByRole("button", { name: "Refine proposal", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Discard proposal", exact: true })
+    .click();
+  expect(await (await page.request.get(path)).json()).toEqual(baseline);
+});
 test("resource layout supports narrow RTL and accessible controls", async ({
   page,
 }) => {
+  const workspace = await createWorkspace(page);
   await page.setViewportSize({ width: 320, height: 850 });
-  await page.goto("/resources");
+  await page.goto(`/resources?workspace=${workspace}`);
   await page
-    .getByRole("heading", { name: "Build with your knowledge" })
+    .getByRole("heading", {
+      name: "Knowledge that powers your tools",
+      exact: true,
+    })
     .waitFor();
-  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
   await page.addScriptTag({ content: axe.source });
-  expect(
-    await page.evaluate(async () =>
-      (await window.axe.run()).violations.map((v) => [v.id, v.nodes[0].target]),
-    ),
-  ).toEqual([]);
-  await page.getByRole("button", { name: "AI assistant", exact: true }).click();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
-    320,
-  );
   expect(
     await page.evaluate(async () =>
       (await window.axe.run()).violations.map((v) => [v.id, v.nodes[0].target]),

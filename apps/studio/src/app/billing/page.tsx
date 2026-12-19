@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { WorkspaceAccess } from "../workspaces/access";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Check,
   CreditCard,
@@ -23,11 +25,38 @@ import "../library/library.css";
 import "./billing.css";
 
 export default function BillingPage() {
+  return (
+    <WorkspaceAccess require="manageBilling">
+      {() => <BillingPageContent />}
+    </WorkspaceAccess>
+  );
+}
+function BillingPageContent() {
+  return (
+    <Suspense
+      fallback={
+        <main className="lib billing">
+          <Skeleton />
+        </main>
+      }
+    >
+      <BillingPageBody />
+    </Suspense>
+  );
+}
+function BillingPageBody() {
+  const query = useSearchParams();
+  const workspace = query.get("workspace") ?? "";
+  const endpoint = /^[0-9a-f-]{36}$/.test(workspace)
+    ? "/api/workspaces/" + workspace + "/billing"
+    : "/api/billing";
   const [data, setData] = useState<Billing>();
   const [loading, wait] = useState(true);
   const [error, warn] = useState("");
   const [interval, period] = useState<"monthly" | "yearly">("monthly");
-  const [tab, show] = useState("Overview");
+  const [tab, show] = useState(
+    query.get("tab") === "Plans" ? "Plans" : "Overview",
+  );
   const [chosen, choose] = useState<Plan>();
   const [action, setAction] = useState("checkout");
   const [confirmed, confirm] = useState(false);
@@ -45,13 +74,17 @@ export default function BillingPage() {
       wait(false);
       warn("Billing request timed out. Reload to try again.");
     }, 15000);
-    fetch("/api/billing", { cache: "no-store", signal: controller.signal })
+    fetch(endpoint, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok)
           throw Error(
             response.status === 401
               ? "Sign in to manage billing."
-              : "Billing service is awaiting connection.",
+              : response.status === 403
+                ? "Only workspace owners can manage billing."
+                : response.status === 404
+                  ? "Workspace billing is unavailable. Choose an accessible workspace."
+                  : "Billing service is awaiting connection.",
           );
         const text = await response.text();
         if (text.length > 100000) throw Error("Billing response is too large.");
@@ -72,6 +105,7 @@ export default function BillingPage() {
           );
       })
       .finally(() => {
+        clearTimeout(timer);
         if (!controller.signal.aborted) wait(false);
       });
     return () => {
@@ -79,7 +113,7 @@ export default function BillingPage() {
       controller.abort();
       active.current?.abort();
     };
-  }, []);
+  }, [endpoint]);
   function open(kind: string, plan?: Plan) {
     setAction(kind);
     choose(plan);
@@ -102,7 +136,7 @@ export default function BillingPage() {
       warn("Billing request timed out. Reload to try again.");
     }, 15000);
     try {
-      const response = await fetch("/api/billing", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -124,7 +158,21 @@ export default function BillingPage() {
       if (text.length > 100000) throw Error("Billing response is too large.");
       const result = JSON.parse(text);
       if (controller.signal.aborted) return;
-      if (result.url) {
+      if (
+        result.mode === "local" &&
+        typeof result.localSessionId === "string" &&
+        /^[0-9a-f-]{36}$/.test(result.localSessionId)
+      ) {
+        setDestination(
+          "/billing/local?workspace=" +
+            workspace +
+            "&session=" +
+            result.localSessionId,
+        );
+        notify(
+          "Local sandbox session ready. No real payment will be collected.",
+        );
+      } else if (result.url) {
         setDestination(safeUrl(result.url));
         notify("Continue to the secure billing service to finish.");
       } else if (validBilling(result.billing)) {
@@ -149,8 +197,22 @@ export default function BillingPage() {
     <main className="lib billing">
       <Brand />
       <nav>
-        <Link href="/">Dashboard</Link>
-        <Link href="/settings">Workspace settings</Link>
+        <Link
+          href={
+            workspace ? "/workspaces?workspace=" + workspace : "/workspaces"
+          }
+        >
+          Dashboard
+        </Link>
+        <Link
+          href={
+            workspace
+              ? "/workspaces/settings?workspace=" + workspace
+              : "/settings"
+          }
+        >
+          Workspace settings
+        </Link>
       </nav>
       <div className="lib-head">
         <div>
@@ -179,6 +241,29 @@ export default function BillingPage() {
             Reload billing
           </button>
         </div>
+      )}
+      {data?.mode && (
+        <p className="billing-notice">
+          {data.pricingNotice ??
+            (data.mode === "local"
+              ? "Local sandbox — no real charges."
+              : "Secure billing by Polar.")}
+        </p>
+      )}
+      {data?.pendingPlanId && (
+        <p className="billing-alert">
+          Your switch to{" "}
+          {data.plans.find((p) => p.id === data.pendingPlanId)?.name ??
+            data.pendingPlanId}{" "}
+          is scheduled for the current period end. Existing drafts remain
+          available.
+        </p>
+      )}
+      {data?.usageResetsAt && (
+        <p>
+          Monthly usage resets{" "}
+          {new Date(data.usageResetsAt).toLocaleDateString()} (UTC).
+        </p>
       )}
       <p role="status">{notice}</p>
       {loading ? (
@@ -232,7 +317,12 @@ export default function BillingPage() {
                 <button className="primary" onClick={() => show("Plans")}>
                   Compare plans
                 </button>
-                <button onClick={() => open("cancel")}>
+                <button
+                  disabled={
+                    data.planId === "free" || data.mode === "unconfigured"
+                  }
+                  onClick={() => open("cancel")}
+                >
                   Cancel subscription
                 </button>
               </section>
@@ -243,14 +333,16 @@ export default function BillingPage() {
                     <div className="billing-usage" key={item.label}>
                       <strong>{item.label}</strong>
                       <span>
-                        {item.used} / {item.limit}
+                        {item.used} / {item.limit ?? "Unlimited"}
                       </span>
-                      <progress
-                        aria-label={item.label}
-                        max={item.limit}
-                        value={Math.min(item.used, item.limit)}
-                      />
-                      {item.used >= item.limit * 0.8 && (
+                      {item.limit !== null && (
+                        <progress
+                          aria-label={item.label}
+                          max={item.limit}
+                          value={Math.min(item.used, item.limit)}
+                        />
+                      )}
+                      {item.limit !== null && item.used >= item.limit * 0.8 && (
                         <p>
                           {item.used >= item.limit
                             ? "Limit reached"
@@ -324,7 +416,8 @@ export default function BillingPage() {
                     <button
                       className="primary"
                       disabled={
-                        plan.id === data.planId && interval === data.interval
+                        data.mode === "unconfigured" ||
+                        (plan.id === data.planId && interval === data.interval)
                       }
                       onClick={() =>
                         open(
@@ -406,7 +499,19 @@ export default function BillingPage() {
                             <td>{money(invoice.amount, invoice.currency)}</td>
                             <td>{invoice.status}</td>
                             <td>
-                              {invoice.url ? (
+                              {data.mode === "local" && workspace ? (
+                                <a
+                                  href={
+                                    "/api/workspaces/" +
+                                    workspace +
+                                    "/billing/invoices/" +
+                                    encodeURIComponent(invoice.id)
+                                  }
+                                  download
+                                >
+                                  Download local invoice
+                                </a>
+                              ) : invoice.url ? (
                                 <InvoiceLink url={invoice.url} />
                               ) : (
                                 "Awaiting invoice"
@@ -469,15 +574,21 @@ export default function BillingPage() {
             {busy ? "Preparing secure billing…" : "Continue securely"}
           </button>
         </div>
-        {destination && (
-          <a
-            className="primary"
-            href={destination}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Open secure billing <ArrowUpRight />
-          </a>
+        {destination?.startsWith("/billing/local?") ? (
+          <Link className="primary" href={destination}>
+            Open local billing sandbox <ArrowUpRight />
+          </Link>
+        ) : (
+          destination && (
+            <a
+              className="primary"
+              href={destination}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Open secure billing <ArrowUpRight />
+            </a>
+          )
         )}
         {error && <p role="alert">{error}</p>}
       </Overlay>

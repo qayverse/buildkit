@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { initial, defaults, storageKey } from "../src/app/model";
+import {
+  createWorkspace,
+  createTool,
+  pick,
+  noBrowserStorage,
+} from "./live-workspace";
 import { initialDocument, newField } from "../src/app/builder/document";
 import { evaluate, validate, type Rules } from "../src/app/rules/engine";
 test("decimal rounding, bounds, decisions, prices and cyclic visibility", () => {
@@ -97,36 +102,34 @@ test("decimal rounding, bounds, decisions, prices and cyclic visibility", () => 
     ),
   ).toContain("cycle");
 });
-test("save pricing, reload and evaluate in builder", async ({ page }) => {
-  await page.goto("/tools");
-  await page.evaluate(
-    ({ key, data }) => localStorage.setItem(key, JSON.stringify(data)),
-    {
-      key: storageKey,
-      data: {
-        ...defaults,
-        tools: [
-          {
-            ...initial,
-            id: "one",
-            name: "Quote",
-            live: false,
-            views: 0,
-            leads: 0,
-          },
-        ],
-      },
-    },
-  );
-  await page.goto("/rules?id=one");
-  await page.getByLabel("Unit rate").fill("1.25");
-  await page.getByLabel("Fixed fee").fill("2");
-  await page.getByText("Save rules", { exact: true }).click();
+test("save pricing, reload and evaluate through the authoritative builder", async ({
+  page,
+}) => {
+  const workspace = await createWorkspace(page);
+  const tool = await createTool(page, workspace);
+  await page.goto(`/rules?workspace=${workspace}&tool=${tool.id}`);
+  await pick(page, "Editor section", "Rules");
+  await page
+    .locator("summary")
+    .filter({ hasText: /^pricing$/ })
+    .click();
+  await page.getByLabel("Unit Rate", { exact: true }).fill("1.25");
+  await page.getByLabel("Base Fee", { exact: true }).fill("2");
+  await expect(page.getByRole("status")).toHaveText("All changes saved");
   await page.reload();
-  await expect(page.getByLabel("Unit rate")).toHaveValue("1.25");
-  await page.getByText("Visual builder", { exact: true }).click();
-  await page.getByText("Test as customer").click();
-  await page.getByLabel("Quantity", { exact: true }).fill("4");
-  await page.getByText("Calculate", { exact: true }).click();
-  await expect(page.locator("output")).toHaveText("USD 7.00");
+  await pick(page, "Editor section", "Rules");
+  await page
+    .locator("summary")
+    .filter({ hasText: /^pricing$/ })
+    .click();
+  await expect(page.getByLabel("Unit Rate", { exact: true })).toHaveValue(
+    "1.25",
+  );
+  await pick(page, "Editor section", "Customer test");
+  await page.getByLabel("Quantity (copies)", { exact: true }).fill("4");
+  await page
+    .getByRole("button", { name: "Run customer test", exact: true })
+    .click();
+  await expect(page.locator("output")).toHaveText("$7.00");
+  await noBrowserStorage(page);
 });

@@ -1,0 +1,11 @@
+# Account availability and deployment configuration
+
+Owner request: verify/fix Vercel env configuration and replace the raw auth-guard 503 with a professional UI. Code stays on development. Previous authenticated-page, CSRF, tenant and cookie protections remain required.
+
+Baseline: development 02b775d clean; anonymous hosted root returned 503, sign-in explicitly reported missing configuration, and anonymous POST /auth returned 503. This demonstrates rejected deployed configuration before session/backend verification, but does not identify the particular deployed variable. The owner screenshot shows env names/scopes, not values or active deployment metadata.
+
+Implementation: static branded 503 document and same-origin stylesheet, no JavaScript or extra account requests. HTTP 503, private/no-store, Retry-After, strict CSP and cookie preservation remain. Separate safe reference codes distinguish configuration BK-AUTH-001 from verification BK-AUTH-002; server diagnostics contain only variable names/reasons or bounded failure categories, never values, credentials or tokens. Configuration accepts harmless boundary whitespace and canonical origin root slashes, rejects URL credentials/paths/query/fragment/insecure hosted origins, and keeps the existing publishable-key requirement. Hosted Origin checks remain exact, with only the existing same-port loopback alias exception.
+
+Verification plan: all existing auth/transport cases plus config parsing boundaries, real missing-config HTTP 503, CSS loading under CSP, forbidden inline scripts, mobile/desktop/RTL/axe/keyboard and backend outage/retry recovery. Baseline facts, local checks and remote access limits must be reported separately; hosted env fix/redeployment remains unverified until actual provider access and live checks succeed.
+
+Results: all 5 availability checks passed, alongside 20 auth and 6 email-link checks. Studio lint, types and production build passed. The missing-config document retains HTTP 503/no-store/Retry-After, loads its stylesheet under the strict CSP and passes the tested keyboard/axe/narrow/RTL states. Vercel CLI access did not expose the owner team/project; no remote env values were read or changed. The owner subsequently reported correcting configuration. Current hosted success and a redeployed version have not been verified by this work.

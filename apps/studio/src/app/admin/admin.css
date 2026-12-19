@@ -131,3 +131,31 @@
     display: none;
   }
 }
+
+.admin-layout > div {
+  min-width: 0;
+}
+.admin-scope {
+  align-items: flex-start;
+}
+.admin-scope > svg {
+  flex: none;
+}
+.admin-scope-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-scope-copy > span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.admin-table table {
+  min-width: 500px;
+}
+.admin .admin-state {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+}

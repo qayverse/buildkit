@@ -76,23 +76,6 @@
 .settings-page li {
   padding-block: 7px;
 }
-.settings-dark {
-  --ink: #eeeafc;
-  --muted: #b9b2cf;
-  --bg: #1c1928;
-  --border: #514b63;
-  background: #1c1928;
-  color: var(--ink);
-}
-.settings-dark .panel,
-.settings-dark input,
-.settings-dark textarea {
-  background: #292435;
-  color: var(--ink);
-}
-.settings-dark .lib-head {
-  background: linear-gradient(130deg, #3a2f57, #292435);
-}
 @media (max-width: 740px) {
   .settings-layout,
   .settings-fields {
