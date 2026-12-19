@@ -14,6 +14,7 @@ import {
 import { Brand } from "../../shared";
 import { Button, Skeleton } from "../../controls";
 import { Dropdown } from "../../dropdown";
+import { preferencesChanged } from "../../account-preferences";
 import { isId } from "../../onboarding/store";
 import { settingsApi as call, failure } from "./client";
 import type { Bootstrap, Personal, Action } from "./types";
@@ -113,27 +114,23 @@ function Settings() {
   const context = { base, workspace, data, busy, act };
   async function savePersonal() {
     if (!personal) return;
-    setPersonal(
-      await call<Personal>(
-        "/api/settings/account",
-        "PATCH",
-        {
-          displayName: personal.displayName || personal.email.split("@")[0],
-          preferences: personal.preferences,
-        },
-        personal.revision,
-      ),
+    const updated = await call<Personal>(
+      "/api/settings/account",
+      "PATCH",
+      {
+        displayName: personal.displayName || personal.email.split("@")[0],
+        preferences: personal.preferences,
+      },
+      personal.revision,
+    );
+    setPersonal(updated);
+    window.dispatchEvent(
+      new CustomEvent(preferencesChanged, { detail: updated.preferences }),
     );
   }
+
   return (
-    <main
-      className={
-        "lib settings-page connected-settings " +
-        (personal.preferences.appearance === "dark" ? "settings-dark" : "")
-      }
-      lang={personal.preferences.language}
-      dir={["ar", "ur"].includes(personal.preferences.language) ? "rtl" : "ltr"}
-    >
+    <main className="lib settings-page connected-settings">
       <div className="settings-top">
         <Brand />
         <Link href={"/workspaces?workspace=" + workspace}>
@@ -142,11 +139,9 @@ function Settings() {
       </div>
       <header className="lib-head">
         <div>
-          <small>YOUR WORKSPACE, BEAUTIFULLY ORGANIZED</small>
+          <small>WORKSPACE SETTINGS</small>
           <h1>Business &amp; settings</h1>
-          <p>
-            A considered home for your business details, people and preferences.
-          </p>
+          <p>Manage business details, members and account preferences.</p>
         </div>
         <span className="settings-role">
           <ShieldCheck size={16} />
@@ -254,6 +249,11 @@ function Settings() {
                     }
                   />
                 </div>
+                <p>
+                  Appearance applies throughout Studio after saving. Arabic and
+                  Urdu use a right-to-left layout; Studio text is currently
+                  English. Published tool language is configured separately.
+                </p>
                 <Button
                   onClick={() => void act(savePersonal, "Preferences saved.")}
                 >

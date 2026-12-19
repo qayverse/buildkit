@@ -14,8 +14,7 @@
   align-items: center;
   margin-block: 20px;
 }
-.lib nav a,
-.lib-card button:not(.primary) {
+.lib nav a {
   color: var(--purple);
 }
 .lib-head {
@@ -50,7 +49,8 @@
 .lib-card small {
   color: var(--muted);
 }
-.lib button[aria-pressed="true"] {
+.lib button[aria-pressed="true"],
+.lib .bk-button.solid[aria-pressed="true"] {
   color: var(--purple);
   background: var(--soft);
 }
@@ -63,8 +63,9 @@
   align-items: center;
 }
 .lib input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
 }
 .lib-list {
   display: grid;
@@ -117,4 +118,48 @@
   .lib-head {
     margin-block: 24px;
   }
+}
+
+.lib > nav {
+  gap: 8px 18px;
+}
+.lib > nav a {
+  min-height: 36px;
+}
+.lib > nav .bk-button {
+  width: auto;
+  margin: 0;
+}
+.lib > nav span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lib summary {
+  min-height: 36px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+.lib label:has(input[type="checkbox"]) {
+  min-height: 36px;
+  gap: 8px;
+}
+.lib-filters > label {
+  min-width: min(100%, 180px);
+}
+.lib-filters > .drop {
+  min-width: 120px;
+}
+.lib-head {
+  background: var(--surface);
+}
+.lib-card > .bk-button + .bk-button {
+  margin-block-start: 8px;
+}
+.lib-head small {
+  display: block;
+  margin-block-end: 8px;
+  font-size: 12px;
+}
+.lib-head p:last-child {
+  margin-block-end: 0;
 }

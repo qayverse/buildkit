@@ -41,6 +41,7 @@ export function Lifecycle({
         if (active) {
           set(value);
           rename(value.name);
+          warn("");
         }
       })
       .catch((e) => {
@@ -91,7 +92,7 @@ export function Lifecycle({
           <p>{error}</p>
           <Button
             variant="outline"
-            disabled={!editable || busy}
+            disabled={busy}
             onClick={() => reload((n) => n + 1)}
           >
             Reload latest tool

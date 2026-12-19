@@ -128,7 +128,7 @@ test("save pricing, reload and evaluate through the authoritative builder", asyn
   await pick(page, "Editor section", "Customer test");
   await page.getByLabel("Quantity (copies)", { exact: true }).fill("4");
   await page
-    .getByRole("button", { name: "Calculate sample", exact: true })
+    .getByRole("button", { name: "Run customer test", exact: true })
     .click();
   await expect(page.locator("output")).toHaveText("$7.00");
   await noBrowserStorage(page);

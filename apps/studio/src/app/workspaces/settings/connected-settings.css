@@ -14,7 +14,7 @@
   align-items: center;
   gap: 8px;
 }
-.settings-top > a {
+.settings-top > a:not(.logo) {
   font-size: 13px;
   color: var(--muted);
 }

@@ -91,7 +91,7 @@ test("printing, autosave, CSV review and dashboard handoff", async ({
     .getByRole("link", { name: "Booklet pricing", exact: true })
     .click();
   await pick(page, "Editor section", "Customer test");
-  await click(page, "Calculate sample");
+  await click(page, "Run customer test");
   await expect(page.locator("output")).toContainText("230.00");
   expect(
     await page.evaluate(() => localStorage.getItem("buildkit.onboarding.v1")),
@@ -154,48 +154,86 @@ test("two tabs preserve newer edits and recover", async ({ page, context }) => {
   await click(tab, "Reload saved version");
   await expect(tab.getByLabel("Business name")).toHaveValue("Latest");
 });
-test("narrow RTL journey, keyboard and accessibility", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 810 });
-  const workspace = await createWorkspace(page);
-  await page.goto("/onboarding?workspace=" + workspace);
-  await page.addScriptTag({ content: axe.source });
-  await page.evaluate(() => (document.documentElement.dir = "rtl"));
-  async function check() {
-    await page.locator("h1").waitFor();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(320);
-    expect(
-      await page.evaluate(async () =>
-        (await window.axe.run()).violations.map((v) => [
-          v.id,
-          v.nodes.map((n) => n.target),
-        ]),
-      ),
-    ).toEqual([]);
-  }
-  await check();
-  await click(page, "Get started");
-  await page.getByLabel("Business name").fill("ABC");
-  await check();
-  await pick(page, "Industry", "Logistics & shipping");
-  await next(page);
-  await page.getByText("Estimate a cost", { exact: true }).click();
-  await click(page, "No");
-  await check();
-  await next(page);
-  await page.locator(".ob-pick").first().press("Enter");
-  await check();
-  await next(page);
-  await page.getByLabel("Brand name").fill("ABC");
-  await check();
-  await next(page);
-  const rate = page.getByLabel(/Rate per unit/);
-  await rate.click();
-  await rate.pressSequentially("5");
-  await expect(rate).toHaveValue("5");
-  await check();
-  await next(page);
-  await expect(page.locator("output")).toHaveText("$500.00");
-  await check();
-});
+for (const appearance of ["light", "dark"])
+  test(`narrow RTL journey, keyboard and accessibility in ${appearance}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 810 });
+    const workspace = await createWorkspace(page);
+    const original = await (
+      await page.request.get("/api/settings/account")
+    ).json();
+    const saved = await page.request.patch("/api/settings/account", {
+      headers: {
+        Origin: "http://127.0.0.1:3097",
+        "If-Match": `"${original.revision}"`,
+      },
+      data: {
+        displayName: original.displayName || "Accessibility reviewer",
+        preferences: { appearance, language: "ur" },
+      },
+    });
+    expect(saved.ok()).toBe(true);
+    try {
+      await page.goto("/onboarding?workspace=" + workspace);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-appearance",
+        appearance,
+      );
+      await page.addScriptTag({ content: axe.source });
+      await page.evaluate(() => (document.documentElement.dir = "rtl"));
+      async function check() {
+        await page.locator("h1").waitFor();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(320);
+        expect(
+          await page.evaluate(async () =>
+            (await window.axe.run()).violations.map((v) => [
+              v.id,
+              v.nodes.map((n) => n.target),
+            ]),
+          ),
+        ).toEqual([]);
+      }
+      await check();
+      await click(page, "Get started");
+      await page.getByLabel("Business name").fill("ABC");
+      await check();
+      await pick(page, "Industry", "Logistics & shipping");
+      await next(page);
+      await page.getByText("Estimate a cost", { exact: true }).click();
+      await click(page, "No");
+      await check();
+      await next(page);
+      await page.locator(".ob-pick").first().press("Enter");
+      await check();
+      await next(page);
+      await page.getByLabel("Brand name").fill("ABC");
+      await check();
+      await next(page);
+      const rate = page.getByLabel(/Rate per unit/);
+      await rate.click();
+      await rate.pressSequentially("5");
+      await expect(rate).toHaveValue("5");
+      await check();
+      await next(page);
+      await expect(page.locator("output")).toHaveText("$500.00");
+      await check();
+    } finally {
+      const latest = await (
+        await page.request.get("/api/settings/account")
+      ).json();
+      const restored = await page.request.patch("/api/settings/account", {
+        headers: {
+          Origin: "http://127.0.0.1:3097",
+          "If-Match": `"${latest.revision}"`,
+        },
+        data: {
+          displayName: original.displayName || "Accessibility reviewer",
+          preferences: original.preferences,
+        },
+      });
+      expect(restored.ok()).toBe(true);
+    }
+  });

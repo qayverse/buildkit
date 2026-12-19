@@ -9,6 +9,8 @@
   --muted: #656980;
   --border: #e5e6ef;
   --purple: #6143d9;
+  --action: #6143d9;
+  --surface: #fff;
   --soft: #efeaff;
   --bg: #f7f8fc;
 }
@@ -138,7 +140,8 @@ i {
   font-size: 12px;
   font-weight: 700;
 }
-nav button,
+.rail nav button,
+.drawer nav button,
 .bottom > * {
   padding: 12px 14px;
   width: 100%;
@@ -147,8 +150,10 @@ nav button,
   gap: 13px;
   color: #555a72;
 }
-nav button[aria-current],
-nav button:hover,
+.rail nav button[aria-current],
+.rail nav button:hover,
+.drawer nav button[aria-current],
+.drawer nav button:hover,
 .bottom > *:hover {
   background: #f0edff;
   color: #5b3acf;
@@ -156,7 +161,7 @@ nav button:hover,
 nav small {
   margin-inline-start: auto;
 }
-nav button:nth-child(5) {
+.rail nav button:nth-child(5) {
   margin-top: 30px;
 }
 .bottom {
@@ -174,7 +179,7 @@ nav button:nth-child(5) {
 .account small {
   display: block;
 }
-header {
+.body > header {
   height: 73px;
   background: white;
   border-bottom: 1px solid var(--border);
@@ -846,7 +851,7 @@ input {
 .bk-button.solid,
 .bk-button.danger {
   color: white;
-  background: var(--purple);
+  background: var(--action);
   box-shadow: 0 2px 5px #41249c21;
 }
 .bk-button.outline {
@@ -1121,4 +1126,124 @@ body:has(dialog[open]) {
   unicode-bidi: isolate;
   direction: ltr;
   text-align: right;
+}
+
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --ink: #f0f0f8;
+  --muted: #b7bbce;
+  --bg: #151722;
+  --surface: #202331;
+  --border: #42465d;
+  --soft: #33294f;
+  --purple: #c3adff;
+  --action: #6143d9;
+}
+[data-appearance="dark"]
+  :is(
+    .panel,
+    dialog,
+    .drop-trigger,
+    .drop-menu,
+    .bk-button.outline,
+    .rail,
+    .drawer,
+    input,
+    textarea,
+    select,
+    .ob-frame,
+    .ob-directory,
+    .ob-pick,
+    .ob-choice,
+    .ob-benefits,
+    .billing-cycle button[aria-pressed="true"]
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+[data-appearance="dark"]
+  :is(.lib-head, .hero, .ob, .billing-cycle, .ob-preview) {
+  background: var(--bg);
+}
+[data-appearance="dark"] :is(.primary, .db-page-heading > .primary) {
+  background: var(--action);
+  color: #fff;
+}
+[data-appearance="dark"] :is(.bk-button.solid, .bk-button.danger) {
+  color: #fff;
+}
+[data-appearance="dark"] :is(.drop-option, .settings-nav button) {
+  color: var(--ink);
+}
+[data-appearance="dark"]
+  :is(
+    .drop-option[data-highlighted],
+    .settings-nav button[aria-current="page"],
+    .lib .bk-button.solid[aria-pressed="true"]
+  ) {
+  background: var(--soft);
+  color: var(--purple);
+}
+[data-appearance="dark"] .body > header {
+  background: var(--surface);
+}
+.preferences-notice {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.preferences-notice p {
+  margin: 0;
+}
+.preferences-notice button {
+  text-decoration: underline;
+  min-height: 36px;
+}
+
+[data-appearance="dark"]
+  :is(
+    .rail .bottom > a,
+    .ob-meta span + span,
+    .crm-pagination,
+    .crm-metrics small,
+    .crm-conversion,
+    .crm-detail p,
+    .crm-table th,
+    .crm-table td small,
+    .crm-note small
+  ) {
+  color: var(--muted);
+}
+[data-appearance="dark"] .bk-button.quiet {
+  color: #ffb1c1;
+}
+[data-appearance="dark"] .bk-button.quiet:hover {
+  background: #4a2734;
+}
+
+[data-appearance="dark"]
+  :is(.ob-option, .ob-row, .ob-question button, .ob-scene div, .ob-rail) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+[data-appearance="dark"]
+  .ob
+  :is(.ob-option, .ob-pick, .ob-question button)[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--purple);
+}
+[data-appearance="dark"] :is(.ob-kicker, .ob-rail button:disabled) {
+  color: var(--muted);
+}
+[data-appearance="dark"] .ob-rail button span {
+  background: var(--soft);
+}
+[data-appearance="dark"] .ob-pick small {
+  color: var(--purple);
 }

@@ -61,3 +61,9 @@ The authenticated settings bootstrap determines available Studio controls. An es
 Analysts can inspect saved tools, rules, resources and analytics and run isolated customer tests. Editors can edit drafts and prepare private review links. Owners/admins approve and publish; billing management belongs to owners. The backend independently enforces these permissions. A failed permission lookup never enables editing as a fallback.
 
 See [onboarding/role acceptance and hosted verification blockers](../../docs/releases/DEV-ONBOARDING-ACCESS.md). The owner confirmed that a hosted test environment is not configured; the local signed-auth suites do not replace hosted identity/provider verification. No provisioning or deployment is included.
+
+## Product-wide display and acceptance
+
+Saved account appearance and layout direction now apply throughout Studio through the existing authenticated account API. Reads are bounded, abort on exit and refresh on focus with a cooldown; successful saves notify the mounted app, and a late older read cannot overwrite a newer save. No browser persistence is added. Studio copy remains English; Arabic/Urdu preferences select RTL layout. Customer-tool language and appearance remain separately configured.
+
+The product-review suite uses real local services for saved light/dark preferences, desktop/mobile/RTL screen states, private/public review, independent Firefox, concurrency and retry recovery. See [product UI review](../../docs/design/product-ui-review.md) and [acceptance/open hosted and manual gates](../../docs/releases/DEV-PRODUCT-ACCEPTANCE.md). Mobbin's connected search refused access because a paid MCP plan is required; no Mobbin reference screenshots are claimed.

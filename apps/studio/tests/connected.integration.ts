@@ -235,7 +235,7 @@ test("Canonical builder autosaves, restores checkpoints and protects stale draft
     .getByRole("option", { name: "Customer test", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Calculate sample", exact: true })
+    .getByRole("button", { name: "Run customer test", exact: true })
     .click();
   await expect(page.locator("output")).toHaveText("$210.00");
   const url = "/api/workspaces/" + workspace + "/widgets/" + tool.id;
@@ -860,6 +860,11 @@ test("BE-14 signed admin completes scoped controls and audit", async ({
   await login(page, "admin@example.test");
   await page.goto("/admin");
   await expect(page.getByText(/Verified support scope/)).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("\uFFFD");
+  await page.screenshot({
+    path: "../../tmp/product-review/admin-desktop.png",
+    fullPage: true,
+  });
   await page.getByRole("button", { name: "Workspaces", exact: true }).click();
   await page
     .getByRole("button", { name: "Inspect BE14 Scoped business" })
@@ -900,7 +905,12 @@ test("BE-14 signed admin completes scoped controls and audit", async ({
   await expect(
     page.getByRole("cell", { name: "PostgreSQL", exact: true }),
   ).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("\uFFFD");
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: "../../tmp/product-review/admin-mobile.png",
+    fullPage: true,
+  });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
@@ -1476,7 +1486,7 @@ for (const role of ["analyst", "editor", "admin"] as const) {
           .getByRole("option", { name: "Customer test", exact: true })
           .click();
         await member
-          .getByRole("button", { name: "Calculate sample", exact: true })
+          .getByRole("button", { name: "Run customer test", exact: true })
           .click();
         await expect(member.locator("output")).toContainText("$");
         await member.screenshot({

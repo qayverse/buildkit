@@ -63,8 +63,9 @@ test("narrow preferences and validation boundaries", async ({ page }) => {
     .getByRole("button", { name: "Save preferences", exact: true })
     .click();
   await expect(page.getByRole("status")).toHaveText("Preferences saved.");
-  await expect(page.locator("main.settings-page")).toHaveAttribute(
-    "dir",
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("main.settings-page")).toHaveCSS(
+    "direction",
     "rtl",
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(

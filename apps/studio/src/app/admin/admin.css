@@ -150,3 +150,12 @@
   margin-top: 4px;
   font-size: 13px;
 }
+
+.admin-table table {
+  min-width: 500px;
+}
+.admin .admin-state {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+}

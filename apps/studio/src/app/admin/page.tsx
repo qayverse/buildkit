@@ -19,6 +19,9 @@ import { validAdmin, type AdminData, type AdminRecord } from "./contracts";
 import "../library/library.css";
 import "./admin.css";
 
+// Preserve stored records while rendering legacy API display separators clearly.
+const displayLabel = (value: string) => value.replaceAll(" \uFFFD ", " · ");
+
 const tabs = [
   "Overview",
   "Users",
@@ -117,7 +120,14 @@ export default function Administration() {
     return () => clearTimeout(timer);
   }, [data?.expiresAt]);
   const collection = collections[tab];
-  const records = collection && data ? data[collection] : [];
+  const records =
+    collection && data
+      ? data[collection].map((record) =>
+          collection === "services"
+            ? { ...record, name: displayLabel(record.name) }
+            : record,
+        )
+      : [];
   const matches = records.filter(
     (record) =>
       (status === "All" || record.status === status) &&
@@ -305,7 +315,7 @@ export default function Administration() {
               <span>{data.scope}</span>
               {data.expiresAt && (
                 <span>
-                  Expires {new Date(data.expiresAt).toLocaleString()} �{" "}
+                  Expires {new Date(data.expiresAt).toLocaleString()} ·{" "}
                   {data.scopeReason}
                 </span>
               )}
@@ -365,7 +375,8 @@ export default function Administration() {
                     </p>
                     {data.audit.slice(0, 5).map((entry) => (
                       <p key={entry.id}>
-                        {entry.action} · {entry.actor} ·{" "}
+                        {displayLabel(entry.action)} ·{" "}
+                        {displayLabel(entry.actor)} ·{" "}
                         {new Date(entry.at).toLocaleString()}
                       </p>
                     ))}
@@ -514,9 +525,9 @@ export default function Administration() {
                     )
                     .map((entry) => (
                       <article className="admin-audit" key={entry.id}>
-                        <strong>{entry.action}</strong>
+                        <strong>{displayLabel(entry.action)}</strong>
                         <p>
-                          {entry.actor} · {entry.scope}
+                          {displayLabel(entry.actor)} · {entry.scope}
                         </p>
                         <time>{new Date(entry.at).toLocaleString()}</time>
                       </article>
@@ -538,7 +549,7 @@ export default function Administration() {
               <dt>Status</dt>
               <dd>{selected.status}</dd>
               <dt>Details</dt>
-              <dd>{selected.detail}</dd>
+              <dd>{displayLabel(selected.detail)}</dd>
             </dl>
             <div className="lib-actions">
               {(collection === "users" || collection === "workspaces") && (
@@ -557,7 +568,7 @@ export default function Administration() {
               {collection === "subscriptions" && (
                 <p>
                   Subscription inspection is read-only. Payment changes remain
-                  in the owner�s billing portal.
+                  in the owner’s billing portal.
                 </p>
               )}
               {collection === "templates" && data?.role !== "support" && (

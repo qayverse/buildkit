@@ -43,11 +43,11 @@ export function reason(e: unknown) {
       return "A newer version exists. Reload the saved version before editing.";
     if (e.status === 400) return "Check the details and try again.";
     if (e.status === 429)
-      return "Too many changes in a short time. Wait a minute, then reload the saved setup.";
+      return "Too many changes in a short time. Wait a minute, then reload the latest saved data.";
     if (e.status === 503)
-      return "The workspace service is temporarily unavailable. Your saved setup will be available when the service recovers.";
+      return "The workspace service is temporarily unavailable. Retry to load your saved data.";
   }
-  return "Couldn’t access setup. Check your connection and try again.";
+  return "Couldn’t access your workspace. Check your connection and try again.";
 }
 export async function api<T>(
   path: string,

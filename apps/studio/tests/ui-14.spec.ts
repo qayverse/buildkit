@@ -18,12 +18,19 @@ const fixture = {
   workspaces: [record],
   subscriptions: [record],
   templates: [record],
-  services: [record],
+  services: [
+    {
+      ...record,
+      id: "service-one",
+      name: "Failed job \uFFFD queue",
+      status: "degraded",
+    },
+  ],
   audit: [
     {
       id: "a",
-      actor: "Support",
-      action: "Opened support scope",
+      actor: "Support \uFFFD account",
+      action: "Opened support scope \uFFFD verified",
       scope: "ticket-123",
       at: "2026-01-01T00:00:00Z",
     },
@@ -96,8 +103,26 @@ test("narrow admin supports search, audit and usage with accessible controls", a
   await page.getByRole("button", { name: "Audit logs", exact: true }).click();
   await page.getByLabel("Search audit logs").fill("Support");
   await expect(
-    page.getByText("Opened support scope", { exact: true }),
+    page.getByText("Opened support scope · verified", { exact: true }),
   ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await expect(page.locator("main")).not.toContainText("\uFFFD");
+  await page
+    .getByRole("button", { name: "System health", exact: true })
+    .click();
+  await expect(
+    page.getByRole("cell", { name: "Failed job · queue", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Inspect Failed job · queue",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("\uFFFD");
+  await expect(page.locator(".admin-state")).toHaveCSS("white-space", "nowrap");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );

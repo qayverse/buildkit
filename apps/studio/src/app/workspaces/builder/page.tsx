@@ -670,7 +670,7 @@ function Builder({ access }: { access: Access }) {
                 )}
               </label>
             ))}
-            <Button type="submit">Calculate sample</Button>
+            <Button type="submit">Run customer test</Button>
           </form>
           <output aria-live="polite">{result}</output>
         </section>

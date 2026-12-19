@@ -8,6 +8,8 @@ Final consolidation checks and release boundaries are recorded in [live workspac
 
 The follow-up onboarding/role scope and hosted environment blocker are tracked in [onboarding and role acceptance](../releases/DEV-ONBOARDING-ACCESS.md). No hosted test environment is configured; provisioning and deployment are not part of this work.
 
+The owner-requested product-wide UI and journey review is recorded in [product acceptance](../releases/DEV-PRODUCT-ACCEPTANCE.md), including actual public references, display-preference persistence, expanded visual/accessibility coverage and concrete hosted/manual prerequisites.
+
 ## Historical phase snapshots
 
 The phase notes below describe their original checkpoints. Their statements about local previews and BE-15 not starting are historical and superseded by the current section and later acceptance records.

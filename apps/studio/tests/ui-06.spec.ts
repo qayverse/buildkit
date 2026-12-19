@@ -51,7 +51,7 @@ test("build, reorder, undo, recover and simulate without changing the saved draf
   await page.getByLabel("City", { exact: true }).fill("Karachi");
   await page.getByLabel("Quantity (copies)", { exact: true }).fill("10");
   await page
-    .getByRole("button", { name: "Calculate sample", exact: true })
+    .getByRole("button", { name: "Run customer test", exact: true })
     .click();
   await expect(page.locator("output")).toHaveText("$12.00");
   expect(await (await page.request.get(api)).json()).toEqual(baseline);

@@ -202,52 +202,65 @@ export default function ConnectedTools() {
             paginate([""]);
           }}
         />
+        <Dropdown
+          label="Tools layout"
+          value={view}
+          options={["Grid", "List"]}
+          onChange={setView}
+        />
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => reload((value) => value + 1)}
+          >
+            Retry loading tools
+          </Button>
+        </div>
+      )}
       {!items && !error && <Skeleton />}
       {items?.length === 0 && <p>No saved tools match this view.</p>}
-      <Dropdown
-        label="Tools layout"
-        value={view}
-        options={["Grid", "List"]}
-        onChange={setView}
-      />
-      <div className="lib-actions">
-        <span>{Object.keys(checked).length} tools selected</span>
-        <Button
-          disabled={!editable || busy || !Object.keys(checked).length}
-          onClick={async () => {
-            wait(true);
-            warn("");
-            const failed: Record<string, Widget> = {};
-            let completed = 0;
-            for (const tool of Object.values(checked)) {
-              try {
-                await api(
-                  "/" + workspace + "/widgets/" + tool.id + "/archive",
-                  "POST",
-                  {},
-                  tool.revision,
-                );
-                completed++;
-              } catch {
-                failed[tool.id] = tool;
+      {Object.keys(checked).length > 0 && (
+        <div className="lib-actions">
+          <span>{Object.keys(checked).length} tools selected</span>
+          <Button
+            disabled={!editable || busy || !Object.keys(checked).length}
+            onClick={async () => {
+              wait(true);
+              warn("");
+              const failed: Record<string, Widget> = {};
+              let completed = 0;
+              for (const tool of Object.values(checked)) {
+                try {
+                  await api(
+                    "/" + workspace + "/widgets/" + tool.id + "/archive",
+                    "POST",
+                    {},
+                    tool.revision,
+                  );
+                  completed++;
+                } catch {
+                  failed[tool.id] = tool;
+                }
               }
-            }
-            check(failed);
-            reportBulk(
-              `${completed} archived. ${Object.keys(failed).length} need review. Reload stale tools before retrying.`,
-            );
-            wait(false);
-            reload((value) => value + 1);
-          }}
-        >
-          Archive selected tools
-        </Button>
-        <Button disabled={busy} onClick={() => check({})}>
-          Clear selection
-        </Button>
-      </div>
+              check(failed);
+              reportBulk(
+                `${completed} archived. ${Object.keys(failed).length} need review. Reload stale tools before retrying.`,
+              );
+              wait(false);
+              reload((value) => value + 1);
+            }}
+          >
+            Archive selected tools
+          </Button>
+          <Button disabled={busy} onClick={() => check({})}>
+            Clear selection
+          </Button>
+        </div>
+      )}
       <p role="status">{report}</p>
       {items && !editable && <p>Your role has view-only access to tools.</p>}
       <div className={view === "Grid" ? "lib-grid" : "lib-list"}>
