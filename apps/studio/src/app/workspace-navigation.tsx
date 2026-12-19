@@ -24,8 +24,9 @@ export function WorkspaceNavigation() {
     path === "/workspaces" || path.startsWith("/workspaces/") || path in titles;
   if (!connected) return null;
   const workspace = params.get("workspace") ?? "";
-  // Dashboard has its own sidebar shell; a second header duplicates it.
-  if (path === "/workspaces" && isId(workspace)) return null;
+  // /workspaces renders its own header and sidebar shell in both the
+  // directory and dashboard states; the connected header would duplicate it.
+  if (path === "/workspaces") return null;
   const scoped = isId(workspace);
   const href = (target: string) =>
     target + (scoped ? "?workspace=" + workspace : "");
