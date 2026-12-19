@@ -1,3 +1,4 @@
+import { buildDistribution, toOriginList } from "./distribution";
 import { evaluateWithAddons } from "../runtime/customer-runtime.service";
 import { getLocaleContract } from "../runtime/locale-contract";
 import type {
@@ -53,25 +54,6 @@ function toRecord(value: unknown): Record<string, unknown> {
   return {};
 }
 
-function toOriginList(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((v): v is string => {
-        if (typeof v !== "string") return false;
-        try {
-          const url = new URL(v);
-          return (
-            url.origin === v &&
-            (url.protocol === "https:" ||
-              (url.protocol === "http:" &&
-                ["localhost", "127.0.0.1"].includes(url.hostname)))
-          );
-        } catch {
-          return false;
-        }
-      })
-    : [];
-}
-
 @Injectable()
 export class PublishingService {
   constructor(
@@ -80,34 +62,6 @@ export class PublishingService {
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
   ) {}
-
-  private buildDistribution(params: {
-    widgetId: string;
-    slug: string;
-    versionId: string;
-    versionNumber: number;
-    checksum: string;
-    allowedEmbedOrigins: string[];
-  }): DistributionConfigDto {
-    const publicBase =
-      process.env.PUBLIC_WIDGET_ORIGIN ||
-      process.env.STUDIO_ORIGIN ||
-      "https://app.buildkit.local";
-    const cdnBase = process.env.PUBLIC_CDN_ORIGIN || publicBase;
-    const publicUrl = `${publicBase}/w/${params.slug}`;
-    return {
-      widgetId: params.widgetId,
-      slug: params.slug,
-      publishedVersionId: params.versionId,
-      versionNumber: params.versionNumber,
-      versionChecksum: params.checksum,
-      publicUrl,
-      qrDestinationUrl: `${publicUrl}?src=qr&v=${params.versionNumber}`,
-      embedScript: `<script src="${cdnBase}/widget.js" data-slug="${params.slug}" data-widget-origin="${publicBase}" defer></script>`,
-      iframeCode: `<iframe src="${publicUrl}?embed=1" title="${params.slug}" style="width:100%;border:0;min-height:520px" loading="lazy"></iframe>`,
-      allowedEmbedOrigins: params.allowedEmbedOrigins,
-    };
-  }
 
   private assertVersionValidForPublish(config: Record<string, unknown>): void {
     const parsed = UniversalWidgetConfigSchema.safeParse(config);
@@ -235,6 +189,21 @@ export class PublishingService {
       });
     }
 
+    if (widget.status === "archived") {
+      throw new ConflictException("Restore the tool before publishing.");
+    }
+    const capture = toRecord(toRecord(version.config).leadCapture);
+    if (
+      capture.enabled !== false &&
+      (capture.channel === "both" || capture.channel === "whatsapp") &&
+      !/^\d{6,15}$/.test(
+        String(capture.whatsappNumber ?? "").replace(/[^0-9]/g, ""),
+      )
+    ) {
+      throw new ConflictException(
+        "Set the business WhatsApp number before publishing.",
+      );
+    }
     const allowedEmbedOrigins =
       input.allowedEmbedOrigins ?? toOriginList(widget.allowedEmbedOrigins);
 
@@ -243,12 +212,27 @@ export class PublishingService {
         where: { id: tenant.workspaceId },
         data: { updatedAt: new Date() },
       });
+      // Public links use a global slug, while draft slugs are workspace scoped.
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${widget.slug}))`;
+      const collision = await tx.widget.findFirst({
+        where: {
+          slug: widget.slug,
+          status: "published",
+          deletedAt: null,
+          id: { not: widgetId },
+        },
+        select: { id: true },
+      });
+      if (collision)
+        throw new ConflictException(
+          "This public link is already in use. Duplicate the tool for a new link.",
+        );
       const access = await this.entitlements.read(tenant.workspaceId);
       const branding = toRecord(toRecord(version.config).branding);
       if (branding.showPoweredBy === false && !access.limits.brandingRemoval)
         throw new HttpException(
           {
-            code: "PLAN_LIMIT_REACHED",
+            code: "BRANDING_REQUIRED",
             message:
               "Your plan includes BuildKit branding. Upgrade or enable the branding before publishing.",
           },
@@ -305,7 +289,7 @@ export class PublishingService {
       });
     });
 
-    return this.buildDistribution({
+    return buildDistribution({
       widgetId: widget.id,
       slug: widget.slug,
       versionId: version.id,
