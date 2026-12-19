@@ -286,24 +286,36 @@ export function Dashboard({
                     />
                   </div>
                   <div className="db-cards db-live-cards">
-                    {[
-                      ["Total views", overview.data.metrics.views.current],
-                      ["Leads captured", overview.data.metrics.leads.current],
+                    {(
                       [
-                        "Conversion rate",
-                        overview.data.metrics.conversionRate.currentPercent ===
-                        null
-                          ? "—"
-                          : `${overview.data.metrics.conversionRate.currentPercent}%`,
-                      ],
-                    ].map(([label, value]) => (
-                      <section className="panel" key={label}>
-                        <span>{label}</span>
+                        ["Total views", overview.data.metrics.views.current, overview.data.metrics.views.changePercent, "eye"],
+                        ["Leads captured", overview.data.metrics.leads.current, overview.data.metrics.leads.changePercent, "users"],
+                        [
+                          "Conversion rate",
+                          overview.data.metrics.conversionRate.currentPercent === null
+                            ? "—"
+                            : `${overview.data.metrics.conversionRate.currentPercent}%`,
+                          null,
+                          "spark",
+                        ],
+                      ] as const
+                    ).map(([label, value, change, icon]) => (
+                      <section className="panel db-stat" key={label}>
+                        <span className="db-stat-label">
+                          <i className={`db-stat-icon ${icon}`} aria-hidden="true" />
+                          {label}
+                        </span>
                         <strong>
                           {typeof value === "number"
                             ? value.toLocaleString("en-US")
                             : value}
                         </strong>
+                        {change !== null && change !== undefined && (
+                          <small className={change >= 0 ? "db-delta up" : "db-delta down"}>
+                            {change >= 0 ? "↗" : "↘"} {Math.abs(change)}%{" "}
+                            <span>vs prior period</span>
+                          </small>
+                        )}
                       </section>
                     ))}
                   </div>

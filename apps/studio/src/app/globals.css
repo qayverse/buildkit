@@ -1584,3 +1584,11 @@ h1{line-height:1.22} body{line-height:1.55}
 .db-cards .panel strong{font-size:32px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .db-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.db-grid{grid-template-columns:1fr}}
+
+.db-stat{position:relative;overflow:hidden}
+.db-stat-label{display:flex;align-items:center;gap:10px}
+.db-stat-icon{width:34px;height:34px;border-radius:10px;background:#efeaff;display:inline-block}
+.db-stat-icon.users{background:#dcf5e9}.db-stat-icon.spark{background:#e2ecff}
+.db-delta{font-weight:700}.db-delta.up{color:#12805c}.db-delta.down{color:var(--danger)}
+.db-delta span{color:var(--muted);font-weight:500}
+.db-grid .panel{padding:22px}
