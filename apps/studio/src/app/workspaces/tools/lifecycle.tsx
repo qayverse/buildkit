@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, reason } from "../../onboarding/store";
-import { Overlay, Button } from "../../controls";
+import { Skeleton, Button } from "../../controls";
+import { ToolActions } from "./tool-actions";
+import { History, ArrowUpRight } from "lucide-react";
 type Detail = {
   id: string;
   name: string;
@@ -20,18 +22,18 @@ export function Lifecycle({
   id,
   onChange,
   editable,
+  canPublish,
 }: {
+  canPublish: boolean;
   workspace: string;
   editable: boolean;
   id: string;
-  onChange: () => void;
+  onChange: (message: string) => void;
 }) {
   const [detail, set] = useState<Detail>(),
     [name, rename] = useState(""),
     [error, warn] = useState(""),
-    [busy, wait] = useState(false),
-    [action, ask] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
+    [busy, wait] = useState(false);
   const lock = useRef(false);
   const [refresh, reload] = useState(0);
   useEffect(() => {
@@ -51,32 +53,19 @@ export function Lifecycle({
       active = false;
     };
   }, [workspace, id, refresh]);
-  async function mutate(kind: string) {
+  async function saveName() {
     if (!editable || !detail || lock.current) return;
     lock.current = true;
     wait(true);
     warn("");
     try {
-      const result = await api<Detail>(
-        "/" +
-          workspace +
-          "/widgets/" +
-          id +
-          (kind === "delete" ? "" : "/" + kind),
-        kind === "delete" ? "DELETE" : kind === "rename" ? "PATCH" : "POST",
-        kind === "rename"
-          ? { name: name.trim() }
-          : kind === "duplicate"
-            ? { slug: "copy-" + crypto.randomUUID() }
-            : {},
+      await api<Detail>(
+        "/" + workspace + "/widgets/" + id + "/rename",
+        "PATCH",
+        { name: name.trim() },
         detail.revision,
       );
-      dialog.current?.close();
-      if (kind !== "delete" && kind !== "duplicate") {
-        set(result);
-        rename(result.name);
-      }
-      onChange();
+      onChange("Tool renamed.");
     } catch (e) {
       warn(reason(e));
     } finally {
@@ -85,8 +74,8 @@ export function Lifecycle({
     }
   }
   return (
-    <section className="panel lib-card">
-      <h2>Tool details</h2>
+    <section className="tool-management">
+      {!detail && !error && <Skeleton label="Loading tool details" />}
       {error && (
         <div role="alert">
           <p>{error}</p>
@@ -101,13 +90,21 @@ export function Lifecycle({
       )}
       {detail && (
         <>
-          <small>
-            {detail.status} · Revision {detail.revision}
-          </small>
+          <div className="tool-meta">
+            <span className={"bk-badge " + detail.status}>{detail.status}</span>
+            <small>Revision {detail.revision}</small>
+            <Link
+              href={
+                "/workspaces/builder?workspace=" + workspace + "&tool=" + id
+              }
+            >
+              {editable ? "Edit tool" : "View tool"} <ArrowUpRight size={15} />
+            </Link>
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              mutate("rename");
+              void saveName();
             }}
           >
             <label>
@@ -123,71 +120,47 @@ export function Lifecycle({
             <Button
               type="submit"
               disabled={
-                !editable || busy || !name.trim() || name === detail.name
+                !editable || busy || !name.trim() || name.trim() === detail.name
               }
             >
-              Save tool name
+              Save name
             </Button>
           </form>
-          <div className="lib-actions">
-            <Button
-              disabled={!editable || busy}
-              onClick={() => mutate("duplicate")}
-            >
-              Duplicate tool
-            </Button>
-            <Button
-              disabled={!editable || busy}
-              onClick={() => {
-                ask(detail.status === "archived" ? "restore" : "archive");
-                dialog.current?.showModal();
-              }}
-            >
-              {detail.status === "archived" ? "Restore tool" : "Archive tool"}
-            </Button>
-            <Button
-              disabled={!editable || busy}
-              onClick={() => {
-                ask("delete");
-                dialog.current?.showModal();
-              }}
-            >
-              Delete tool
-            </Button>
+          {editable && (
+            <ToolActions
+              workspace={workspace}
+              tool={detail}
+              canPublish={canPublish}
+              disabled={busy}
+              onPending={wait}
+              onChange={onChange}
+            />
+          )}
+          <div className="tool-version-list">
+            <h3>
+              <History size={16} /> Saved versions{" "}
+              <span>{detail.versions.length}</span>
+            </h3>
+            {!detail.versions.length && (
+              <p>
+                No saved versions yet. Save a version from the editor when your
+                draft is ready.
+              </p>
+            )}
+            {detail.versions.map((v) => (
+              <div key={v.id} className="version-item">
+                <strong>Version {v.versionNumber}</strong>
+                <time dateTime={v.createdAt}>
+                  {new Date(v.createdAt).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+              </div>
+            ))}
           </div>
-          <Link
-            href={"/workspaces/builder?workspace=" + workspace + "&tool=" + id}
-          >
-            Edit draft
-          </Link>
-          <h3>Saved versions</h3>
-          {detail.versions.map((v) => (
-            <p key={v.id}>
-              Version {v.versionNumber} ·{" "}
-              {new Date(v.createdAt).toLocaleString()}
-            </p>
-          ))}
         </>
       )}
-      <Overlay panel={dialog} title="tool action">
-        <h2>Confirm {action}</h2>
-        <p>
-          {action === "delete"
-            ? `Delete “${detail?.name}” from this workspace?`
-            : action === "archive"
-              ? `Archive “${detail?.name}”? You can restore it later.`
-              : `Restore “${detail?.name}” to your tools?`}
-        </p>
-        <Button
-          disabled={!editable || busy}
-          onClick={() => dialog.current?.close()}
-        >
-          Cancel
-        </Button>
-        <Button disabled={!editable || busy} onClick={() => mutate(action)}>
-          Confirm {action}
-        </Button>
-      </Overlay>
     </section>
   );
 }
