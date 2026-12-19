@@ -1,0 +1,190 @@
+.workspace-directory {
+  min-height: 100dvh;
+  background: linear-gradient(165deg, var(--soft), var(--bg) 42%);
+  color: var(--ink);
+}
+.workspace-directory .directory-bar {
+  gap: 14px;
+  padding-inline: clamp(14px, 4vw, 64px);
+  background: var(--surface);
+  justify-content: flex-start;
+}
+.directory-main {
+  width: min(1100px, 100%);
+  margin: auto;
+  padding: clamp(30px, 6vw, 78px) 24px;
+}
+.directory-main h1 {
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -0.045em;
+  margin: 0 0 8px;
+}
+.directory-main p {
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.6;
+}
+.directory-main [role="alert"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 18px;
+}
+.directory-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(315px, 1fr);
+  align-items: start;
+  gap: 22px;
+  margin-top: 30px;
+}
+.directory-panel {
+  padding: clamp(20px, 3vw, 30px);
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 30px #28195406;
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.directory-panel :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+.directory-panel h2 svg,
+.directory-link > svg {
+  color: var(--purple);
+}
+.directory-list,
+.directory-create form,
+.directory-full {
+  display: grid;
+  gap: 12px;
+}
+.directory-list:empty,
+.directory-pages:empty {
+  display: none;
+}
+.directory-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.directory-link:hover {
+  background: var(--soft);
+  border-color: var(--purple);
+}
+.directory-link > svg {
+  width: 18px;
+  flex: none;
+}
+.directory-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--soft);
+  color: var(--purple);
+  font-size: 19px;
+  font-weight: 700;
+}
+.directory-meta {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.directory-meta small,
+.directory-quota p,
+.directory-full p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.directory-pages,
+.directory-quota > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.directory-quota {
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 13px;
+  font-size: 14px;
+}
+.directory-quota strong {
+  text-transform: capitalize;
+}
+.directory-quota progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: var(--border);
+  overflow: hidden;
+  margin: 12px 0;
+}
+.directory-quota progress::-webkit-progress-bar {
+  background: var(--border);
+}
+.directory-quota progress::-webkit-progress-value {
+  background: var(--purple);
+}
+.directory-quota progress::-moz-progress-bar {
+  background: var(--purple);
+}
+.directory-create form .bk-button,
+.directory-full a.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  text-decoration: none;
+}
+.directory-full h3 {
+  font-size: 16px;
+}
+@media (max-width: 780px) {
+  .directory-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .directory-main {
+    padding: 30px 16px;
+  }
+  .workspace-directory .directory-bar {
+    gap: 6px;
+    padding-inline: 10px;
+    flex-wrap: wrap;
+  }
+  .directory-bar .account-trigger span {
+    display: none;
+  }
+  .directory-bar .account-trigger {
+    padding: 6px;
+    gap: 3px;
+  }
+  .directory-bar .logo {
+    padding: 0;
+    font-size: 18px;
+  }
+}
