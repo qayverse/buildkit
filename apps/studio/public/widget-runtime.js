@@ -138,7 +138,14 @@
         .map((input) => input.value),
     };
   }
+  // Older API deployments reject the new analytics fields before evaluation.
+  let legacyEstimate = false;
   async function api(path, body, signal, headers = {}) {
+    if (legacyEstimate && (path === "/evaluate" || path === "/submissions")) {
+      body = { ...body };
+      delete body.context;
+      delete body.firstEstimateAttempt;
+    }
     const response = await fetch(base + path, {
       method: "POST",
       credentials: "omit",
@@ -151,6 +158,20 @@
     });
     const result = await response.json();
     if (!response.ok) {
+      if (
+        path === "/evaluate" &&
+        !legacyEstimate &&
+        body.context &&
+        response.status === 400 &&
+        result.error?.code === "VALIDATION_ERROR" &&
+        result.error.details?.some(
+          (issue) =>
+            issue.path === "body" && issue.code === "unrecognized_keys",
+        )
+      ) {
+        legacyEstimate = true;
+        return api(path, body, signal, headers);
+      }
       if (response.status === 409) {
         current = undefined;
         contact.hidden = true;
@@ -248,6 +269,9 @@
     start();
     schedule();
   });
+  byId("privacy-open")?.addEventListener("click", () =>
+    byId("privacy").showModal(),
+  );
   byId("analytics")?.addEventListener("change", () => {
     track("view");
     if (started) track("start");
