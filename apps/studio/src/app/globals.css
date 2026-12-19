@@ -1,24 +1,25 @@
 @import "tailwindcss";
+@import "./brand-tokens.css";
 /* BuildKit design tokens — Phase 1. One source for color, type, space, radius, elevation. */
 :root {
-  --ink: #1d2035;
-  --ink-2: #3c4257;
-  --muted: #656980;
-  --faint: #8a90a3;
-  --bg: #f7f8fc;
-  --surface: #fff;
-  --surface-2: #fafbfc;
-  --border: #e5e6ef;
-  --border-strong: #cbd1dc;
-  --purple: #6143d9;
-  --purple-hover: #5236c4;
-  --soft: #efeaff;
-  --gold: #c6a15b;
-  --success: #0b6b4f;
+  --ink: var(--bk-ink);
+  --ink-2: var(--bk-text-secondary);
+  --muted: var(--bk-text-secondary);
+  --faint: var(--bk-text-muted);
+  --bg: var(--bk-bg);
+  --surface: var(--bk-surface);
+  --surface-2: var(--bk-surface-subtle);
+  --border: var(--bk-border);
+  --border-strong: var(--bk-border-strong);
+  --purple: var(--bk-primary);
+  --purple-hover: var(--bk-primary-hover);
+  --soft: var(--bk-primary-soft);
+  --gold: var(--bk-gold);
+  --success: var(--bk-success);
   --success-bg: #e5f4ee;
-  --warning: #8a5a00;
+  --warning: var(--bk-warning);
   --warning-bg: #fdf3e0;
-  --danger: #b4232e;
+  --danger: var(--bk-danger);
   --danger-bg: #fdecec;
   --radius-s: 8px;
   --radius-m: 11px;
@@ -44,19 +45,12 @@
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 :root {
-  --ink: #14161f;
   --radius-panel: 16px;
   --shadow-panel: 0 3px 10px #24214a04, 0 1px 2px #26204304;
   --space: 16px;
   --body: 14px;
   --title: 18px;
-  --muted: #5b6274;
-  --border: #e3e6ec;
-  --purple: #4c2fb3;
   --action: #4c2fb3;
-  --surface: #fff;
-  --soft: #efeaff;
-  --bg: #f6f7f9;
 }
 body {
   background: var(--bg);
@@ -142,11 +136,17 @@ svg {
   font-weight: 750;
   padding-inline: 10px;
 }
-.logo svg {
-  color: var(--purple);
-  width: 29px;
-  height: 29px;
-  stroke-width: 3;
+.buildkit-lockup {
+  display: block;
+  width: 152px;
+  height: 40px;
+  background: url("/brand/lockup-light.svg") left center / contain no-repeat;
+}
+[data-appearance="dark"] .buildkit-lockup {
+  background-image: url("/brand/lockup-dark.svg");
+}
+.auth-aside .logo .buildkit-lockup {
+  background-image: url("/brand/lockup-light.svg");
 }
 .workspace {
   margin: 31px 0 25px;
@@ -1195,13 +1195,6 @@ body:has(dialog[open]) {
 
 :root[data-appearance="dark"] {
   color-scheme: dark;
-  --ink: #f0f0f8;
-  --muted: #b7bbce;
-  --bg: #151722;
-  --surface: #202331;
-  --border: #42465d;
-  --soft: #33294f;
-  --purple: #c3adff;
   --action: #4c2fb3;
 }
 [data-appearance="dark"]
@@ -1473,9 +1466,7 @@ body:has(dialog[open]) {
   text-decoration: none;
   font-size: 19px;
 }
-.logo .dot {
-  color: #c6a15b;
-}
+
 .bk-button {
   transition:
     background 0.12s ease,
@@ -1972,7 +1963,6 @@ h3 {
   }
 }
 
-.logo .dot,
 .workspace-wordmark .dot {
   margin-inline-start: -0.18em;
 }
@@ -2771,23 +2761,10 @@ body {
   font-weight: 550;
 }
 .bk-loader > span {
-  display: grid;
-  place-items: center;
-  position: relative;
-  background: var(--purple);
-  color: white;
+  display: block;
   width: 46px;
   height: 46px;
-  font-size: 23px;
-  font-weight: 750;
-  border-radius: 14px;
-}
-.bk-loader i {
-  position: absolute;
-  inset-inline-end: 7px;
-  bottom: 6px;
-  color: var(--gold);
-  font-style: normal;
+  background: url("/brand/icon-color.svg") center / contain no-repeat;
 }
 .bk-fetch-error {
   display: flex;
@@ -2810,4 +2787,14 @@ body {
       box-shadow: 0 0 0 6px var(--soft);
     }
   }
+}
+
+.builder-attribution::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  margin-inline-end: 6px;
+  background: url("/brand/icon-color.svg") center / contain no-repeat;
 }

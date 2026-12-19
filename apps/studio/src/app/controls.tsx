@@ -213,9 +213,7 @@ export function Loader({ label = "Loading workspace" }: { label?: string }) {
     <div className="bk-fetch" role="status" aria-label={label}>
       {visible ? (
         <div className="bk-loader">
-          <span aria-hidden="true">
-            B<i>.</i>
-          </span>
+          <span aria-hidden="true" />
           {label}…
         </div>
       ) : (

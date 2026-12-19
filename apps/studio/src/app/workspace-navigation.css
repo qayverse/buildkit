@@ -83,11 +83,10 @@
   padding: 0 10px;
   gap: 10px;
 }
-.studio-links a.rail-brand svg {
-  width: 30px;
-  height: 30px;
-  color: var(--purple);
-  stroke-width: 2.8;
+.studio-rail[data-compact="true"] .rail-brand .buildkit-lockup {
+  width: 32px;
+  height: 32px;
+  background-image: url("/brand/icon-color.svg");
 }
 .studio-links a.rail-switch {
   border: 1px solid var(--border);
@@ -208,7 +207,7 @@
   padding-inline: 12px;
 }
 .studio-rail[data-compact="true"]
-  :is(.rail-brand, .rail-switch, .rail-item, .account-trigger)
+  :is(.rail-switch, .rail-item, .account-trigger)
   > span,
 .studio-rail[data-compact="true"]
   :is(.rail-switch, .account-trigger)

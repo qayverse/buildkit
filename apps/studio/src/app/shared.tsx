@@ -4,15 +4,8 @@ import { initialDocument } from "./builder/document";
 import type { Tool } from "./model";
 import { useState } from "react";
 import { Field } from "./controls";
-import Link from "next/link";
+export { Brand } from "./brand";
 import { type Draft, result, templates } from "./model";
-export function Brand() {
-  return (
-    <Link href="/" className="logo" aria-label="BuildKit home">
-      BuildKit<span className="dot">.</span>
-    </Link>
-  );
-}
 export function Test({
   draft,
 }: {

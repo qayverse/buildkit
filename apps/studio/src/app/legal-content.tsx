@@ -1,3 +1,4 @@
+import { Brand } from "./brand";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -10,7 +11,7 @@ export function LegalPage({
 }) {
   return (
     <main className="legal-page">
-      <Link href="/">BuildKit</Link>
+      <Brand />
       <h1>{title}</h1>
       <p className="legal-review">
         Review draft. Operator details, contact information and applicable terms

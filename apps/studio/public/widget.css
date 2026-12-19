@@ -250,6 +250,15 @@ li strong {
   height: 1px;
   overflow: hidden;
 }
+footer strong::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  margin-inline: 3px 5px;
+  background: url("/brand/icon-color.svg") center / contain no-repeat;
+}
 footer {
   text-align: center;
   color: var(--muted);

@@ -1,0 +1,43 @@
+/* BuildKit design tokens — Calm Confident Premium */
+:root {
+  --bk-primary: #4c2fb3;
+  --bk-primary-hover: #3f2696;
+  --bk-primary-active: #341e7d;
+  --bk-primary-soft: #efeaff;
+  --bk-lavender: #c4b5ff;
+  --bk-gold: #c6a15b;
+  --bk-ink: #14161f;
+  --bk-text-secondary: #4b5265;
+  --bk-text-muted: #747c8f;
+  --bk-bg: #f6f7f9;
+  --bk-surface: #ffffff;
+  --bk-surface-subtle: #eef0f4;
+  --bk-border: #e3e6ec;
+  --bk-border-strong: #cbd1dc;
+  --bk-success: #0e7a5f;
+  --bk-warning: #9a6206;
+  --bk-danger: #b4233a;
+  --bk-info: #2563eb;
+  --bk-font: "Inter", system-ui, sans-serif;
+  --bk-radius-sm: 6px;
+  --bk-radius-md: 8px;
+  --bk-radius-lg: 12px;
+  --bk-radius-xl: 16px;
+  --bk-shadow-sm: 0 1px 2px rgba(20, 22, 31, 0.06);
+  --bk-shadow-md: 0 4px 16px rgba(20, 22, 31, 0.08);
+  --bk-shadow-lg: 0 12px 32px rgba(20, 22, 31, 0.12);
+}
+:root[data-appearance="dark"] {
+  --bk-primary: #8b73ff;
+  --bk-primary-hover: #a48fff;
+  --bk-primary-active: #bca8ff;
+  --bk-primary-soft: #241b45;
+  --bk-ink: #f2f3f7;
+  --bk-text-secondary: #c3c9d6;
+  --bk-text-muted: #9aa3b8;
+  --bk-bg: #0d0f16;
+  --bk-surface: #151824;
+  --bk-surface-subtle: #1b1f2e;
+  --bk-border: #262b3d;
+  --bk-border-strong: #343b52;
+}

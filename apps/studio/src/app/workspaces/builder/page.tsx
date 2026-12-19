@@ -1041,7 +1041,7 @@ function Builder({ access }: { access: Access }) {
             </output>
           )}
           {(!canRemove || draft.branding?.showPoweredBy !== false) && (
-            <small>Powered by BuildKit</small>
+            <small className="builder-attribution">Powered by BuildKit</small>
           )}
         </section>
       )}

@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { resizeRail, railSizes } from "./workspaces/rail-state";
 import { AccountMenu } from "./account/account";
 import Link from "next/link";
+import { Brand } from "./brand";
 import { WorkspaceActions } from "./workspaces/workspace-actions";
 import { refreshWorkspace } from "./workspaces/refresh";
 import "./workspaces/dashboard.css";
@@ -16,7 +17,6 @@ import {
   ChevronsUpDown,
   History,
   Layers,
-  Layers3,
   LayoutDashboard,
   Settings2,
   Sparkles,
@@ -143,10 +143,7 @@ export function WorkspaceNavigation({
   }
   return (
     <div className="studio-links" onClick={closeMobile}>
-      <Link className="rail-brand" href={root} aria-label="BuildKit home">
-        <Layers3 aria-hidden="true" strokeWidth={2.8} />
-        <span>BuildKit</span>
-      </Link>
+      <Brand href={root} className="rail-brand" />
       <Link
         className="rail-switch"
         href="/workspaces"

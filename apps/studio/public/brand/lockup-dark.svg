@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120">
+  <rect x="10" y="10" width="100" height="100" rx="24" fill="#4C2FB3"/>
+  <rect x="32" y="32" width="30" height="56" rx="7" fill="#FFFFFF"/>
+  <rect x="68" y="32" width="20" height="24" rx="7" fill="#C4B5FF"/>
+  <rect x="68" y="64" width="20" height="24" rx="7" fill="#FFFFFF"/>
+  <circle cx="78" cy="76" r="7" fill="#C6A15B"/>
+  <text x="136" y="78" font-family="Inter, Noto Sans, Arial, sans-serif" font-size="54" font-weight="700" letter-spacing="-1"><tspan fill="#F2F3F7">Build</tspan><tspan fill="#8B73FF">Kit</tspan></text>
+</svg>
