@@ -1,15 +1,8 @@
 import { defineConfig } from "@playwright/test";
+import connected from "./playwright.connected.config";
+// Product browser journeys now require the same isolated real API/database as acceptance.
 export default defineConfig({
-  testDir: "./tests",
-  workers: 1,
+  ...connected,
+  testMatch: "**/*.spec.ts",
   outputDir: "../../tmp/studio-tests",
-  use: {
-    baseURL: "http://127.0.0.1:3091",
-    channel: process.env.STUDIO_BROWSER || undefined,
-  },
-  webServer: {
-    command: "pnpm start --hostname 127.0.0.1 --port 3091",
-    url: "http://127.0.0.1:3091",
-    timeout: 60000,
-  },
 });

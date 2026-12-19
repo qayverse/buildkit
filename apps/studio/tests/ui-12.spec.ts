@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createWorkspace, noBrowserStorage } from "./live-workspace";
 import {
   changeMember,
   initialConfiguration,
@@ -8,29 +9,37 @@ import {
 test("business profile persists and last owner is protected", async ({
   page,
 }) => {
-  await page.goto("/settings");
+  const workspace = await createWorkspace(page);
+  await page.goto("/settings?workspace=" + workspace);
   await page
     .getByLabel("Business name", { exact: true })
     .fill("Northstar Works");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Save business profile", exact: true })
+    .click();
   await page.reload();
   await expect(page.getByLabel("Business name", { exact: true })).toHaveValue(
     "Northstar Works",
   );
   await page.getByRole("button", { name: "Team", exact: true }).click();
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await page.getByRole("button", { name: "Confirm removal" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "at least one active owner",
-  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Remove member", exact: true })
+    .click();
+  await expect(page.locator("main [role=alert]")).toContainText("last owner");
   await page.getByLabel("Invite email").fill("editor@example.com");
   await page
-    .getByRole("button", { name: "Prepare invitation", exact: true })
+    .getByRole("button", { name: "Send invitation", exact: true })
     .click();
-  await expect(page.locator(".settings-member")).toHaveCount(2);
+  await expect(
+    page.getByLabel("Invitation link", { exact: true }),
+  ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Team", exact: true }).click();
-  await expect(page.locator(".settings-member")).toHaveCount(2);
+  await expect(
+    page.getByText("editor@example.com", { exact: true }),
+  ).toBeVisible();
+  await noBrowserStorage(page);
 });
 
 test("narrow preferences and validation boundaries", async ({ page }) => {
@@ -45,12 +54,18 @@ test("narrow preferences and validation boundaries", async ({ page }) => {
     "Tax",
   );
   await page.setViewportSize({ width: 320, height: 850 });
-  await page.goto("/settings");
+  const workspace = await createWorkspace(page);
+  await page.goto("/settings?workspace=" + workspace);
   await page.getByRole("button", { name: "Preferences", exact: true }).click();
   await page.getByRole("combobox", { name: "Language", exact: true }).click();
   await page.getByRole("option", { name: "ur", exact: true }).click();
-  await expect(page.locator("main.settings-page")).toHaveAttribute(
-    "dir",
+  await page
+    .getByRole("button", { name: "Save preferences", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toHaveText("Preferences saved.");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("main.settings-page")).toHaveCSS(
+    "direction",
     "rtl",
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(

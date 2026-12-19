@@ -1,0 +1,21 @@
+{
+  "files": [
+    {
+      "file": "widget-runtime.js",
+      "bytes": 14138,
+      "gzipBytes": 4363,
+      "sha256": "472355fb2b54d172809b03279bdb7943e1e788a15e6bc64a773f4e8efd160c23"
+    },
+    {
+      "file": "widget.js",
+      "bytes": 981,
+      "gzipBytes": 529,
+      "sha256": "38c194b5a16102261a813dde9b786544674bdb827a9d0cad808f87f7c565c7b7"
+    }
+  ],
+  "totalGzipBytes": 4892,
+  "compressedBudgetBytes": 150000,
+  "dependencies": "No React, Studio, AI SDK or document parsers in these customer scripts",
+  "measurement": "gzip level 9 over complete standalone JS files; HTML/CSS reported separately from JS",
+  "firstRuntimeBaseline": true
+}

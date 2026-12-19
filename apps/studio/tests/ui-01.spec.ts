@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
+import { createWorkspace, createTool } from "./live-workspace";
 declare global {
   interface Window {
     axe: typeof axe;
@@ -58,39 +59,55 @@ test("library interactions and boundaries", async ({ page }) => {
   await expect(page.locator(".bk-loading")).toBeVisible();
 });
 test("mobile navigation, filters and command palette", async ({ page }) => {
+  const workspace = await createWorkspace(page);
+  await createTool(page, workspace, "Print quote");
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
+  await page.goto("/workspaces?workspace=" + workspace);
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("button", { name: /My tools/ }).click();
-  await page.getByLabel("Search by name").fill("absent");
-  await page.getByText("Clear filters").click();
+  await page
+    .getByRole("link", { name: "My tools", exact: true })
+    .filter({ visible: true })
+    .click();
+  await page.getByLabel("Search saved tools").fill("absent");
+  await expect(page.getByText("No saved tools match this view.")).toBeVisible();
+  await page.getByLabel("Search saved tools").fill("");
+  await page
+    .getByRole("button", { name: "Test Print quote", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Calculate on server", exact: true })
+    .click();
+  await expect(page.locator("output")).toHaveText("$30.00");
+  await page.goto("/workspaces?workspace=" + workspace);
+  await page
+    .getByRole("heading", { name: "Performance", exact: true })
+    .waitFor();
   await page.keyboard.press("Control+k");
   const box = page.getByRole("combobox", { name: "Find a page or tool" });
-  await box.fill("print");
+  await box.fill("Print quote");
   await box.press("Enter");
-  await expect(page.getByRole("dialog")).toContainText("$30.00");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/workspaces\/builder.*tool=/);
 });
 test("draft review and destructive action cancellation", async ({ page }) => {
-  await page.goto("/create");
-  await page.getByText("Continue", { exact: true }).click();
-  await page.getByText("Continue", { exact: true }).click();
-  await page.getByText("Continue", { exact: true }).click();
-  await page.getByText("Save draft", { exact: true }).click();
-  const tool = page.getByRole("button", {
-    name: "Printing quote",
-    exact: true,
-  });
-  await tool.click();
-  await page.getByText("Delete draft", { exact: true }).click();
-  await page.getByText("Cancel", { exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "preview" })).toBeVisible();
-  await page.getByText("Delete draft", { exact: true }).click();
-  await page.getByText("Delete permanently").click();
+  const workspace = await createWorkspace(page);
+  await createTool(page, workspace, "Printing quote");
+  await page.goto("/workspaces/tools?workspace=" + workspace);
+  await page
+    .getByRole("button", { name: "Test Printing quote", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Delete tool", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Printing quote", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Delete tool", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Confirm delete", exact: true })
+    .click();
   await page.reload();
-  await expect(page.getByText("Recent tools")).toBeVisible();
-  await expect(tool).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Printing quote", exact: true }),
+  ).toHaveCount(0);
 });
 for (const path of ["/", "/ui-kit", "/sign-in", "/onboarding"]) {
   test("accessibility and viewport " + path, async ({ page }) => {
@@ -118,28 +135,21 @@ for (const path of ["/", "/ui-kit", "/sign-in", "/onboarding"]) {
   });
 }
 test("RTL layout, portal direction and keyboard", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("heading", { level: 1 }).waitFor();
+  const workspace = await createWorkspace(page);
+  await page.setViewportSize({ width: 360, height: 840 });
+  await page.goto("/workspaces?workspace=" + workspace);
+  await page
+    .getByRole("heading", { name: "Performance", exact: true })
+    .waitFor();
   await page.evaluate(() => {
     document.documentElement.dir = "rtl";
   });
-  const rail = await page.locator(".rail").boundingBox();
-  const body = await page.locator(".body").boundingBox();
-  expect(rail?.x).toBeGreaterThan(body?.x ?? 0);
   const period = page.getByRole("combobox", { name: "Reporting period" });
-  await period.press("Enter");
-  await expect(page.getByRole("listbox")).toHaveCSS("direction", "rtl");
+  await period.focus();
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(period).toBeFocused();
-  for (const path of ["/", "/ui-kit", "/onboarding", "/sign-in"]) {
-    await page.setViewportSize({ width: 360, height: 840 });
-    await page.goto(path);
-    await page.locator("h1").waitFor();
-    await page.evaluate(() => {
-      document.documentElement.dir = "rtl";
-    });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(360);
-  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
 });

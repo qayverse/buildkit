@@ -1,4 +1,3 @@
-import { validCards } from "./resources/data";
 import {
   Sun,
   Calculator,
@@ -83,32 +82,6 @@ export type Tool = Draft & {
   views: number;
   leads: number;
 };
-function sample(
-  name: string,
-  template: number,
-  views: number,
-  leads: number,
-  rate: string,
-  fee: string,
-): Tool {
-  return {
-    ...initial,
-    id: name,
-    template,
-    name,
-    views,
-    leads,
-    rate,
-    fee,
-    live: views > 0,
-  };
-}
-export const examples = [
-  sample("Print cost calculator", 0, 5670, 212, "0.20", "10"),
-  sample("Product finder", 3, 4130, 164, "100", "0"),
-  sample("Event quote builder", 1, 0, 0, "75", "500"),
-  sample("Shipping estimator", 2, 3040, 110, "5", "3"),
-];
 export function valid(d: Draft) {
   return Boolean(
     d.business.trim() &&
@@ -142,69 +115,16 @@ export function result(d: Draft, value: string) {
     String(amount % 100).padStart(2, "0")
   );
 }
-export const setupKey = "buildkit.onboarding.v1";
-export const storageKey = "buildkit.studio.local.1";
 export const defaults = {
   draft: initial,
   tools: [] as Tool[],
   business: initial.business,
   industry: initial.industry,
   started: false,
-  samples: true,
+  samples: false,
 };
 export type Workspace = typeof defaults & {
   configuration?: import("./settings/configuration").Configuration;
   favorites?: number[];
   rateCards?: import("./resources/data").RateCard[];
 };
-export function readWorkspace(): Workspace {
-  const raw = localStorage.getItem(storageKey);
-  if (!raw) return defaults;
-  const data: Workspace = JSON.parse(raw);
-  const check = (d: Draft) =>
-    Object.entries(initial).every(
-      ([key, value]) => typeof Reflect.get(d, key) === typeof value,
-    ) &&
-    Number.isInteger(d.template) &&
-    !!templates[d.template] &&
-    Number.isInteger(d.step) &&
-    d.step >= 0 &&
-    d.step <= 3;
-  if (
-    (data.favorites !== undefined &&
-      (!Array.isArray(data.favorites) ||
-        data.favorites.some((i) => !Number.isInteger(i) || !templates[i]))) ||
-    (data.rateCards !== undefined && !validCards(data.rateCards)) ||
-    typeof data.business !== "string" ||
-    typeof data.industry !== "string" ||
-    typeof data.samples !== "boolean" ||
-    typeof data.started !== "boolean" ||
-    !check(data.draft) ||
-    !Array.isArray(data.tools) ||
-    !data.tools.every(
-      (t) =>
-        check(t) &&
-        valid(t) &&
-        typeof t.id === "string" &&
-        (t.archived === undefined || typeof t.archived === "boolean") &&
-        (t.history === undefined ||
-          (Array.isArray(t.history) &&
-            t.history.every(
-              (v) =>
-                v &&
-                typeof v.name === "string" &&
-                typeof v.rate === "string" &&
-                typeof v.fee === "string" &&
-                typeof v.at === "string",
-            ))) &&
-        (t.savedAt === undefined ||
-          (typeof t.savedAt === "string" &&
-            Number.isFinite(Date.parse(t.savedAt)))) &&
-        t.live === false &&
-        t.views === 0 &&
-        t.leads === 0,
-    )
-  )
-    throw Error("Invalid workspace");
-  return data;
-}

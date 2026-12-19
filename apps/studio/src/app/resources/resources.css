@@ -55,10 +55,21 @@
   border-radius: 10px;
 }
 .resources fieldset {
+  min-inline-size: 0;
   border: 1px solid var(--border);
   padding: 16px;
   border-radius: 12px;
   margin-block: 16px;
+}
+.resources select,
+.resources input[type="file"] {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.resources .lib-head > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .resources output {
   display: block;

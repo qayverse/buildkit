@@ -130,7 +130,41 @@ export default function Kit() {
               ]}
             />
           </section>
+
         </div>
+        <section className="kit-wide">
+          <h2>Benchmark compositions</h2>
+          <p>The visual quality bar for every product screen. One primary action per context, status as badge, metadata quiet.</p>
+          <div className="kit-comp-grid">
+            <article className="bk-card kit-tool">
+              <div className="kit-tool-top"><span className="bk-badge published">Published</span><small>Updated 2h ago</small></div>
+              <h3>Wedding quote calculator</h3>
+              <p>Instant estimate for venue inquiries, leads to WhatsApp.</p>
+              <div className="kit-meta"><span>128 views</span><span>14 leads</span></div>
+              <div className="bk-line"><Button variant="outline">Edit tool</Button><Button variant="quiet">Test</Button></div>
+            </article>
+            <article className="bk-card">
+              <div className="kit-tool-top"><span className="bk-badge draft">Draft</span><small>Version 3</small></div>
+              <h3>Release readiness</h3>
+              <p>Approve the reviewed version, then publish. Live prices never change from a draft.</p>
+              <div className="bk-line"><Button>Approve this version</Button><Button variant="outline" disabled>Publish</Button></div>
+            </article>
+            <article className="bk-card">
+              <h3>Builder questions</h3>
+              <button className="bk-question-row" aria-pressed="true">How many guests?</button>
+              <button className="bk-question-row" aria-pressed="false">Menu selection</button>
+              <button className="bk-question-row" aria-pressed="false">Hall booking</button>
+              <div className="bk-line"><Button variant="quiet">Undo</Button><Button variant="quiet">Redo</Button><Button variant="outline">Save version</Button></div>
+            </article>
+            <article className="bk-card">
+              <h3>Typography hierarchy</h3>
+              <p className="kit-type-1">Page title 30 / 700</p>
+              <p className="kit-type-2">Section heading 20 / 650</p>
+              <p>Body 14, muted for support text. Numbers stay tabular: Rs. 1,065,000.</p>
+              <nav className="bk-tabs" aria-label="Benchmark tabs"><a href="#kit" aria-current="page">Overview</a><a href="#kit">Tools</a><a href="#kit">Leads</a><a href="#kit">Settings</a></nav>
+            </article>
+          </div>
+        </section>
       </article>
       <Toast message={message} dismiss={() => say("")} />
     </main>

@@ -398,3 +398,67 @@ Record commands, environment, fixtures, actual results and unresolved blockers. 
 ### UI-15 local release evidence
 
 See UI-RELEASE-VERIFICATION.md for actual commands, fixtures, timing and blockers. Chrome passed 42 frontend journeys, auth fixtures passed 13 checks, Firefox passed 7 critical checks and WebKit passed 7. Lint and TypeScript passed. Production audit reported zero vulnerabilities in 289 dependencies. The application build was already verified against the unchanged UI-14 application commit. No hosted release readiness is claimed. APIs remain deferred by the owner. Manual Narrator listening and complete language review remain pending.
+
+## API integration progress
+
+INT-00 local services are configured on the backend branch. INT-01 is verified through a production Studio browser, local signed-auth fixture, real NestJS and PostgreSQL. The journey creates a workspace, finishes onboarding, loads the stored tool, obtains the same server-calculated price and denies a second tenant. Hosted Supabase remains deferred. Workspace BFF bodies are bounded while reading streams and forward safe retry/request/version headers.
+
+Connected saved tools are available from the authenticated workspace sidebar. Their listing and simulation use the API. Other local tools screens continue to await their lifecycle/template integration in INT-02.
+
+## UI-12 connected BE-12 follow-up
+
+- [x] Connected Settings uses real local APIs for business facts/history/tool bindings/impact review, team invitations/roles, personal profile and preferences, weekly digest opt-in, webhooks and data governance.
+- [x] A second signed-in recipient accepts an invitation. Server authorization and last-owner rules remain authoritative.
+- [x] Production browser acceptance passed on merged development: save/reload, fact binding and reviewed draft update, personal preferences/digest, invitation acceptance, webhook setup, full workspace download, confirmation gating and 390px layout.
+- [x] API/Studio builds and source lint/types passed. Existing controls, tokens, dropdowns and Settings styling were reused.
+- [ ] Hosted Supabase/Storage/Resend and previously postponed manual screen-reader listening remain pending by owner instruction. These are not reported as passed.
+
+BE-12 local scope is closed. BE-13 has not started; the owner handles pushes.
+
+## UI-13 connected BE-13 follow-up
+
+- [x] Existing premium billing screens now load real workspace plans, limits, usage and invoice history, with owner-only API authorization.
+- [x] Explicit local checkout/portal supports signed settlement, payment failure/recovery, cancellation/resume, scheduled downgrade and invoice download without collecting card data.
+- [x] Plan values/restrictions are centrally configured; API quota errors guide owners to workspace billing. Local sandbox and unavailable hosted-provider states are explicit.
+- [x] Production browser acceptance passed for upgrade consent, settlement, invoice download, cancel/resume, scheduled downgrade, preserved drafts and a 390px viewport. All three previous billing UI regressions passed.
+- [ ] Hosted Polar credentials/product setup and live payment/webhook verification remain pending. Existing hosted Supabase and manual screen-reader deferrals are unchanged.
+
+BE-14 is not started. Final combined development evidence is recorded in BACKEND-CHECKLIST.md.
+
+BE-13 combined development acceptance passed on `6537f5c` with backend `602be1b` and frontend `2726ca4`: production builds and connected billing browser test (1 passed, 18.8 seconds). Hosted payment verification and existing manual/hosted deferrals remain pending. BE-14 is not started.
+
+## UI-14 connected BE-14 follow-up
+
+- [x] Existing premium administration screens connect to real scoped admin APIs with server-verified MFA, DB platform roles and expiring support grants.
+- [x] Inspect users/workspaces/subscriptions, suspend/restore within scope, activate/retire system templates, view recorded usage/estimated costs, audit history and live queue/system status. Subscription inspection stays read-only.
+- [x] Same-origin BFF, enrolled TOTP challenge, bounded requests, loading/denied/error/success states and automatic expiry hiding are implemented. Shared controls/tokens/styles are reused; long IDs and tables remain contained on mobile.
+- [x] Source production browser acceptance passed (1 test, 39.4 seconds); all 3 existing UI-14 regressions passed (7.2 seconds), including axe and 320px accessibility/responsiveness. The connected journey covers 390px layout, denial, actual scope/role, suspend/restore, template changes, audit and CSRF denial.
+- [ ] Hosted Supabase MFA enrollment/challenge and prior hosted/manual screen-reader deferrals remain pending. No hosted readiness claim.
+
+Final combined development verification follows in BACKEND-CHECKLIST.md. BE-15 is not started.
+
+BE-14 combined development acceptance passed on `16912a3`: backend `ba00963`, frontend `1f134d2`, merged production builds and connected admin browser journey (1 passed, 16.2 seconds). Existing admin UI tests include axe and responsive checks; long real IDs/health tables are contained at 390px. Hosted MFA/provider and prior manual checks remain pending. BE-15 is not started.
+
+## UI-15 / BE-15 connected local release verification
+
+- [x] Owner review/approval, version publication, rollback/unpublish, distribution links and expiring private review connect to authenticated backend APIs. New draft edits require a saved checkpoint for version publication.
+- [x] Independent public /w/:slug, safe iframe loader and private /preview/:token renderer use authoritative server calculations. Customer consent, stable retry payload/key, stale-version/reload handling, real receipts and owner CRM persistence are verified.
+- [x] All 9 signed-auth connected journeys passed against real local PostgreSQL/API (2.0 minutes); 9 targeted UI/security regressions passed (12.6 seconds), including malformed configs, XSS escaping/private-data exclusion, private-review isolation, RTL, publishing and customer flows.
+- [x] Local public customer journey includes axe, 390px layout and a lost server-response retry without duplicate inquiry. Existing narrow RTL/legacy publishing/customer UI regressions are retained.
+- [x] Frontend lint/types/production build passed. Standalone public scripts total 4892 gzip bytes (level 9), below the proposed 150000-byte JS budget; initial baseline and >10% growth check are recorded in docs/testing/public-runtime-baseline.json.
+- [ ] Existing manual screen-reader and hosted/provider/remote CI verification remain deferred. No production SLO or deployment claim.
+
+Final combined development references follow in BACKEND-CHECKLIST.md. Main merge and deployment remain explicitly owner-controlled.
+
+BE-15 / INT-11 local acceptance is complete: backend `9858a12` and frontend `e9be1f5` merged into development (`6cc4f1a`). Merged API/Studio production builds, standalone runtime budget (4912 gzip bytes) and the real owner/customer browser journey passed (1 test, 17.8 seconds). Full evidence and remaining hosted/remote CI/manual gates are recorded in docs/releases/BE15-LOCAL.md. No main merge, push or deployment.
+
+## Owner amendment: server workspace consolidation on development
+
+- [x] `/` and legacy device-only routes forward to existing authenticated workspace screens; no seeded product dashboard or local save fallback.
+- [x] Production Studio source contains no localStorage/sessionStorage calls. Old browser data remains untouched and unused.
+- [x] Tools lifecycle uses actual backend persistence and revision checks; direct editor access and role-aware actions reuse the connected implementation.
+- [x] Dashboard uses authoritative overview/activity/usage; private-review revoke now calls the existing server endpoint.
+- [x] Independent Chrome → logout/login → Firefox edit → Chrome reload persistence acceptance passed, with empty browser storage in both browsers.
+- [x] Final frozen-build verification passed: 46 UI regressions, 10 connected journeys (including independent Firefox persistence) and 14 auth/transport tests. Lint, types, build, formatting, staged credential-pattern scan and public-runtime budget passed. See [the consolidation report](docs/releases/DEV-LIVE-WORKSPACE.md) for actual evidence and still-open hosted/manual gates.
+
+This amendment supersedes earlier references to active device-only product paths. It preserves existing feature IDs, locale/RTL foundations and isolated customer simulation. No backend source, migration, main merge or deployment is introduced by this consolidation.

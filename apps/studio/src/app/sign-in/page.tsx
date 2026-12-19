@@ -1,39 +1,17 @@
-import { Access } from "./access";
-import { settings } from "../auth/server";
-import { Brand } from "../shared";
-import "./sign-in.css";
-
+import { redirect } from "next/navigation";
+import { AccessShell } from "./shell";
+import { returnDestination } from "../auth/paths";
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ step?: string }>;
+  searchParams: Promise<{ step?: string; returnTo?: string }>;
 }) {
-  const { step } = await searchParams;
+  const { step, returnTo } = await searchParams;
+  if (step === "reset") redirect("/reset-password");
   return (
-    <main className="auth-shell">
-      <section className="auth-aside" aria-label="BuildKit Studio">
-        <Brand />
-        <div>
-          <h2>
-            Your expertise.
-            <br />
-            <em>Interactive tools.</em>
-          </h2>
-          <p>
-            Turn your rates and recommendations into tools your customers can
-            use.
-          </p>
-        </div>
-      </section>
-      <section className="auth-main" aria-labelledby="sign-in-title">
-        <div className="auth-card">
-          <div className="mobile-brand">
-            <Brand />
-          </div>
-
-          <Access key={step} start={step} enabled={Boolean(settings())} />
-        </div>
-      </section>
-    </main>
+    <AccessShell
+      step={step === "account" ? undefined : step}
+      returnTo={returnDestination(returnTo)}
+    />
   );
 }

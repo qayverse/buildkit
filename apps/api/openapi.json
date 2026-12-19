@@ -1,0 +1,1587 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/admin": {
+      "get": {
+        "operationId": "AdminController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_post",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "AuthController_getSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/data/export": {
+      "get": {
+        "operationId": "WorkspaceDataController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WorkspaceData"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/data/deletion": {
+      "post": {
+        "operationId": "WorkspaceDataController_request",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "WorkspaceData"
+        ]
+      }
+    },
+    "/api/v1/account/deletions": {
+      "post": {
+        "operationId": "AccountDataController_request",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AccountData"
+        ]
+      }
+    },
+    "/api/v1/account/deletions/{id}": {
+      "get": {
+        "operationId": "AccountDataController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AccountData"
+        ]
+      }
+    },
+    "/api/v1/account/deletions/{id}/confirm": {
+      "post": {
+        "operationId": "AccountDataController_confirm",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AccountData"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/settings": {
+      "get": {
+        "operationId": "BusinessController_bootstrap",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/profile/history": {
+      "get": {
+        "operationId": "BusinessController_history",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/profile/impacts": {
+      "get": {
+        "operationId": "BusinessController_impacts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/profile/impacts/{widgetId}/apply": {
+      "post": {
+        "operationId": "BusinessController_apply",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/profile-bindings": {
+      "get": {
+        "operationId": "BusinessController_bindings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      },
+      "put": {
+        "operationId": "BusinessController_saveBindings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/members": {
+      "get": {
+        "operationId": "BusinessController_members",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/members/{memberId}": {
+      "patch": {
+        "operationId": "BusinessController_member",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      },
+      "delete": {
+        "operationId": "BusinessController_removeMember",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/invitations": {
+      "post": {
+        "operationId": "BusinessController_invite",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/invitations/{inviteId}": {
+      "delete": {
+        "operationId": "BusinessController_revoke",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/invitations/{inviteId}/resend": {
+      "post": {
+        "operationId": "BusinessController_resend",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks": {
+      "get": {
+        "operationId": "BusinessController_webhooks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      },
+      "post": {
+        "operationId": "BusinessController_createHook",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{hookId}": {
+      "patch": {
+        "operationId": "BusinessController_updateHook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      },
+      "delete": {
+        "operationId": "BusinessController_removeHook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{hookId}/rotate": {
+      "post": {
+        "operationId": "BusinessController_rotateHook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{hookId}/test": {
+      "post": {
+        "operationId": "BusinessController_testHook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{hookId}/deliveries": {
+      "get": {
+        "operationId": "BusinessController_hookDeliveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Business"
+        ]
+      }
+    },
+    "/api/v1/invitations/preview": {
+      "get": {
+        "operationId": "InvitationsController_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/accept": {
+      "post": {
+        "operationId": "InvitationsController_accept",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Invitations"
+        ]
+      }
+    },
+    "/api/v1/account": {
+      "get": {
+        "operationId": "PersonalSettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PersonalSettings"
+        ]
+      },
+      "patch": {
+        "operationId": "PersonalSettingsController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PersonalSettings"
+        ]
+      }
+    },
+    "/api/v1/workspaces": {
+      "get": {
+        "operationId": "WorkspacesController_listWorkspaces",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workspaces"
+        ]
+      },
+      "post": {
+        "operationId": "WorkspacesController_createWorkspace",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}": {
+      "get": {
+        "operationId": "WorkspacesController_getWorkspace",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/profile": {
+      "get": {
+        "operationId": "WorkspacesController_getBusinessProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workspaces"
+        ]
+      },
+      "patch": {
+        "operationId": "WorkspacesController_updateBusinessProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets": {
+      "get": {
+        "operationId": "WidgetsController_listWidgets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      },
+      "post": {
+        "operationId": "WidgetsController_createWidget",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}": {
+      "get": {
+        "operationId": "WidgetsController_getWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      },
+      "delete": {
+        "operationId": "WidgetsController_deleteWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/duplicate": {
+      "post": {
+        "operationId": "WidgetsController_duplicateWidget",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/rename": {
+      "patch": {
+        "operationId": "WidgetsController_renameWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/archive": {
+      "post": {
+        "operationId": "WidgetsController_archiveWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/restore": {
+      "post": {
+        "operationId": "WidgetsController_restoreWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/templates/favorites": {
+      "get": {
+        "operationId": "WidgetsController_listFavoriteTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/templates/{templateId}/favorite": {
+      "post": {
+        "operationId": "WidgetsController_addFavoriteTemplate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      },
+      "delete": {
+        "operationId": "WidgetsController_removeFavoriteTemplate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/draft": {
+      "patch": {
+        "operationId": "WidgetsController_saveDraft",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/checkpoints": {
+      "post": {
+        "operationId": "WidgetsController_createCheckpoint",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/checkpoints/{versionNumber}/restore": {
+      "post": {
+        "operationId": "WidgetsController_restoreCheckpoint",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/simulate": {
+      "post": {
+        "operationId": "WidgetsController_simulateWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/validate-rules": {
+      "post": {
+        "operationId": "WidgetsController_validateRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Widgets"
+        ]
+      }
+    },
+    "/api/v1/schemas/universal-widget": {
+      "get": {
+        "operationId": "SchemasController_getUniversalWidgetSchema",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Schemas"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing": {
+      "get": {
+        "operationId": "BillingController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      },
+      "post": {
+        "operationId": "BillingController_command",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/checkout": {
+      "post": {
+        "operationId": "BillingController_checkout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/portal": {
+      "post": {
+        "operationId": "BillingController_portal",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/sessions/{id}": {
+      "get": {
+        "operationId": "BillingController_session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/sessions/{id}/complete": {
+      "post": {
+        "operationId": "BillingController_complete",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/invoices/{id}": {
+      "get": {
+        "operationId": "BillingController_invoice",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/webhooks/billing/{provider}": {
+      "post": {
+        "operationId": "BillingWebhookController_receive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "BillingWebhook"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads": {
+      "get": {
+        "operationId": "CrmController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/export": {
+      "get": {
+        "operationId": "CrmController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}": {
+      "get": {
+        "operationId": "CrmController_detail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      },
+      "patch": {
+        "operationId": "CrmController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/notes": {
+      "post": {
+        "operationId": "CrmController_note",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/personal-data": {
+      "delete": {
+        "operationId": "CrmController_anonymize",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/analytics": {
+      "get": {
+        "operationId": "CrmController_analytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Crm"
+        ]
+      }
+    },
+    "/api/v1/public/widgets/{slug}/events": {
+      "post": {
+        "operationId": "PublicAnalyticsController_ingest",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicAnalytics"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/notifications/preferences": {
+      "get": {
+        "operationId": "NotificationsController_preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      },
+      "put": {
+        "operationId": "NotificationsController_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/notifications/deliveries": {
+      "get": {
+        "operationId": "NotificationsController_deliveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/public/notifications/unsubscribe": {
+      "post": {
+        "operationId": "UnsubscribeController_unsubscribe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Unsubscribe"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/ai/generate-draft": {
+      "post": {
+        "operationId": "AuthoringController_generateDraft",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/ai/propose-edit": {
+      "post": {
+        "operationId": "AuthoringController_proposeEdit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/upload-url": {
+      "post": {
+        "operationId": "AuthoringController_requestUploadUrl",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/jobs/{jobId}/content": {
+      "put": {
+        "operationId": "AuthoringController_uploadContent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/jobs/{jobId}/cancel": {
+      "post": {
+        "operationId": "AuthoringController_cancelJob",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/jobs/{jobId}/process": {
+      "post": {
+        "operationId": "AuthoringController_processDocumentJob",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/jobs/{jobId}": {
+      "get": {
+        "operationId": "AuthoringController_getDocumentJob",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/jobs/{jobId}/confirm": {
+      "post": {
+        "operationId": "AuthoringController_confirmExtractedRates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards": {
+      "get": {
+        "operationId": "AuthoringController_listRateCards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/{rateCardId}": {
+      "get": {
+        "operationId": "AuthoringController_getRateCard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/rate-cards/{rateCardId}/diff": {
+      "get": {
+        "operationId": "AuthoringController_diffRateCardVersions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authoring"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/overview": {
+      "get": {
+        "operationId": "DashboardController_getOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/activity": {
+      "get": {
+        "operationId": "DashboardController_getActivityFeed",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/usage": {
+      "get": {
+        "operationId": "DashboardController_getUsageSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/search": {
+      "get": {
+        "operationId": "DashboardController_searchWorkspace",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/templates": {
+      "get": {
+        "operationId": "DiscoveryController_listTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/templates/{templateId}": {
+      "get": {
+        "operationId": "DiscoveryController_getTemplate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/templates/recommend": {
+      "post": {
+        "operationId": "DiscoveryController_recommendTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/templates/{templateId}/simulate": {
+      "post": {
+        "operationId": "DiscoveryController_simulateTemplate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/discovery-sessions": {
+      "get": {
+        "operationId": "DiscoveryController_listSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      },
+      "post": {
+        "operationId": "DiscoveryController_createSession",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/discovery-sessions/{sessionId}": {
+      "get": {
+        "operationId": "DiscoveryController_getSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      },
+      "patch": {
+        "operationId": "DiscoveryController_updateSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/discovery-sessions/{sessionId}/complete": {
+      "post": {
+        "operationId": "DiscoveryController_completeOnboarding",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_getHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/versions/{versionId}/approve": {
+      "post": {
+        "operationId": "PublishingController_approveVersion",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/publish": {
+      "post": {
+        "operationId": "PublishingController_publishWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/unpublish": {
+      "post": {
+        "operationId": "PublishingController_unpublishWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/rollback": {
+      "post": {
+        "operationId": "PublishingController_rollbackWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/preview-links": {
+      "post": {
+        "operationId": "PublishingController_createPreviewToken",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/preview-links/{tokenId}": {
+      "delete": {
+        "operationId": "PublishingController_revokePreviewToken",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/widgets/{widgetId}/client-approvals": {
+      "post": {
+        "operationId": "PublishingController_createClientApproval",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/client-approvals/{approvalId}": {
+      "delete": {
+        "operationId": "PublishingController_revokeClientApproval",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/v1/public/widgets/{slug}": {
+      "get": {
+        "operationId": "PublicWidgetsController_getPublicWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicWidgets"
+        ]
+      }
+    },
+    "/api/v1/public/previews/{token}": {
+      "get": {
+        "operationId": "PublicWidgetsController_getSecurePreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicWidgets"
+        ]
+      }
+    },
+    "/api/v1/public/previews/{token}/evaluate": {
+      "post": {
+        "operationId": "PublicWidgetsController_evaluatePreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicWidgets"
+        ]
+      }
+    },
+    "/api/v1/public/client-approvals/{token}": {
+      "get": {
+        "operationId": "PublicWidgetsController_getClientApproval",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicWidgets"
+        ]
+      }
+    },
+    "/api/v1/public/client-approvals/{token}/respond": {
+      "post": {
+        "operationId": "PublicWidgetsController_submitClientApproval",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PublicWidgets"
+        ]
+      }
+    },
+    "/api/v1/public/locales/{locale}": {
+      "get": {
+        "operationId": "CustomerRuntimeController_getLocaleContract",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CustomerRuntime"
+        ]
+      }
+    },
+    "/api/v1/public/widgets/{slug}/evaluate": {
+      "post": {
+        "operationId": "CustomerRuntimeController_evaluateWidget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CustomerRuntime"
+        ]
+      }
+    },
+    "/api/v1/public/widgets/{slug}/submissions": {
+      "post": {
+        "operationId": "CustomerRuntimeController_submitQuote",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CustomerRuntime"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "BuildKit API",
+    "description": "",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {}
+  }
+}

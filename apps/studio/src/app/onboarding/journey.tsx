@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import Link from "next/link";
+import { useFeedback } from "../feedback";
 import {
   ArrowRight,
   ArrowLeft,
@@ -23,7 +24,7 @@ import {
   Mail,
 } from "lucide-react";
 import { Brand, Test } from "../shared";
-import { Field, Button, Skeleton } from "../controls";
+import { Field, Button, Skeleton, ColorPicker, readableOn } from "../controls";
 import { Dropdown } from "../dropdown";
 import { templates } from "../model";
 import {
@@ -46,7 +47,8 @@ import {
   issue,
   type Setup,
 } from "./discovery";
-import { load, persist, reason, setupKey, type RecordState } from "./store";
+import { WorkspaceAccess, type Access } from "../workspaces/access";
+import { load, persist, api, reason, type RecordState } from "./store";
 import { RateCard } from "./rate-card";
 
 const icons = [
@@ -76,13 +78,19 @@ const notes = [
   "Enter the values for your first draft. You can test them on the next step.",
   "Check the details and try different inputs. Saving a draft won’t publish it.",
 ];
-export function Journey({
+type JourneyProps = { workspace: string; session: string | null };
+export function Journey(props: JourneyProps) {
+  return (
+    <WorkspaceAccess require="editTools">
+      {(access) => <SetupJourney {...props} access={access} />}
+    </WorkspaceAccess>
+  );
+}
+function SetupJourney({
   workspace,
   session,
-}: {
-  workspace: string | null;
-  session: string | null;
-}) {
+  access,
+}: JourneyProps & { access: Access }) {
   const [s, set] = useState<Setup>(),
     [order, sort] = useState<string[]>(),
     [error, warn] = useState(""),
@@ -90,39 +98,60 @@ export function Journey({
     [all, expand] = useState(false),
     [busy, wait] = useState(false),
     [reading, read] = useState(false),
-    [dirty, mark] = useState(false);
+    [dirty, mark] = useState(false),
+    [exampleQty, setExampleQty] = useState("10");
   const saved = useRef<RecordState | null>(null),
     title = useRef<HTMLHeadingElement>(null),
     chain = useRef(Promise.resolve()),
-    blocked = useRef(false);
+    blocked = useRef(false),
+    cancelling = useRef(false),
+    reached = useRef(0);
   const destination = workspace
     ? "/workspaces?workspace=" + encodeURIComponent(workspace)
     : "/";
   useEffect(() => {
     let active = true;
+    if (access.businessReady && !session) {
+      location.replace(`/workspaces/tools?workspace=${workspace}&library=1`);
+      return;
+    }
     load(workspace, session)
       .then((record) => {
         if (active) {
           saved.current = record;
-          set(record.setup);
+          reached.current = record.setup.step;
+          const requested = Number(
+            new URLSearchParams(location.search).get("step") ??
+              record.setup.step,
+          );
+          set(
+            Number.isInteger(requested) &&
+              requested >= 0 &&
+              requested <= record.setup.step
+              ? { ...record.setup, step: requested }
+              : record.setup,
+          );
           sort(record.order);
         }
       })
       .catch((e) => {
         if (active) stop(reason(e));
       });
-    function changed(e: StorageEvent) {
-      if (!workspace && (e.key === setupKey || !e.key)) {
-        blocked.current = true;
-        stop("Setup changed in another tab. Reload to use the latest answers.");
-      }
-    }
-    window.addEventListener("storage", changed);
     return () => {
       active = false;
-      window.removeEventListener("storage", changed);
     };
-  }, [workspace, session]);
+  }, [workspace, session, access.businessReady]);
+  useEffect(() => {
+    function back() {
+      const step = Number(new URLSearchParams(location.search).get("step"));
+      if (Number.isInteger(step) && step >= 0 && step <= reached.current) {
+        set((current) => (current ? { ...current, step } : current));
+        mark(true);
+      }
+    }
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   const step = s?.step;
   useLayoutEffect(() => {
     if (step !== undefined) {
@@ -206,10 +235,56 @@ export function Journey({
         location.assign(finish && !workspace ? "/?created=1" : destination);
         return;
       }
+      reached.current = Math.max(reached.current, target);
+      const url = new URL(location.href);
+      url.searchParams.set("step", String(target));
+      history.pushState(null, "", url);
       set(next);
       expand(false);
     }
     wait(false);
+  }
+  const { confirm: ask } = useFeedback();
+  async function abandon(fresh: boolean) {
+    if (busy || reading || cancelling.current) return;
+    if (
+      !(await ask({
+        title: fresh ? "Start fresh?" : "Cancel setup?",
+        label: fresh ? "Start fresh" : "Cancel setup",
+        danger: true,
+        description: fresh
+          ? "Start fresh? This unfinished setup will be cancelled. Existing tools and your business profile are preserved."
+          : "Cancel this setup? Its saved session will be marked cancelled. Existing tools and your business profile are preserved.",
+      }))
+    )
+      return;
+    cancelling.current = true;
+    wait(true);
+    await chain.current;
+    if (blocked.current) {
+      cancelling.current = false;
+      wait(false);
+      return;
+    }
+    try {
+      const record = saved.current;
+      if (record?.id)
+        await api(
+          `/${workspace}/discovery-sessions/${record.id}`,
+          "PATCH",
+          { status: "abandoned", answers: { studio: record.setup } },
+          record.revision,
+        );
+      mark(false);
+      location.assign(
+        fresh ? `/onboarding?workspace=${workspace}` : destination,
+      );
+    } catch (e) {
+      blocked.current = true;
+      stop(reason(e));
+      cancelling.current = false;
+      wait(false);
+    }
   }
   if (failure)
     return (
@@ -245,13 +320,26 @@ export function Journey({
     <main className="ob">
       <div className="ob-top">
         <Brand />
-        <Button
-          disabled={busy || reading}
-          variant="outline"
-          onClick={() => go(n, true)}
-        >
-          {n ? "Save & exit" : "Exit setup"}
-        </Button>
+        <div className="ob-actions">
+          <Button
+            disabled={busy || reading}
+            variant="quiet"
+            onClick={() => go(n, true)}
+          >
+            {n ? "Save & exit" : "Exit setup"}
+          </Button>
+          <details className="ob-menu">
+            <summary aria-label="More setup actions">•••</summary>
+            <div className="ob-menu-panel">
+              <button type="button" disabled={busy || reading} onClick={() => abandon(true)}>
+                Start fresh
+              </button>
+              <button type="button" className="danger" disabled={busy || reading} onClick={() => abandon(false)}>
+                Cancel setup
+              </button>
+            </div>
+          </details>
+        </div>
       </div>
       <div className="ob-frame">
         <aside className="ob-rail">
@@ -294,13 +382,7 @@ export function Journey({
             </span>
             <span role="status">
               <CloudCheck />
-              {busy || dirty
-                ? "Saving…"
-                : workspace
-                  ? "Workspace sync"
-                  : n
-                    ? "Saved on device"
-                    : "On this device"}
+              {busy || dirty ? "Saving…" : "Workspace sync"}
             </span>
           </div>
           <h1 tabIndex={-1} ref={title}>
@@ -329,11 +411,6 @@ export function Journey({
                     </span>
                   ))}
                 </div>
-                {!workspace && (
-                  <Link className="ob-inline" href="/sign-in">
-                    Sign in to set up across devices <ArrowRight />
-                  </Link>
-                )}
               </>
             )}
             {n === 1 && (
@@ -518,23 +595,16 @@ export function Journey({
                   onChange={(e) => edit({ brand: e.target.value })}
                 />
                 <strong>Brand color</strong>
-                <div className="ob-swatches">
-                  {colors.map((c, i) => (
-                    <button
-                      key={c}
-                      aria-label={
-                        ["Violet", "Teal", "Blue", "Rose", "Slate", "Amber"][i]
-                      }
-                      type="button"
-                      aria-pressed={s.color === c}
-                      style={{ backgroundColor: c }}
-                      onClick={() => edit({ color: c })}
-                    >
-                      {s.color === c && <Check />}
+                <ColorPicker value={s.color} presets={colors} onChange={(color) => edit({ color })} />
+                <div className="bk-tabs" role="group" aria-label="Text color on brand color">
+                  {["auto", "light", "dark"].map((mode) => (
+                    <button key={mode} type="button" aria-selected={s.textColor === mode} onClick={() => edit({ textColor: mode })}>
+                      {mode === "auto" ? "Auto text" : mode === "light" ? "Light text" : "Dark text"}
                     </button>
                   ))}
                 </div>
-                <div className="ob-brand" style={{ backgroundColor: s.color }}>
+                <small>Auto picks readable text for your brand color. Override it if your brand needs light or dark text.</small>
+                <div className="ob-brand" style={{ backgroundColor: s.color, color: s.textColor === "light" ? "#ffffff" : s.textColor === "dark" ? "#14161f" : readableOn(s.color) }}>
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name || t.title}</strong>
                 </div>
@@ -542,15 +612,13 @@ export function Journey({
             )}
             {n === 5 && (
               <>
+                <h2>{t.unit === "kg" ? "Configure your shipping rates" : "Set your " + t.title.toLowerCase() + " rates"}</h2>
+                <p>These are your real business rates. Customers see an estimate from them, never your costs.</p>
                 {money && <RateCard s={s} edit={edit} busy={read} />}
                 <Field
-                  label={
-                    money
-                      ? "Rate per unit (" + s.currency + ") · " + t.unit
-                      : s.template === 4
-                        ? "Minimum order (items)"
-                        : "Premium budget threshold (" + s.currency + ")"
-                  }
+                  label={money ? "Rate per " + (t.unit === "kg" ? "kilogram" : t.unit.replace(/s$/, "")) + " (" + s.currency + ")" : s.template === 4 ? "Minimum order (items)" : "Premium budget threshold (" + s.currency + ")"}
+                  hint={money ? "What you charge for each " + t.unit.replace(/s$/, "") + ". Example: 2.50 means " + s.currency + " 2.50 per " + t.unit + "." : "Only this threshold is used."}
+                  placeholder="2.50"
                   maxLength={9}
                   inputMode="decimal"
                   value={s.rate}
@@ -558,23 +626,33 @@ export function Journey({
                 />
                 {money && (
                   <Field
-                    label={"Fixed charge (" + s.currency + ")"}
+                    label={"Fixed handling fee (" + s.currency + ")"}
+                    hint="Added once to every estimate. Enter 0 if you do not charge one."
+                    placeholder="5.00"
                     inputMode="decimal"
                     maxLength={9}
                     value={s.fee}
                     onChange={(e) => edit({ fee: e.target.value })}
                   />
                 )}
-                <p>
-                  {money
-                    ? "The estimate uses one rate per unit plus a fixed charge. Taxes, discounts and tiers are excluded."
-                    : "Only the threshold entered here is used."}
-                </p>
+                {money && (
+                  <section className="bk-card ob-preview" aria-label="Live calculation preview">
+                    <div className="kit-tool-top"><strong>Live preview</strong><span className="bk-badge draft">Example only</span></div>
+                    <Field label={"Example quantity (" + t.unit + ")"} inputMode="decimal" value={exampleQty} onChange={(e) => setExampleQty(e.target.value)} />
+                    {(() => { const q = Number(exampleQty) || 0, r = Number(s.rate) || 0, f = Number(s.fee) || 0; return (
+                      <dl className="ob-breakdown">
+                        <div><dt>{q} {t.unit} × {s.currency} {r.toFixed(2)}/{t.unit}</dt><dd>{s.currency} {(q * r).toFixed(2)}</dd></div>
+                        <div><dt>Fixed handling fee</dt><dd>{s.currency} {f.toFixed(2)}</dd></div>
+                        <div className="total"><dt>Estimated total</dt><dd>{s.currency} {(q * r + f).toFixed(2)}</dd></div>
+                      </dl> ); })()}
+                    <small>Example values are never saved as your rates.</small>
+                  </section>
+                )}
               </>
             )}
             {n === 6 && (
               <>
-                <div className="ob-brand" style={{ backgroundColor: s.color }}>
+                <div className="ob-brand" style={{ backgroundColor: s.color, color: s.textColor === "light" ? "#ffffff" : s.textColor === "dark" ? "#14161f" : readableOn(s.color) }}>
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name}</strong>
                 </div>

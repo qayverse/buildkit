@@ -1,13 +1,13 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { UuidSchema } from '../common/contracts';
+import { Injectable, Optional, UnauthorizedException } from "@nestjs/common";
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { UuidSchema } from "../common/contracts";
 import {
   type AuthenticatedPrincipal,
   loadSupabaseAuthConfig,
   type SupabaseAuthConfig,
-} from './auth.types';
+} from "./auth.types";
 
-export const ALLOWED_JWT_ALGORITHMS = ['ES256', 'RS256'] as const;
+export const ALLOWED_JWT_ALGORITHMS = ["ES256", "RS256"] as const;
 
 export interface JwtVerifierOptions {
   config?: SupabaseAuthConfig;
@@ -20,7 +20,7 @@ export class SupabaseJwtVerifier {
   private remoteJwks: JWTVerifyGetKey | null = null;
   private readonly injectedGetKey?: JWTVerifyGetKey;
 
-  constructor(options?: JwtVerifierOptions) {
+  constructor(@Optional() options?: JwtVerifierOptions) {
     this.config = options?.config ?? loadSupabaseAuthConfig();
     this.injectedGetKey = options?.getKey;
   }
@@ -32,8 +32,8 @@ export class SupabaseJwtVerifier {
 
     if (!this.config.jwksUri || !this.config.issuer) {
       throw new UnauthorizedException({
-        code: 'AUTH_NOT_CONFIGURED',
-        message: 'Token verification is not configured',
+        code: "AUTH_NOT_CONFIGURED",
+        message: "Token verification is not configured",
       });
     }
 
@@ -47,15 +47,15 @@ export class SupabaseJwtVerifier {
   async verifyAccessToken(token: string): Promise<AuthenticatedPrincipal> {
     if (!token || token.trim().length === 0) {
       throw new UnauthorizedException({
-        code: 'UNAUTHORIZED',
-        message: 'Missing access token',
+        code: "UNAUTHORIZED",
+        message: "Missing access token",
       });
     }
 
     if (!this.config.issuer || !this.config.audience) {
       throw new UnauthorizedException({
-        code: 'AUTH_NOT_CONFIGURED',
-        message: 'Token verification is not configured',
+        code: "AUTH_NOT_CONFIGURED",
+        message: "Token verification is not configured",
       });
     }
 
@@ -68,31 +68,32 @@ export class SupabaseJwtVerifier {
       });
 
       const subResult = UuidSchema.safeParse(payload.sub);
-      if (!subResult.success || typeof payload.exp !== 'number') {
+      if (!subResult.success || typeof payload.exp !== "number") {
         throw new UnauthorizedException({
-          code: 'INVALID_TOKEN',
-          message: 'Invalid token claims',
+          code: "INVALID_TOKEN",
+          message: "Invalid token claims",
         });
       }
 
       const email =
-        typeof payload.email === 'string' && payload.email.length > 0
+        typeof payload.email === "string" && payload.email.length > 0
           ? payload.email
           : null;
 
       return {
+        assuranceLevel: payload.aal === "aal2" ? "aal2" : "aal1",
         userId: subResult.data,
         email,
         expiresAt: new Date(payload.exp * 1000).toISOString(),
-        issuedAt: typeof payload.iat === 'number' ? payload.iat : null,
+        issuedAt: typeof payload.iat === "number" ? payload.iat : null,
       };
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw error;
       }
       throw new UnauthorizedException({
-        code: 'INVALID_TOKEN',
-        message: 'Invalid or expired access token',
+        code: "INVALID_TOKEN",
+        message: "Invalid or expired access token",
       });
     }
   }

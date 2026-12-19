@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createWorkspace } from "./live-workspace";
 import { safeUrl, validBilling } from "../src/app/billing/contracts";
 const billing = {
   planId: "basic",
@@ -42,8 +43,9 @@ const billing = {
 test("plan comparison, consent and secure checkout contract", async ({
   page,
 }) => {
+  const workspace = await createWorkspace(page);
   let headers: Record<string, string> = {};
-  await page.route("**/api/billing", (route) => {
+  await page.route(`**/api/workspaces/${workspace}/billing`, (route) => {
     if (route.request().method() === "POST") {
       headers = route.request().headers();
       return route.fulfill({
@@ -52,7 +54,7 @@ test("plan comparison, consent and secure checkout contract", async ({
     }
     return route.fulfill({ json: billing });
   });
-  await page.goto("/billing");
+  await page.goto(`/billing?workspace=${workspace}`);
   await expect(page.getByText("Approaching your limit")).toBeVisible();
   await page.getByRole("button", { name: "Plans", exact: true }).click();
   await page.getByRole("button", { name: "Yearly", exact: true }).click();
@@ -76,7 +78,8 @@ test("plan comparison, consent and secure checkout contract", async ({
 test("cancellation confirmation, payment recovery and invoices", async ({
   page,
 }) => {
-  await page.route("**/api/billing", (route) =>
+  const workspace = await createWorkspace(page);
+  await page.route(`**/api/workspaces/${workspace}/billing`, (route) =>
     route.fulfill({
       json:
         route.request().method() === "POST"
@@ -84,7 +87,7 @@ test("cancellation confirmation, payment recovery and invoices", async ({
           : { ...billing, status: "past_due" },
     }),
   );
-  await page.goto("/billing");
+  await page.goto(`/billing?workspace=${workspace}`);
   await expect(page.getByText("Payment needs attention")).toBeVisible();
   await page
     .getByRole("button", { name: "Cancel subscription", exact: true })
@@ -112,8 +115,16 @@ test("unavailable billing and invalid destinations fail safely", async ({
     validBilling({ ...billing, plans: [{ ...billing.plans[0], monthly: -1 }] }),
   ).toBe(false);
   expect(() => safeUrl("javascript:alert(1)")).toThrow();
+  const workspace = await createWorkspace(page);
   await page.setViewportSize({ width: 320, height: 850 });
   await page.goto("/billing");
+  await expect(page.locator("main [role=alert]")).toHaveText(
+    "Choose a workspace to continue.",
+  );
+  await page.route(`**/api/workspaces/${workspace}/billing`, (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  );
+  await page.goto(`/billing?workspace=${workspace}`);
   await expect(
     page.getByRole("alert").filter({ hasText: "awaiting connection" }),
   ).toBeVisible();

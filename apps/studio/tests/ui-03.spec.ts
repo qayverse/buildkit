@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import axe from "axe-core";
+import { createWorkspace, noBrowserStorage } from "./live-workspace";
 import {
   rates,
   rank,
@@ -19,7 +20,8 @@ async function pick(p: Page, label: string, name: string) {
   await p.getByRole("option", { name, exact: true }).click();
 }
 async function business(p: Page, name: string) {
-  await p.goto("/onboarding");
+  const workspace = await createWorkspace(p);
+  await p.goto("/onboarding?workspace=" + workspace);
   await click(p, "Get started");
   await p.getByLabel("Business name").fill("Indigo Works");
   await pick(p, "Industry", name);
@@ -66,7 +68,7 @@ test("printing, autosave, CSV review and dashboard handoff", async ({
   await page.getByLabel("Tool name").fill("Booklet pricing");
   await expect(page.getByLabel("Tool name")).toHaveValue("Booklet pricing");
   await click(page, "Teal");
-  await expect(page.getByText("Saved on device")).toBeVisible();
+  await expect(page.getByText("Workspace sync")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Tool name")).toHaveValue("Booklet pricing");
   await next(page);
@@ -85,12 +87,16 @@ test("printing, autosave, CSV review and dashboard handoff", async ({
   await expect(page.locator("output")).toHaveText("PKR 230.00");
   await click(page, "Save draft");
   await page
-    .getByRole("button", { name: "Booklet pricing", exact: true })
+    .locator(".db-live-tools")
+    .getByRole("link", { name: "Booklet pricing", exact: true })
     .click();
-  await expect(page.locator("output")).toHaveText("PKR 230.00");
+  await pick(page, "Editor section", "Customer test");
+  await click(page, "Run customer test");
+  await expect(page.locator("output")).toContainText("230.00");
   expect(
     await page.evaluate(() => localStorage.getItem("buildkit.onboarding.v1")),
   ).toBeNull();
+  await noBrowserStorage(page);
 });
 test("adaptive branches, backtracking, exit and resume", async ({ page }) => {
   await business(page, "Solar & energy");
@@ -111,7 +117,7 @@ test("adaptive branches, backtracking, exit and resume", async ({ page }) => {
     "Product finder",
   );
   await click(page, "Save & exit");
-  await page.locator(".hero").getByText("Resume setup").click();
+  await page.locator(".db-page-heading").getByText("Resume setup").click();
   await expect(page.getByText("Choose a starting point")).toBeVisible();
   await click(page, "See all templates");
   await page.getByText("Eligibility check", { exact: true }).click();
@@ -126,56 +132,108 @@ test("adaptive branches, backtracking, exit and resume", async ({ page }) => {
 });
 test("two tabs preserve newer edits and recover", async ({ page, context }) => {
   await business(page, "Events & catering");
-  await expect(page.getByText("Saved on device")).toBeVisible();
+  await expect(page.getByText("Workspace sync")).toBeVisible();
   const tab = await context.newPage();
-  await tab.goto("/onboarding");
+  await expect(page).toHaveURL(/session=/);
+  await tab.goto(page.url());
   await expect(tab.getByLabel("Business name")).toHaveValue("Indigo Works");
   await page.getByLabel("Business name").fill("Latest");
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        "/api/workspaces/" +
+          new URL(page.url()).searchParams.get("workspace") +
+          "/discovery-sessions/" +
+          new URL(page.url()).searchParams.get("session"),
+      );
+      return (await response.json()).answers.studio.business;
+    })
+    .toBe("Latest");
+  await tab.getByLabel("Business name").fill("Stale write");
   await expect(tab.getByText("Setup paused")).toBeVisible();
   await click(tab, "Reload saved version");
   await expect(tab.getByLabel("Business name")).toHaveValue("Latest");
 });
-test("narrow RTL journey, keyboard and accessibility", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 810 });
-  await page.goto("/onboarding");
-  await page.addScriptTag({ content: axe.source });
-  await page.evaluate(() => (document.documentElement.dir = "rtl"));
-  async function check() {
-    await page.locator("h1").waitFor();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(320);
-    expect(
-      await page.evaluate(async () =>
-        (await window.axe.run()).violations.map((v) => [
-          v.id,
-          v.nodes.map((n) => n.target),
-        ]),
-      ),
-    ).toEqual([]);
-  }
-  await check();
-  await click(page, "Get started");
-  await page.getByLabel("Business name").fill("ABC");
-  await check();
-  await pick(page, "Industry", "Logistics & shipping");
-  await next(page);
-  await page.getByText("Estimate a cost", { exact: true }).click();
-  await click(page, "No");
-  await check();
-  await next(page);
-  await page.locator(".ob-pick").first().press("Enter");
-  await check();
-  await next(page);
-  await page.getByLabel("Brand name").fill("ABC");
-  await check();
-  await next(page);
-  const rate = page.getByLabel(/Rate per unit/);
-  await rate.click();
-  await rate.pressSequentially("5");
-  await expect(rate).toHaveValue("5");
-  await check();
-  await next(page);
-  await expect(page.locator("output")).toHaveText("$500.00");
-  await check();
-});
+for (const appearance of ["light", "dark"])
+  test(`narrow RTL journey, keyboard and accessibility in ${appearance}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 810 });
+    const workspace = await createWorkspace(page);
+    const original = await (
+      await page.request.get("/api/settings/account")
+    ).json();
+    const saved = await page.request.patch("/api/settings/account", {
+      headers: {
+        Origin: "http://127.0.0.1:3097",
+        "If-Match": `"${original.revision}"`,
+      },
+      data: {
+        displayName: original.displayName || "Accessibility reviewer",
+        preferences: { appearance, language: "ur" },
+      },
+    });
+    expect(saved.ok()).toBe(true);
+    try {
+      await page.goto("/onboarding?workspace=" + workspace);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-appearance",
+        appearance,
+      );
+      await page.addScriptTag({ content: axe.source });
+      await page.evaluate(() => (document.documentElement.dir = "rtl"));
+      async function check() {
+        await page.locator("h1").waitFor();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(320);
+        expect(
+          await page.evaluate(async () =>
+            (await window.axe.run()).violations.map((v) => [
+              v.id,
+              v.nodes.map((n) => n.target),
+            ]),
+          ),
+        ).toEqual([]);
+      }
+      await check();
+      await click(page, "Get started");
+      await page.getByLabel("Business name").fill("ABC");
+      await check();
+      await pick(page, "Industry", "Logistics & shipping");
+      await next(page);
+      await page.getByText("Estimate a cost", { exact: true }).click();
+      await click(page, "No");
+      await check();
+      await next(page);
+      await page.locator(".ob-pick").first().press("Enter");
+      await check();
+      await next(page);
+      await page.getByLabel("Brand name").fill("ABC");
+      await check();
+      await next(page);
+      const rate = page.getByLabel(/Rate per unit/);
+      await rate.click();
+      await rate.pressSequentially("5");
+      await expect(rate).toHaveValue("5");
+      await check();
+      await next(page);
+      await expect(page.locator("output")).toHaveText("$500.00");
+      await check();
+    } finally {
+      const latest = await (
+        await page.request.get("/api/settings/account")
+      ).json();
+      const restored = await page.request.patch("/api/settings/account", {
+        headers: {
+          Origin: "http://127.0.0.1:3097",
+          "If-Match": `"${latest.revision}"`,
+        },
+        data: {
+          displayName: original.displayName || "Accessibility reviewer",
+          preferences: original.preferences,
+        },
+      });
+      expect(restored.ok()).toBe(true);
+    }
+  });
