@@ -327,3 +327,12 @@ BE-15 source acceptance: API and Studio lint/types/build, 99 service regressions
 - [x] Merged owner publication/customer calculation/consented submission/idempotent retry/CRM/unpublication journey passed (1 test, 17.8 seconds).
 - [x] Source evidence: 99 service tests, 3 isolated performance cases, 9 connected journeys and 9 targeted UI/security regressions; 38-table backup/restore, 22-migration rollback, dependency audit and history/staged secret scans passed. See docs/releases/BE15-LOCAL.md.
 - [ ] Remote CI, hosted/provider verification, production load/availability and existing manual screen-reader checks remain pending. Main merge, push and deployment require the owner's next instruction.
+
+
+### Owner-authorized hosted Supabase foundation
+
+- [x] Configured hosted database connected; 22 Prisma migrations applied and checksums verified; separate restricted API/delivery roles provisioned; runtime DATABASE_URL corrected and duplicate connection entries removed.
+- [x] Five configured non-fixture plans seeded; ES256 JWKS and private 10 MiB CSV/PDF/XLSX bucket verified. Direct browser-role application-table access revoked.
+- [x] Hosted owner/foreign-tenant/cross-user RLS boundaries verified using rollback-only synthetic writes; actual Prisma strict-TLS connection and worker privilege boundaries passed.
+- [x] Hosted signed private upload/read/HEAD/delete and anonymous denial passed. Missing-object HTTP 400 compatibility fixed; five focused tests, types/build/lint/format passed.
+- [ ] Railway API/worker and Redis, public ingress and actual frontend Auth journeys, Resend/Polar/AI providers, hosted backup/load and existing manual gates remain pending. See docs/operations/supabase-hosted-setup.md and ignored Railway env handoff files. No Supabase CLI db push, main merge or deployment performed.

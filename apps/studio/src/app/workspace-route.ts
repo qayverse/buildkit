@@ -20,5 +20,5 @@ export async function workspaceRedirect(
   if (workspaceIdPattern.test(tool)) query.set("tool", tool);
   if (typeof raw.session === "string" && workspaceIdPattern.test(raw.session))
     query.set("session", raw.session);
-  redirect(destination + "?" + query);
+  return redirect(destination + "?" + query);
 }

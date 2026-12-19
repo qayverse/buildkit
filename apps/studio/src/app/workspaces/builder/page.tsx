@@ -194,7 +194,6 @@ function Builder({ access }: { access: Access }) {
   if (!draft || !detail)
     return (
       <main className="lib">
-        <Brand />
         {error ? <p role="alert">{error}</p> : <Skeleton />}
         <Link href="/workspaces">Workspaces</Link>
       </main>
@@ -202,7 +201,6 @@ function Builder({ access }: { access: Access }) {
   const field = draft.fields.find((f) => f.id === selected);
   return (
     <main className="lib">
-      <Brand />
       <nav>
         <Link href={"/workspaces/tools?workspace=" + path.split("/")[1]}>
           Saved tools
@@ -236,6 +234,7 @@ function Builder({ access }: { access: Access }) {
             Save changes
           </Button>
           <Button
+            variant="outline"
             disabled={!access.editTools || busy || dirty || conflict}
             onClick={() => checkpoint()}
           >
@@ -250,11 +249,9 @@ function Builder({ access }: { access: Access }) {
         </p>
       )}
       <p role="status">
-        {busy
-          ? "Saving…"
-          : dirty
-            ? "Unsaved changes"
-            : message || "All changes saved"}
+        <span className={"bk-badge " + (dirty ? "draft" : "published")}>
+          {busy ? "Saving…" : dirty ? "Unsaved changes" : message || "All changes saved"}
+        </span>
       </p>
       {error && <p role="alert">{error}</p>}
       {conflict && (
@@ -294,6 +291,7 @@ function Builder({ access }: { access: Access }) {
           onChange={setTab}
         />
         <Button
+          variant="quiet"
           disabled={!access.editTools || !past.length || busy || conflict}
           onClick={() => {
             forward([draft, ...future].slice(0, 40));
@@ -305,6 +303,7 @@ function Builder({ access }: { access: Access }) {
           Undo
         </Button>
         <Button
+          variant="quiet"
           disabled={!access.editTools || !future.length || busy || conflict}
           onClick={() => {
             remember([...past, draft]);
@@ -324,12 +323,14 @@ function Builder({ access }: { access: Access }) {
         />
       )}
       {tab === "Fields" && (
-        <div className="lib-grid">
+        <div className="lib-grid lib-builder-grid">
           <section className="panel lib-card">
             <h2>Questions</h2>
             {draft.fields.map((f) => (
               <Button
                 key={f.id}
+                variant={selected === f.id ? "outline" : "quiet"}
+                className="bk-question-row"
                 aria-pressed={selected === f.id}
                 onClick={() => select(f.id)}
               >
@@ -337,6 +338,7 @@ function Builder({ access }: { access: Access }) {
               </Button>
             ))}
             <Button
+              variant="outline"
               disabled={
                 !access.editTools || draft.fields.length >= 100 || conflict
               }

@@ -73,3 +73,40 @@
     min-height: 160px;
   }
 }
+
+/* Connected editor: distinguish structure from configuration without changing actions. */
+.lib-builder-grid {
+  grid-template-columns: minmax(230px, 0.8fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: 24px;
+}
+.lib-builder-grid > .lib-card {
+  padding: clamp(20px, 3vw, 30px);
+  border-radius: 18px;
+}
+.lib-builder-grid .bk-question-row {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  margin-block: 10px;
+  gap: 10px;
+}
+.lib-builder-grid .bk-question-row:focus-within {
+  border-color: var(--purple);
+  background: var(--soft);
+}
+.lib-builder-grid :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.lib-builder-grid h2 {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 850px) {
+  .lib-builder-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}

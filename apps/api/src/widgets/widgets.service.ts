@@ -751,7 +751,7 @@ export class WidgetsService {
           action: "widget.checkpoint_created",
           entityType: "widget_version",
           entityId: created.id,
-          summary: `Saved checkpoint v${nextVersionNumber} for "${existing.name}"`,
+          summary: `Saved version v${nextVersionNumber} for "${existing.name}"`,
           metadata: { widgetId, versionNumber: nextVersionNumber, checksum },
         },
       });

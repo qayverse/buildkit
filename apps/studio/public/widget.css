@@ -1,10 +1,10 @@
 :root {
   color-scheme: light;
-  --ink: #26233b;
-  --muted: #646079;
-  --line: #e5e1ed;
+  --ink: #14161f;
+  --muted: #5b6274;
+  --line: #e3e6ec;
   --brand: #29224c;
-  --accent: #6750d9;
+  --accent: #4c2fb3;
   font-family:
     Inter,
     ui-sans-serif,
@@ -14,7 +14,7 @@
     "Segoe UI",
     sans-serif;
   color: var(--ink);
-  background: #f5f3f9;
+  background: #f6f7f9;
 }
 * {
   box-sizing: border-box;
@@ -28,7 +28,7 @@ body {
 main {
   width: min(1100px, 100%);
   margin: auto;
-  padding: clamp(22px, 5vw, 64px);
+  padding: 24px 16px 48px;
 }
 header {
   max-width: 740px;
@@ -93,12 +93,12 @@ p {
   min-width: 0;
   padding: clamp(22px, 3vw, 36px);
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: 16px;
   background: #fff;
-  box-shadow: 0 12px 40px #29224c06;
+  box-shadow: none;
 }
 .summary {
-  background: linear-gradient(155deg, #fff, #faf8ff);
+  background: #fff;
   position: sticky;
   top: 24px;
 }
@@ -186,7 +186,7 @@ a {
   color: var(--brand);
 }
 :focus-visible {
-  outline: 3px solid #6750d9;
+  outline: 3px solid #4c2fb3;
   outline-offset: 3px;
 }
 input[aria-invalid="true"],
@@ -282,3 +282,7 @@ footer {
     transition: filter 0.15s ease;
   }
 }
+
+.bk-question-row{width:100%;justify-content:flex-start;text-align:start}
+output{font-variant-numeric:tabular-nums}
+li strong{font-variant-numeric:tabular-nums}

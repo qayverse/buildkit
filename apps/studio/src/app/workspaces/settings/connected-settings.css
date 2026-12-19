@@ -158,3 +158,80 @@
     font-size: 11px;
   }
 }
+
+/* Keep the existing settings forms and permissions within a calmer hierarchy. */
+.connected-settings .settings-layout {
+  gap: 28px;
+  align-items: start;
+}
+.connected-settings .settings-nav {
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.connected-settings .settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  text-align: start;
+  margin-block: 4px;
+}
+.connected-settings .settings-nav button[aria-current="page"] {
+  background: linear-gradient(110deg, #eeeaff, #f6f5ff);
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--purple);
+}
+.connected-settings .settings-content > .lib-card {
+  border-radius: 18px;
+  padding: clamp(20px, 3vw, 32px);
+  gap: 18px;
+}
+.connected-settings .settings-section-head {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+  align-items: start;
+}
+.connected-settings .settings-section-head h2 {
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+.connected-settings .settings-role {
+  background: var(--surface);
+  color: var(--purple);
+  font-weight: 600;
+}
+.connected-settings .settings-footnote {
+  border: 1px solid var(--border);
+  line-height: 1.7;
+}
+.connected-settings .settings-danger {
+  border-color: #e7c9cd;
+  background: linear-gradient(145deg, #fff8f8, var(--surface));
+}
+.connected-settings :is(input, textarea, select) {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .connected-settings .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .connected-settings .settings-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .connected-settings .settings-nav button {
+    width: auto;
+    flex: 1 1 150px;
+  }
+  .connected-settings .settings-context {
+    width: 100%;
+  }
+  .settings-top {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+}

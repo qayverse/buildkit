@@ -880,3 +880,26 @@ test("callback preserves the validated loopback alias and rejects foreign hosts"
   });
   expect(foreign.status()).toBe(403);
 });
+
+test("restored page aliases and nested tool actions require authentication", async ({
+  request,
+}) => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const path of [
+    "/overview",
+    "/viewplans",
+    "/billings",
+    "/tools/" + id,
+    ...["edit", "preview", "publish"].map(
+      (action) => "/tools/" + id + "/" + action,
+    ),
+  ]) {
+    const response = await request.get(path + "?workspace=" + id, {
+      maxRedirects: 0,
+    });
+    expect(response.status(), path).toBe(303);
+    expect(new URL(response.headers().location, response.url()).pathname).toBe(
+      "/sign-in",
+    );
+  }
+});

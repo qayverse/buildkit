@@ -183,14 +183,12 @@ function Publishing({ access }: { access: Access }) {
   if (!detail)
     return (
       <main className="lib">
-        <Brand />
         {error ? <p role="alert">{error}</p> : <Skeleton />}
         <Link href="/workspaces">Open workspaces</Link>
       </main>
     );
   return (
     <main className="lib">
-      <Brand />
       <nav>
         <Link href={"/workspaces/tools?workspace=" + path.split("/")[1]}>
           Saved tools
@@ -239,7 +237,7 @@ function Publishing({ access }: { access: Access }) {
           </button>
         </p>
       )}
-      <div className="lib-grid">
+      <div className="lib-steps">
         <section className="panel lib-card">
           <h2>1. Review the version</h2>
           <Dropdown
@@ -291,7 +289,7 @@ function Publishing({ access }: { access: Access }) {
           </div>
         </section>
         <section className="panel lib-card">
-          <h2>2. Publish &amp; distribute</h2>
+          <h2>2. Publish &amp; distribute</h2><ul className="bk-readiness"><li>{selected && ["approved","published"].includes(selected.status) ? "✓ Version approved" : "○ Approve a version first"}</li><li>{validOrigins ? "✓ Embed origins valid" : "○ Fix embed origins"}</li><li>{detail.status === "published" ? "✓ Live now" : "○ Not published yet"}</li></ul>
           <p>
             Share the approved version. Editing a draft never changes a live
             estimate.
@@ -318,7 +316,11 @@ function Publishing({ access }: { access: Access }) {
           )}
           <div className="lib-actions">
             <Button
-              className="primary"
+              variant={
+                selected && ["approved", "published"].includes(selected.status)
+                  ? "solid"
+                  : "outline"
+              }
               disabled={
                 !access.publishTools ||
                 busy ||
@@ -332,6 +334,7 @@ function Publishing({ access }: { access: Access }) {
             </Button>
             {detail.status === "published" && (
               <Button
+                variant="outline"
                 disabled={!access.publishTools || busy}
                 onClick={() => dialog.current?.showModal()}
               >
@@ -343,6 +346,7 @@ function Publishing({ access }: { access: Access }) {
             detail.publishedVersionId &&
             selected.id !== detail.publishedVersionId && (
               <Button
+                variant="outline"
                 disabled={
                   !access.publishTools ||
                   busy ||
@@ -401,6 +405,7 @@ function Publishing({ access }: { access: Access }) {
           )}
           <div className="lib-actions">
             <Button
+              variant="outline"
               disabled={!access.editTools || busy || !selected}
               onClick={() => act("preview")}
             >

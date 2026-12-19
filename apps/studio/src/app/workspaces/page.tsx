@@ -116,21 +116,28 @@ export default function Workspaces() {
         {!items && !sessions && !error && <Skeleton />}
         {items && (
           <>
-            <p>Choose a workspace or create one for your business.</p>
+            <p className="ob-directory-sub">Choose a workspace to continue, or create one for a new business.</p>
             {!items.length && (
               <p>No workspaces yet. Create your first workspace below.</p>
             )}
-            {items.map((w) => (
-              <a
-                className="ob-row"
-                href={"/workspaces?workspace=" + w.id}
-                key={w.id}
-              >
-                <Building2 />
-                {w.name}
-                <ArrowRight />
-              </a>
-            ))}
+            <div className="ob-workspace-grid">
+              {items.map((w) => (
+                <a
+                  className="ob-workspace-card"
+                  href={"/workspaces?workspace=" + w.id}
+                  key={w.id}
+                >
+                  <span className="ob-workspace-tile" aria-hidden>
+                    {w.name.trim().slice(0, 1).toUpperCase() || "B"}
+                  </span>
+                  <span className="ob-workspace-meta">
+                    <strong>{w.name}</strong>
+                    <small>Open workspace</small>
+                  </span>
+                  <ArrowRight />
+                </a>
+              ))}
+            </div>
             <div className="lib-actions">
               {cursor && (
                 <Button variant="outline" onClick={() => paginate("")}>
