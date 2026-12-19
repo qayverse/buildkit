@@ -194,7 +194,6 @@ function Builder({ access }: { access: Access }) {
   if (!draft || !detail)
     return (
       <main className="lib">
-        <Brand />
         {error ? <p role="alert">{error}</p> : <Skeleton />}
         <Link href="/workspaces">Workspaces</Link>
       </main>
@@ -202,7 +201,6 @@ function Builder({ access }: { access: Access }) {
   const field = draft.fields.find((f) => f.id === selected);
   return (
     <main className="lib">
-      <Brand />
       <nav>
         <Link href={"/workspaces/tools?workspace=" + path.split("/")[1]}>
           Saved tools

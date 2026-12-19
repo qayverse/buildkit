@@ -128,27 +128,11 @@ export default function ConnectedTools() {
   if (!workspace && !error)
     return (
       <main className="lib">
-        <Brand />
         <Skeleton />
       </main>
     );
   return (
     <main className="lib">
-      <Brand />
-      <nav>
-        <Link href={"/workspaces?workspace=" + workspace}>
-          Workspace dashboard
-        </Link>
-        <Link href="/workspaces">Switch workspace</Link>
-        {editable && (
-          <Link href={"/workspaces/leads?workspace=" + workspace}>
-            Customer inbox
-          </Link>
-        )}
-        <Link href={"/workspaces/resources?workspace=" + workspace}>
-          Business resources
-        </Link>
-      </nav>
       <div className="lib-head">
         <div>
           <small>Workspace</small>
@@ -287,8 +271,8 @@ export default function ConnectedTools() {
               />
               Select {item.name}
             </label>
-            <span className={"bk-status " + item.status.toLowerCase()}>{item.status}</span>
-            <h2>{item.name}</h2>
+            <div className="kit-tool-top"><span className={"bk-badge " + item.status.toLowerCase()}>{item.status}</span><small>Revision {item.revision}</small></div>
+            <h2>{item.name}</h2><p>{item.config.fields?.length ?? 0} questions · customer estimate tool</p>
             <Link
               className="lib-edit-link"
               href={

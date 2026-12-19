@@ -183,14 +183,12 @@ function Publishing({ access }: { access: Access }) {
   if (!detail)
     return (
       <main className="lib">
-        <Brand />
         {error ? <p role="alert">{error}</p> : <Skeleton />}
         <Link href="/workspaces">Open workspaces</Link>
       </main>
     );
   return (
     <main className="lib">
-      <Brand />
       <nav>
         <Link href={"/workspaces/tools?workspace=" + path.split("/")[1]}>
           Saved tools
