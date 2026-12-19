@@ -108,6 +108,7 @@ export const empty = {
   channel: channels[0],
   phone: "",
   color: colors[0],
+  textColor: "auto",
   brand: "",
   name: "",
   template: -1,

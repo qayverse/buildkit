@@ -1500,3 +1500,15 @@ h3{font-size:var(--text-lg);line-height:1.35;letter-spacing:-.015em;font-weight:
 .bk-color-pop input:not([type=color]){min-height:40px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;text-transform:uppercase}
 .bk-color-pop [aria-invalid=true]{border-color:var(--danger)}
 .bk-color-pop p{margin:0;color:var(--danger);font-size:13px}
+
+/* Step 6 pricing + upload */
+.ob-preview{margin-top:16px;display:grid;gap:12px}
+.ob-breakdown{display:grid;gap:8px;margin:0}
+.ob-breakdown div{display:flex;justify-content:space-between;gap:16px;font-size:14px}
+.ob-breakdown dt{color:var(--muted)} .ob-breakdown dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.ob-breakdown .total{border-top:1px solid var(--border);padding-top:10px;font-size:16px}
+.ob-breakdown .total dt{color:var(--ink);font-weight:650}
+.bk-dropzone{display:grid;justify-items:center;gap:8px;padding:28px 16px;margin-top:14px;border:1.5px dashed var(--border-strong);border-radius:14px;background:var(--surface-2);text-align:center;color:var(--muted)}
+.bk-dropzone strong{color:var(--ink)}
+.ob-import-box summary{cursor:pointer;font-weight:650;padding:8px 0}
+.ob-rates{display:grid;gap:8px;margin-top:12px}

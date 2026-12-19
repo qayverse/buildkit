@@ -98,7 +98,8 @@ function SetupJourney({
     [all, expand] = useState(false),
     [busy, wait] = useState(false),
     [reading, read] = useState(false),
-    [dirty, mark] = useState(false);
+    [dirty, mark] = useState(false),
+    [exampleQty, setExampleQty] = useState("10");
   const saved = useRef<RecordState | null>(null),
     title = useRef<HTMLHeadingElement>(null),
     chain = useRef(Promise.resolve()),
@@ -595,7 +596,15 @@ function SetupJourney({
                 />
                 <strong>Brand color</strong>
                 <ColorPicker value={s.color} presets={colors} onChange={(color) => edit({ color })} />
-                <div className="ob-brand" style={{ backgroundColor: s.color, color: readableOn(s.color) }}>
+                <div className="bk-tabs" role="group" aria-label="Text color on brand color">
+                  {["auto", "light", "dark"].map((mode) => (
+                    <button key={mode} type="button" aria-selected={s.textColor === mode} onClick={() => edit({ textColor: mode })}>
+                      {mode === "auto" ? "Auto text" : mode === "light" ? "Light text" : "Dark text"}
+                    </button>
+                  ))}
+                </div>
+                <small>Auto picks readable text for your brand color. Override it if your brand needs light or dark text.</small>
+                <div className="ob-brand" style={{ backgroundColor: s.color, color: s.textColor === "light" ? "#ffffff" : s.textColor === "dark" ? "#14161f" : readableOn(s.color) }}>
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name || t.title}</strong>
                 </div>
@@ -603,15 +612,13 @@ function SetupJourney({
             )}
             {n === 5 && (
               <>
+                <h2>{t.unit === "kg" ? "Configure your shipping rates" : "Set your " + t.title.toLowerCase() + " rates"}</h2>
+                <p>These are your real business rates. Customers see an estimate from them, never your costs.</p>
                 {money && <RateCard s={s} edit={edit} busy={read} />}
                 <Field
-                  label={
-                    money
-                      ? "Rate per unit (" + s.currency + ") · " + t.unit
-                      : s.template === 4
-                        ? "Minimum order (items)"
-                        : "Premium budget threshold (" + s.currency + ")"
-                  }
+                  label={money ? "Rate per " + (t.unit === "kg" ? "kilogram" : t.unit.replace(/s$/, "")) + " (" + s.currency + ")" : s.template === 4 ? "Minimum order (items)" : "Premium budget threshold (" + s.currency + ")"}
+                  hint={money ? "What you charge for each " + t.unit.replace(/s$/, "") + ". Example: 2.50 means " + s.currency + " 2.50 per " + t.unit + "." : "Only this threshold is used."}
+                  placeholder="2.50"
                   maxLength={9}
                   inputMode="decimal"
                   value={s.rate}
@@ -619,23 +626,33 @@ function SetupJourney({
                 />
                 {money && (
                   <Field
-                    label={"Fixed charge (" + s.currency + ")"}
+                    label={"Fixed handling fee (" + s.currency + ")"}
+                    hint="Added once to every estimate. Enter 0 if you do not charge one."
+                    placeholder="5.00"
                     inputMode="decimal"
                     maxLength={9}
                     value={s.fee}
                     onChange={(e) => edit({ fee: e.target.value })}
                   />
                 )}
-                <p>
-                  {money
-                    ? "The estimate uses one rate per unit plus a fixed charge. Taxes, discounts and tiers are excluded."
-                    : "Only the threshold entered here is used."}
-                </p>
+                {money && (
+                  <section className="bk-card ob-preview" aria-label="Live calculation preview">
+                    <div className="kit-tool-top"><strong>Live preview</strong><span className="bk-badge draft">Example only</span></div>
+                    <Field label={"Example quantity (" + t.unit + ")"} inputMode="decimal" value={exampleQty} onChange={(e) => setExampleQty(e.target.value)} />
+                    {(() => { const q = Number(exampleQty) || 0, r = Number(s.rate) || 0, f = Number(s.fee) || 0; return (
+                      <dl className="ob-breakdown">
+                        <div><dt>{q} {t.unit} × {s.currency} {r.toFixed(2)}/{t.unit}</dt><dd>{s.currency} {(q * r).toFixed(2)}</dd></div>
+                        <div><dt>Fixed handling fee</dt><dd>{s.currency} {f.toFixed(2)}</dd></div>
+                        <div className="total"><dt>Estimated total</dt><dd>{s.currency} {(q * r + f).toFixed(2)}</dd></div>
+                      </dl> ); })()}
+                    <small>Example values are never saved as your rates.</small>
+                  </section>
+                )}
               </>
             )}
             {n === 6 && (
               <>
-                <div className="ob-brand" style={{ backgroundColor: s.color, color: readableOn(s.color) }}>
+                <div className="ob-brand" style={{ backgroundColor: s.color, color: s.textColor === "light" ? "#ffffff" : s.textColor === "dark" ? "#14161f" : readableOn(s.color) }}>
                   <span>{s.brand.trim() || s.business}</span>
                   <strong>{s.name}</strong>
                 </div>
