@@ -224,6 +224,19 @@ export function Dashboard({
           </div>
         </header>
         <main id="main">
+          {section === "Overview" && (
+            <section className="db-hero">
+              <div>
+                <h1>Welcome back!</h1>
+                <p>Here&apos;s how your tools are performing in {name}.</p>
+                {access.editTools && (
+                  <a className="primary" href={next}>
+                    <Plus /> Create tool
+                  </a>
+                )}
+              </div>
+            </section>
+          )}
           <div className="heading db-page-heading">
             <div>
               <h1>

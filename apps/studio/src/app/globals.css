@@ -1570,3 +1570,17 @@ h3{font-size:var(--text-lg);line-height:1.35;letter-spacing:-.015em;font-weight:
 .rail{background:linear-gradient(180deg,#f6f4ff,#fff 55%)}
 .ob-directory{border-radius:20px;box-shadow:0 12px 40px #29224c0d}
 h1{line-height:1.22} body{line-height:1.55}
+
+/* R3 dashboard restoration */
+#main{max-width:1400px;margin:auto;padding:24px clamp(16px,3vw,40px) 56px}
+.db-hero{background:linear-gradient(100deg,#efeaff 30%,#e6ddff 60%,#d9ccff);border:1px solid var(--border);border-radius:18px;padding:clamp(24px,4vw,40px);margin-bottom:28px;position:relative;overflow:hidden}
+.db-hero:after{content:"";position:absolute;inset:0;background:url(/horizon.svg) no-repeat right center;background-size:62% 100%;opacity:.9;pointer-events:none}
+.db-hero>div{position:relative;z-index:1;max-width:520px;display:grid;gap:12px;justify-items:start}
+.db-hero h1{margin:0;font-size:clamp(26px,3vw,34px)}
+.db-hero p{margin:0;color:var(--ink-2);font-size:15px}
+.db-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:16px 0 24px}
+.db-cards .panel{padding:22px;display:grid;gap:8px}
+.db-cards .panel span{color:var(--muted);font-weight:600;font-size:14px}
+.db-cards .panel strong{font-size:32px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.db-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.db-grid{grid-template-columns:1fr}}
