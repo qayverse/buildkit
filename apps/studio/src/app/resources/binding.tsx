@@ -1,3 +1,4 @@
+import { Dropdown } from "../dropdown";
 import { useState } from "react";
 import Link from "next/link";
 import type { Tool, Workspace } from "../model";
@@ -36,23 +37,21 @@ export function RateBinding({
           : "Use an approved rate from your library."}
       </p>
       <Link href="/resources">Open rate-card library</Link>
-      <label>
-        Approved rate
-        <select
-          value={selected}
-          onChange={(e) => {
-            choose(e.target.value);
-            confirm(false);
-          }}
-        >
-          <option value="">Choose a rate</option>
-          {options.map((o) => (
-            <option key={o.key} value={o.key}>
-              {o.card.name} · {o.row.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Dropdown
+        label="Approved rate"
+        value={selected}
+        options={[
+          { value: "", label: "Choose a rate" },
+          ...options.map((o) => ({
+            value: o.key,
+            label: o.card.name + " · " + o.row.name,
+          })),
+        ]}
+        onChange={(value) => {
+          choose(value);
+          confirm(false);
+        }}
+      />
       {selectedRate && (
         <>
           <p>

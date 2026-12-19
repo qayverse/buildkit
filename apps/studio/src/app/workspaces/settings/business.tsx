@@ -1,10 +1,32 @@
 "use client";
 import { useState } from "react";
-import { Building2 } from "lucide-react";
+import {
+  countries,
+  countryName,
+  currencies,
+  zones,
+} from "../../onboarding/discovery";
+import { Building2, Globe2, Clock3, Coins, Layers3 } from "lucide-react";
 import { Button } from "../../controls";
 import { Dropdown } from "../../dropdown";
 import { settingsApi as call } from "./client";
 import { type Context, type Fact, type Profile, stamp } from "./types";
+const countryOptions = countries
+  .map((value) => ({ value, label: countryName(value) + " (" + value + ")" }))
+  .sort((a, b) => a.label.localeCompare(b.label, "en"));
+const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
+const currencyOptions = currencies.map((value) => ({
+  value,
+  label: value + " · " + currencyNames.of(value),
+}));
+function withCurrent(
+  options: { value: string; label: string }[],
+  value: string,
+) {
+  return value && !options.some((option) => option.value === value)
+    ? [{ value, label: value }, ...options]
+    : options;
+}
 type Impact = {
   widgetId: string;
   name: string;
@@ -54,6 +76,7 @@ export function Business({ base, data, busy, act }: Context) {
     [toolCursor, setToolCursor] = useState<string | null>(null),
     [binding, setBinding] = useState<Binding>(),
     [target, setTarget] = useState("currency");
+  const currency = String(profile.profile.currency ?? "");
   const facts = profile.profile.facts ?? [],
     canEdit = data.permissions.editBusiness;
   const field = (key: string, label: string, type = "text") => (
@@ -145,7 +168,6 @@ export function Business({ base, data, busy, act }: Context) {
       >
         <div className="settings-section-head">
           <div>
-            <small>THE SOURCE OF TRUTH</small>
             <h2>Business profile</h2>
             <p>Keep the details your team and tools rely on in one place.</p>
           </div>
@@ -167,36 +189,54 @@ export function Business({ base, data, busy, act }: Context) {
             {field("email", "Business email", "email")}
             {field("phone", "Business phone", "tel")}
             {field("address", "Business address")}
-            <label>
-              Country code
-              <input
-                pattern="[A-Z]{2}"
-                maxLength={2}
-                placeholder="PK"
+          </div>
+          <div className="region-fields">
+            <h3>Regional settings</h3>
+            <div className="settings-fields">
+              <Dropdown
+                label="Country code"
+                icon={Globe2}
+                disabled={!canEdit || busy}
                 value={profile.countryCode ?? ""}
-                onChange={(e) =>
+                options={[
+                  { value: "", label: "Not set" },
+                  ...withCurrent(countryOptions, profile.countryCode ?? ""),
+                ]}
+                onChange={(countryCode) =>
+                  setProfile({ ...profile, countryCode: countryCode || null })
+                }
+              />
+              <Dropdown
+                label="Currency code"
+                icon={Coins}
+                disabled={!canEdit || busy}
+                value={currency}
+                options={[
+                  { value: "", label: "Not set" },
+                  ...withCurrent(currencyOptions, currency),
+                ]}
+                onChange={(value) =>
                   setProfile({
                     ...profile,
-                    countryCode: e.target.value.toUpperCase() || null,
+                    profile: { ...profile.profile, currency: value },
                   })
                 }
               />
-            </label>
-            {field("currency", "Currency code")}
-            {field("tax", "Tax percentage", "number")}
-            <label>
-              Timezone
-              <input
+              <Dropdown
+                label="Timezone"
+                icon={Clock3}
+                disabled={!canEdit || busy}
                 required
-                maxLength={64}
                 value={profile.timezone}
-                onChange={(e) =>
-                  setProfile({ ...profile, timezone: e.target.value })
-                }
+                options={Array.from(new Set([profile.timezone, ...zones]))
+                  .filter(Boolean)
+                  .map((value) => ({
+                    value,
+                    label: value.replaceAll("_", " "),
+                  }))}
+                onChange={(timezone) => setProfile({ ...profile, timezone })}
               />
-            </label>
-            {field("logoUrl", "Brand logo URL", "url")}
-            {field("whatsappNumber", "WhatsApp number", "tel")}
+            </div>
           </div>
           <div className="settings-footnote">
             <p>
@@ -210,330 +250,344 @@ export function Business({ base, data, busy, act }: Context) {
           <p>Ask an owner, admin or editor to update business details.</p>
         )}
       </form>
-      <section className="panel lib-card">
-        <small>REUSE WHAT YOU KNOW</small>
-        <h2>Confirmed business facts</h2>
-        <p>
-          Link reusable facts to tool fields. Every saved change keeps its
-          source and version.
-        </p>
-        <fieldset disabled={!canEdit || busy}>
-          {!facts.length && (
-            <p>
-              No reusable facts yet. Add a rate, currency, brand color or
-              customer message.
-            </p>
-          )}
-          {facts.map((fact, i) => (
-            <div className="settings-fact" key={i}>
-              <label>
-                Fact key
-                <input
-                  aria-label={"Fact key " + (i + 1)}
-                  value={fact.key}
-                  maxLength={64}
-                  onChange={(e) => edit(i, { key: e.target.value })}
+      <details className="panel business-advanced">
+        <summary>
+          <Layers3 size={19} />
+          <span>
+            Reusable business details
+            <small>
+              Optional · Share values across tools and review draft changes.
+            </small>
+          </span>
+        </summary>
+        <section className="lib-card">
+          <h2>Shared values</h2>
+          <p>
+            Save a value once, such as your default currency. Confirm it, then
+            link it to a field in each tool that should use it.
+          </p>
+          <fieldset disabled={!canEdit || busy}>
+            {facts.map((fact, i) => (
+              <div className="settings-fact" key={i}>
+                <label>
+                  Fact key
+                  <input
+                    aria-label={"Fact key " + (i + 1)}
+                    value={fact.key}
+                    maxLength={64}
+                    onChange={(e) => edit(i, { key: e.target.value })}
+                  />
+                </label>
+                <Dropdown
+                  label={"Fact type " + (i + 1)}
+                  value={typeof fact.value}
+                  options={["string", "number", "boolean"]}
+                  onChange={(type) =>
+                    edit(i, {
+                      value:
+                        type === "number" ? 0 : type === "boolean" ? false : "",
+                    })
+                  }
                 />
-              </label>
-              <Dropdown
-                label={"Fact type " + (i + 1)}
-                value={typeof fact.value}
-                options={["string", "number", "boolean"]}
-                onChange={(type) =>
-                  edit(i, {
-                    value:
-                      type === "number" ? 0 : type === "boolean" ? false : "",
-                  })
-                }
-              />
-              {typeof fact.value === "boolean" ? (
+                {typeof fact.value === "boolean" ? (
+                  <label className="settings-check">
+                    <input
+                      type="checkbox"
+                      checked={fact.value}
+                      onChange={(e) => edit(i, { value: e.target.checked })}
+                    />
+                    Fact value
+                  </label>
+                ) : (
+                  <label>
+                    Fact value
+                    <input
+                      aria-label={"Fact value " + (i + 1)}
+                      type={typeof fact.value === "number" ? "number" : "text"}
+                      step="any"
+                      value={String(fact.value)}
+                      maxLength={1000}
+                      onChange={(e) =>
+                        edit(i, {
+                          value:
+                            typeof fact.value === "number"
+                              ? Number(e.target.value)
+                              : e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                )}
                 <label className="settings-check">
                   <input
                     type="checkbox"
-                    checked={fact.value}
-                    onChange={(e) => edit(i, { value: e.target.checked })}
+                    checked={fact.confirmed}
+                    onChange={(e) => edit(i, { confirmed: e.target.checked })}
                   />
-                  Fact value
+                  Confirmed
                 </label>
-              ) : (
-                <label>
-                  Fact value
-                  <input
-                    aria-label={"Fact value " + (i + 1)}
-                    type={typeof fact.value === "number" ? "number" : "text"}
-                    step="any"
-                    value={String(fact.value)}
-                    maxLength={1000}
-                    onChange={(e) =>
-                      edit(i, {
-                        value:
-                          typeof fact.value === "number"
-                            ? Number(e.target.value)
-                            : e.target.value,
-                      })
-                    }
-                  />
-                </label>
-              )}
-              <label className="settings-check">
-                <input
-                  type="checkbox"
-                  checked={fact.confirmed}
-                  onChange={(e) => edit(i, { confirmed: e.target.checked })}
-                />
-                Confirmed
-              </label>
-              <small>
-                {fact.source ?? "manual"} · v{fact.version ?? "new"}
-              </small>
+                <small>
+                  {fact.source ?? "manual"} · v{fact.version ?? "new"}
+                </small>
+                <Button
+                  variant="quiet"
+                  onClick={() =>
+                    setProfile({
+                      ...profile,
+                      profile: {
+                        ...profile.profile,
+                        facts: facts.filter((_, index) => i !== index),
+                      },
+                    })
+                  }
+                >
+                  Remove fact {i + 1}
+                </Button>
+              </div>
+            ))}
+            <div className="bk-line">
               <Button
-                variant="quiet"
+                variant="outline"
+                disabled={facts.length >= 100}
                 onClick={() =>
                   setProfile({
                     ...profile,
                     profile: {
                       ...profile.profile,
-                      facts: facts.filter((_, index) => i !== index),
+                      facts: [
+                        ...facts,
+                        { key: "", value: "", confirmed: false },
+                      ],
                     },
                   })
                 }
               >
-                Remove fact {i + 1}
+                Add business fact
+              </Button>
+              <Button onClick={() => void act(save, "Business facts saved.")}>
+                Save facts
               </Button>
             </div>
-          ))}
-          <div className="bk-line">
-            <Button
-              variant="outline"
-              disabled={facts.length >= 100}
-              onClick={() =>
-                setProfile({
-                  ...profile,
-                  profile: {
-                    ...profile.profile,
-                    facts: [...facts, { key: "", value: "", confirmed: false }],
-                  },
-                })
-              }
-            >
-              Add business fact
-            </Button>
-            <Button onClick={() => void act(save, "Business facts saved.")}>
-              Save facts
-            </Button>
-          </div>
-        </fieldset>
-      </section>
-      {canEdit && (
-        <section className="panel lib-card">
-          <h2>Review before applying</h2>
-          <p>
-            Tool override → confirmed business fact → template default. Applying
-            changes updates a private draft.
-          </p>
-          <div className="bk-line">
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void act(() => review(), "Impact review refreshed.")
-              }
-            >
-              Review draft impacts
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => void act(() => loadTools(), "")}
-            >
-              Link facts to a tool
-            </Button>
-            <Button
-              variant="quiet"
-              disabled={busy}
-              onClick={() => void act(() => versions(), "")}
-            >
-              Profile history
-            </Button>
-          </div>
-          {impacts && (
-            <div className="settings-impact">
-              {!impacts.items.length && (
-                <p>
-                  No changes on this page. Your linked draft values are up to
-                  date.
-                </p>
-              )}
-              {impacts.items.map((item) => (
-                <article className="settings-member" key={item.widgetId}>
-                  <div>
-                    <strong>{item.name}</strong>
-                    {item.error ? (
-                      <p role="alert">{item.error}</p>
-                    ) : (
-                      <ul>
-                        {item.changes.map((change) => (
-                          <li key={change.target}>
-                            {change.target}: {String(change.before ?? "—")} →{" "}
-                            {String(change.after ?? "—")}{" "}
-                            <small>{change.source}</small>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+          </fieldset>
+        </section>
+        {canEdit && (
+          <section className="panel lib-card">
+            <h2>Review before applying</h2>
+            <p>
+              A tool’s own value takes priority over a shared value. Review the
+              affected drafts before applying changes. Live tools stay
+              unchanged.
+            </p>
+            <div className="bk-line">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void act(() => review(), "Impact review refreshed.")
+                }
+              >
+                Review draft impacts
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void act(() => loadTools(), "")}
+              >
+                Link facts to a tool
+              </Button>
+              <Button
+                variant="quiet"
+                disabled={busy}
+                onClick={() => void act(() => versions(), "")}
+              >
+                Profile history
+              </Button>
+            </div>
+            {impacts && (
+              <div className="settings-impact">
+                {!impacts.items.length && (
+                  <p>
+                    No changes on this page. Your linked draft values are up to
+                    date.
+                  </p>
+                )}
+                {impacts.items.map((item) => (
+                  <article className="settings-member" key={item.widgetId}>
+                    <div>
+                      <strong>{item.name}</strong>
+                      {item.error ? (
+                        <p role="alert">{item.error}</p>
+                      ) : (
+                        <ul>
+                          {item.changes.map((change) => (
+                            <li key={change.target}>
+                              {change.target}: {String(change.before ?? "—")} →{" "}
+                              {String(change.after ?? "—")}{" "}
+                              <small>{change.source}</small>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <Button
+                      disabled={busy || !!item.error}
+                      onClick={() =>
+                        void act(async () => {
+                          await call(
+                            base +
+                              "/profile/impacts/" +
+                              item.widgetId +
+                              "/apply",
+                            "POST",
+                            { profileRevision: impacts.profileRevision },
+                            item.revision,
+                          );
+                          await review();
+                        }, "Reviewed facts applied to the private draft.")
+                      }
+                    >
+                      Apply to draft
+                    </Button>
+                  </article>
+                ))}
+                {impacts.nextCursor && (
                   <Button
-                    disabled={busy || !!item.error}
+                    variant="outline"
                     onClick={() =>
-                      void act(async () => {
-                        await call(
-                          base + "/profile/impacts/" + item.widgetId + "/apply",
-                          "POST",
-                          { profileRevision: impacts.profileRevision },
-                          item.revision,
-                        );
-                        await review();
-                      }, "Reviewed facts applied to the private draft.")
+                      void act(() => review(impacts.nextCursor ?? ""), "")
                     }
                   >
-                    Apply to draft
+                    Next impact page
                   </Button>
-                </article>
-              ))}
-              {impacts.nextCursor && (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    void act(() => review(impacts.nextCursor ?? ""), "")
-                  }
-                >
-                  Next impact page
-                </Button>
-              )}
-            </div>
-          )}
-          {!!tools.length && (
-            <div className="settings-tool-list">
-              <h3>Choose a saved tool</h3>
-              {tools.map((tool) => (
-                <Button
-                  key={tool.id}
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(
-                      async () =>
-                        setBinding(
-                          await call<Binding>(
-                            base + "/widgets/" + tool.id + "/profile-bindings",
+                )}
+              </div>
+            )}
+            {!!tools.length && (
+              <div className="settings-tool-list">
+                <h3>Choose a saved tool</h3>
+                {tools.map((tool) => (
+                  <Button
+                    key={tool.id}
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        async () =>
+                          setBinding(
+                            await call<Binding>(
+                              base +
+                                "/widgets/" +
+                                tool.id +
+                                "/profile-bindings",
+                            ),
                           ),
-                        ),
-                      "",
-                    )
-                  }
-                >
-                  {tool.name}
-                </Button>
-              ))}
-              {toolCursor && (
-                <Button
-                  variant="quiet"
-                  onClick={() => void act(() => loadTools(toolCursor), "")}
-                >
-                  Next tools
-                </Button>
-              )}
-            </div>
-          )}
-          {binding && (
-            <div className="settings-binding">
-              <h3>Tool fact bindings</h3>
-              <Dropdown
-                label="Tool field"
-                value={target}
-                options={targets}
-                onChange={setTarget}
-              />
-              <Dropdown
-                label="Business fact"
-                value={binding.metadata.bindings[target] ?? "Not linked"}
-                options={[
-                  "Not linked",
-                  ...facts.filter((f) => f.key).map((f) => f.key),
-                ]}
-                onChange={(key) => {
-                  const bindings = { ...binding.metadata.bindings };
-                  if (key === "Not linked") delete bindings[target];
-                  else bindings[target] = key;
-                  setBinding({
-                    ...binding,
-                    metadata: { ...binding.metadata, bindings },
-                  });
-                }}
-              />
-              <label>
-                Tool override (leave blank to inherit)
-                <input
-                  value={String(binding.metadata.overrides[target] ?? "")}
-                  onChange={(e) => {
-                    const overrides = { ...binding.metadata.overrides };
-                    if (!e.target.value) delete overrides[target];
-                    else
-                      overrides[target] = target.startsWith("pricing.")
-                        ? Number(e.target.value)
-                        : e.target.value;
+                        "",
+                      )
+                    }
+                  >
+                    {tool.name}
+                  </Button>
+                ))}
+                {toolCursor && (
+                  <Button
+                    variant="quiet"
+                    onClick={() => void act(() => loadTools(toolCursor), "")}
+                  >
+                    Next tools
+                  </Button>
+                )}
+              </div>
+            )}
+            {binding && (
+              <div className="settings-binding">
+                <h3>Tool fact bindings</h3>
+                <Dropdown
+                  label="Tool field"
+                  value={target}
+                  options={targets}
+                  onChange={setTarget}
+                />
+                <Dropdown
+                  label="Business fact"
+                  value={binding.metadata.bindings[target] ?? "Not linked"}
+                  options={[
+                    "Not linked",
+                    ...facts.filter((f) => f.key).map((f) => f.key),
+                  ]}
+                  onChange={(key) => {
+                    const bindings = { ...binding.metadata.bindings };
+                    if (key === "Not linked") delete bindings[target];
+                    else bindings[target] = key;
                     setBinding({
                       ...binding,
-                      metadata: { ...binding.metadata, overrides },
+                      metadata: { ...binding.metadata, bindings },
                     });
                   }}
                 />
-              </label>
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    setBinding(
-                      await call<Binding>(
-                        base +
-                          "/widgets/" +
-                          binding.widgetId +
-                          "/profile-bindings",
-                        "PUT",
-                        {
-                          bindings: binding.metadata.bindings,
-                          overrides: binding.metadata.overrides,
-                        },
-                        binding.revision,
-                      ),
-                    );
-                  }, "Fact bindings saved to this draft.")
-                }
-              >
-                Save tool bindings
-              </Button>
-            </div>
-          )}
-          {!!history.length && (
-            <div>
-              <h3>Saved profile versions</h3>
-              {history.map((item) => (
-                <p key={item.revision}>
-                  Version {item.revision} · {stamp(item.createdAt)}
-                </p>
-              ))}
-              {historyCursor && (
+                <label>
+                  Tool override (leave blank to inherit)
+                  <input
+                    value={String(binding.metadata.overrides[target] ?? "")}
+                    onChange={(e) => {
+                      const overrides = { ...binding.metadata.overrides };
+                      if (!e.target.value) delete overrides[target];
+                      else
+                        overrides[target] = target.startsWith("pricing.")
+                          ? Number(e.target.value)
+                          : e.target.value;
+                      setBinding({
+                        ...binding,
+                        metadata: { ...binding.metadata, overrides },
+                      });
+                    }}
+                  />
+                </label>
                 <Button
-                  variant="outline"
-                  onClick={() => void act(() => versions(historyCursor), "")}
+                  disabled={busy}
+                  onClick={() =>
+                    void act(async () => {
+                      setBinding(
+                        await call<Binding>(
+                          base +
+                            "/widgets/" +
+                            binding.widgetId +
+                            "/profile-bindings",
+                          "PUT",
+                          {
+                            bindings: binding.metadata.bindings,
+                            overrides: binding.metadata.overrides,
+                          },
+                          binding.revision,
+                        ),
+                      );
+                    }, "Fact bindings saved to this draft.")
+                  }
                 >
-                  Earlier versions
+                  Save tool bindings
                 </Button>
-              )}
-            </div>
-          )}
-        </section>
-      )}
+              </div>
+            )}
+            {!!history.length && (
+              <div>
+                <h3>Saved profile versions</h3>
+                {history.map((item) => (
+                  <p key={item.revision}>
+                    Version {item.revision} · {stamp(item.createdAt)}
+                  </p>
+                ))}
+                {historyCursor && (
+                  <Button
+                    variant="outline"
+                    onClick={() => void act(() => versions(historyCursor), "")}
+                  >
+                    Earlier versions
+                  </Button>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+      </details>
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Button, Overlay, Skeleton } from "../../controls";
-import { settingsApi as call, failure, SettingsError } from "./client";
+import { Download, ShieldAlert } from "lucide-react";
+import { settingsApi as call, failure } from "./client";
 import { type Context, stamp } from "./types";
 type Preferences = {
   enabled: boolean;
@@ -47,21 +48,22 @@ export function Notifications({ base, data, busy, act }: Context) {
   }
   return (
     <>
-      <h3>Stay in the loop</h3>
+      {allowed && (
+        <p>
+          Changes save automatically{value?.email ? " for " + value.email : ""}.
+        </p>
+      )}
       {error && (
         <p role="alert">
           {error}
           <Button
             onClick={() =>
-              void act(
-                async () =>
-                  setValue(
-                    await call<Preferences>(
-                      base + "/notifications/preferences",
-                    ),
-                  ),
-                "",
-              )
+              void act(async () => {
+                setValue(
+                  await call<Preferences>(base + "/notifications/preferences"),
+                );
+                setError("");
+              }, "")
             }
           >
             Retry
@@ -76,36 +78,38 @@ export function Notifications({ base, data, busy, act }: Context) {
         value && (
           <fieldset disabled={busy}>
             <label className="settings-check">
+              <span>
+                <strong>New quote requests</strong>
+                <small>Email me when a customer submits a quote</small>
+              </span>
               <input
                 type="checkbox"
+                aria-label="Email me when a customer submits a quote"
                 checked={value.enabled}
                 onChange={(e) => void change("enabled", e.target.checked)}
               />
-              Email me when a customer submits a quote
             </label>
             <label className="settings-check">
+              <span>
+                <strong>Weekly activity digest</strong>
+                <small>
+                  Visitors, calculations and inquiries every Monday at 09:00
+                  UTC.
+                </small>
+              </span>
               <input
                 type="checkbox"
+                aria-label="Send me a weekly activity digest"
                 checked={value.weeklyDigest}
                 onChange={(e) => void change("weeklyDigest", e.target.checked)}
               />
-              Send me a weekly activity digest
             </label>
-            <p>
-              One useful summary of visitors, calculations and inquiries. Every
-              Monday at 09:00 UTC.
-            </p>
             {value.nextDigestAt && (
               <p>Next digest: {stamp(value.nextDigestAt)}</p>
             )}
-            <div className="settings-footnote">
-              <p>
-                {value.deliveryMode === "capture"
-                  ? "Local delivery is active. Emails are captured in the development mailbox."
-                  : "Emails are delivered through the configured email provider."}{" "}
-                Opt out here or use the unsubscribe link in any notification.
-              </p>
-            </div>
+            {value.deliveryMode === "capture" && (
+              <p>Test emails go to the development mailbox.</p>
+            )}
           </fieldset>
         )
       )}
@@ -134,68 +138,32 @@ export function DataControls({ base, data, busy, act }: Context) {
       dialog.current?.showModal();
     }, "");
   }
-  async function download() {
-    await act(async () => {
-      const response = await fetch(base + "/data/export", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(70000),
-      });
-      if (!response.ok) throw new SettingsError(response.status);
-      if (!response.body) throw Error();
-      const reader = response.body.getReader();
-      let size = 0;
-      const chunks: Uint8Array<ArrayBuffer>[] = [];
-      try {
-        while (true) {
-          const part = await reader.read();
-          if (part.done) break;
-          size += part.value.length;
-          if (size > 128 * 1024 * 1024) throw Error("Export too large");
-          chunks.push(new Uint8Array(part.value));
-        }
-      } finally {
-        await reader.cancel();
-        reader.releaseLock();
-      }
-      const blob = new Blob(chunks, { type: "application/x-ndjson" });
-      const tail = await blob.slice(-512).text();
-      if (!tail.trimEnd().split("\n").at(-1)?.includes('"type":"complete"'))
-        throw Error("Incomplete export");
-      const href = URL.createObjectURL(blob),
-        anchor = document.createElement("a");
-      anchor.href = href;
-      anchor.download = "buildkit-workspace.ndjson";
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(href), 1000);
-    }, "Complete workspace export downloaded, including uploaded source files.");
-  }
   return (
     <>
-      <section className="panel lib-card">
-        <small>YOUR DATA, UNDER YOUR CONTROL</small>
-        <h2>Workspace export</h2>
+      <section className="panel lib-card export-soon">
+        <h2>
+          <Download size={19} />
+          Workspace export
+        </h2>
         <p>
-          Download workspace records and uploaded documents in a portable NDJSON
-          archive. Signing keys, invitation tokens and internal delivery leases
-          are excluded.
+          Download your workspace records and uploaded files in one archive.
         </p>
-        <Button
-          variant="outline"
-          disabled={busy || !data.permissions.exportData}
-          onClick={() => void download()}
-        >
-          Export workspace data
-        </Button>
-        {!data.permissions.exportData && (
-          <p>Only workspace owners can export all workspace data.</p>
-        )}
+        <div className="export-action">
+          <Button variant="outline" disabled aria-describedby="export-note">
+            Export workspace data
+          </Button>
+          <span id="export-note">Coming soon</span>
+        </div>
       </section>
       <section id="danger-zone" className="panel lib-card settings-danger">
-        <h2>Danger Zone</h2>
+        <h2>
+          <ShieldAlert size={19} />
+          Permanent deletion
+        </h2>
         <p>
           Deletion is permanent. A confirmation is required before records and
-          private files are removed. Export anything you need first. Cancel
-          active subscriptions and resolve pending Polar checkouts before
+          private files are removed. Save a copy of anything you need first.
+          Cancel active subscriptions and resolve pending Polar checkouts before
           deleting a workspace.
         </p>
         <div className="bk-line">

@@ -1,9 +1,9 @@
 "use client";
+import { useWorkspaceRefresh } from "../refresh";
+import { Dropdown } from "../../dropdown";
 import { useNotice } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { Brand } from "../../shared";
 import { Button } from "../../controls";
 import { api, isId, reason } from "../../onboarding/store";
 import { ConnectedAssistant } from "./assistant";
@@ -104,6 +104,11 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
     }
   }
   const upload = useRef<XMLHttpRequest | null>(null);
+  useWorkspaceRefresh(() => {
+    if (!workspace || busy) return;
+    void library().catch((e) => warn(reason(e)));
+    void loadTools();
+  });
   function applyJob(value: Job) {
     setJob(value);
     if (value.extractedVersion) edit(value.extractedVersion.extractedRates);
@@ -287,15 +292,6 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
   }
   return (
     <main className="lib resources">
-      <Brand />
-      <nav>
-        <Link href={"/workspaces?workspace=" + workspace}>
-          Workspace dashboard
-        </Link>
-        <Link href={"/workspaces/tools?workspace=" + workspace}>
-          Saved tools
-        </Link>
-      </nav>
       <div className="lib-head">
         <div>
           <small>Business resources</small>
@@ -572,28 +568,27 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
               Load available tools
             </Button>
             {toolError && <p role="alert">{toolError}</p>}
-            <label>
-              Tool to update
-              <select
-                value={selectedTool}
-                disabled={busy || loadingTools}
-                onChange={(event) => {
-                  selectTool(event.target.value);
-                  approve(false);
-                }}
-              >
-                <option value="">
-                  Library only — keep tool prices unchanged
-                </option>
-                {tools
+            <Dropdown
+              label="Tool to update"
+              value={selectedTool}
+              disabled={busy || loadingTools}
+              options={[
+                {
+                  value: "",
+                  label: "Library only — keep tool prices unchanged",
+                },
+                ...tools
                   .filter((tool) => tool.status !== "archived")
-                  .map((tool) => (
-                    <option key={tool.id} value={tool.id}>
-                      {tool.name} · Revision {tool.revision}
-                    </option>
-                  ))}
-              </select>
-            </label>
+                  .map((tool) => ({
+                    value: tool.id,
+                    label: tool.name + " · Revision " + tool.revision,
+                  })),
+              ]}
+              onChange={(value) => {
+                selectTool(value);
+                approve(false);
+              }}
+            />
             {toolCursor && (
               <Button
                 variant="quiet"
