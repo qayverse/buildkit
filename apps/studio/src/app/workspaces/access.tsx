@@ -4,6 +4,7 @@ import Link from "next/link";
 import { api, isId, reason } from "../onboarding/store";
 import { Brand } from "../shared";
 import { Button, Skeleton } from "../controls";
+import { setRailWorkspace } from "./rail-state";
 import type { Bootstrap } from "./settings/types";
 
 export type Access = ReturnType<typeof workspaceAccess>;
@@ -17,15 +18,16 @@ export function workspaceAccess(data: Pick<Bootstrap, "role" | "profile">) {
   };
 }
 export async function loadAccess(workspace: string, signal?: AbortSignal) {
-  return workspaceAccess(
-    await api<Bootstrap>(
-      `/${workspace}/settings`,
-      "GET",
-      undefined,
-      undefined,
-      signal,
-    ),
+  const data = await api<Bootstrap>(
+    "/" + workspace + "/settings",
+    "GET",
+    undefined,
+    undefined,
+    signal,
   );
+  if (!signal?.aborted && data.workspace?.name)
+    setRailWorkspace(workspace, data.workspace.name);
+  return workspaceAccess(data);
 }
 // These controls explain server permissions; the API independently authorizes every request.
 export function WorkspaceAccess({
@@ -38,6 +40,7 @@ export function WorkspaceAccess({
   const [access, setAccess] = useState<Access>();
   const [error, warn] = useState("");
   const [workspace, setWorkspace] = useState("");
+  const [fetchAttempt, retryFetch] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const id = new URLSearchParams(location.search).get("workspace") ?? "";
@@ -57,8 +60,14 @@ export function WorkspaceAccess({
           warn(isId(id) ? reason(error) : "Choose a workspace to continue.");
       });
     return () => controller.abort();
-  }, []);
+  }, [fetchAttempt]);
   const denied = access && required && !access[required];
+  if (!access && !error)
+    return (
+      <main className="lib">
+        <Skeleton />
+      </main>
+    );
   if (!access || denied)
     return (
       <main className="lib">
@@ -76,7 +85,14 @@ export function WorkspaceAccess({
         ) : error ? (
           <>
             <p role="alert">{error}</p>
-            <Button onClick={() => location.reload()}>Try again</Button>
+            <Button
+              onClick={() => {
+                warn("");
+                retryFetch((n) => n + 1);
+              }}
+            >
+              Try again
+            </Button>
             <Link href="/sign-in">Sign in</Link>
           </>
         ) : (

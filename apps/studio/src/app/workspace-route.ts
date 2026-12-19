@@ -2,6 +2,12 @@ import { redirect } from "next/navigation";
 export type WorkspaceQuery = Record<string, string | string[] | undefined>;
 export const workspaceIdPattern =
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+export function personalSettings(workspace: WorkspaceQuery["workspace"]) {
+  const query = new URLSearchParams({ tab: "personal" });
+  if (typeof workspace === "string" && workspaceIdPattern.test(workspace))
+    query.set("workspace", workspace);
+  return "/workspaces/settings?" + query;
+}
 export async function workspaceRedirect(
   searchParams: Promise<WorkspaceQuery>,
   destination: string,
