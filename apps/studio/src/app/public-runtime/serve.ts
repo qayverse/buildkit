@@ -1,4 +1,5 @@
-import { randomBytes } from "node:crypto";
+import { headers as requestHeaders } from "next/headers";
+import { createHmac, randomBytes } from "node:crypto";
 import { readProjection } from "./projection";
 import { renderWidget, unavailable } from "./render";
 export async function serveWidget(slug: string, preview = false) {
@@ -62,7 +63,30 @@ export async function serveWidget(slug: string, preview = false) {
       "Content-Security-Policy",
       `default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; img-src 'self' https:; connect-src ${api.origin}; form-action 'none'; ${ancestors}`,
     );
-    html = renderWidget(data, api.origin, nonce, preview ? slug : undefined);
+    let geo: string | undefined;
+    const key = process.env.WIDGET_GEO_SIGNING_KEY;
+    if (!preview && process.env.VERCEL === "1" && key && key.length >= 32) {
+      const country = (await requestHeaders()).get("x-vercel-ip-country");
+      if (
+        country &&
+        /^[A-Z]{2}$/.test(country) &&
+        country !== "XX" &&
+        country !== "ZZ"
+      ) {
+        const expiry = Math.floor(Date.now() / 1000) + 3600;
+        const signature = createHmac("sha256", key)
+          .update([slug, country, expiry].join("."))
+          .digest("hex");
+        geo = [country, expiry, signature].join(".");
+      }
+    }
+    html = renderWidget(
+      data,
+      api.origin,
+      nonce,
+      preview ? slug : undefined,
+      geo,
+    );
     status = 200;
   } catch {
     html = unavailable(status);

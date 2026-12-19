@@ -9,8 +9,8 @@
   const failure = byId("failure"),
     feedback = byId("feedback");
   const base = config.api + "/api/v1/public/" + config.route;
-  let locale = config.locale || "en",
-    current,
+  const locale = config.locale || "en";
+  let current,
     visibility,
     timer,
     revision = 0,
@@ -103,6 +103,23 @@
     }
     return result;
   }
+  const params = new URLSearchParams(location.search);
+  const source =
+    window.self !== window.top ||
+    params.has("embed") ||
+    params.get("src") === "embed"
+      ? "embed"
+      : params.get("src") === "qr"
+        ? "qr"
+        : "link";
+  const device = matchMedia("(pointer: coarse)").matches
+    ? Math.min(screen.width, screen.height) < 600
+      ? "mobile"
+      : "tablet"
+    : "desktop";
+  function dimensions() {
+    return { source, device, geo: config.geo };
+  }
   function evaluation(recordAnalytics) {
     const offers = [...byId("addons").querySelectorAll("input")];
     return {
@@ -110,6 +127,9 @@
       versionChecksum: config.checksum,
       locale,
       recordAnalytics,
+      firstEstimateAttempt:
+        recordAnalytics && !tracked.has("start") ? true : undefined,
+      context: recordAnalytics ? dimensions() : undefined,
       acceptedAddonIds: offers
         .filter((input) => input.checked)
         .map((input) => input.value),
@@ -142,7 +162,6 @@
         form.querySelectorAll("input,select,button").forEach((input) => {
           input.disabled = false;
         });
-        byId("locale").disabled = false;
         byId("addons")
           .querySelectorAll("input")
           .forEach((input) => {
@@ -191,20 +210,22 @@
       sessionId,
       eventType,
       versionChecksum: config.checksum,
-      source:
-        new URLSearchParams(location.search).get("src") === "embed"
-          ? "embed"
-          : "link",
-      device: innerWidth < 600 ? "mobile" : "desktop",
+      ...dimensions(),
       consent: true,
     }).catch(() => {
       tracked.delete(eventType);
     });
   }
+  let started = false;
+  function start() {
+    if (config.preview) return;
+    started = true;
+    track("view");
+    track("start");
+  }
   function schedule() {
     if (submitting || complete) return;
     reset();
-    track("start");
     clearTimeout(timer);
     visibility?.abort();
     const version = ++revision;
@@ -223,22 +244,19 @@
       }
     }, 450);
   }
-  form.addEventListener("input", schedule);
-  byId("analytics").addEventListener("change", () => track("view"));
-  byId("locale").addEventListener("change", () => {
-    locale = byId("locale").value;
-    document.documentElement.lang = locale;
-    document.documentElement.dir = ["ur", "ar"].includes(locale)
-      ? "rtl"
-      : "ltr";
-    byId("calculate").textContent = text().calculate;
-    contact.querySelector("button").textContent = text().send;
+  form.addEventListener("input", () => {
+    start();
     schedule();
+  });
+  byId("analytics")?.addEventListener("change", () => {
+    track("view");
+    if (started) track("start");
   });
   byId("reload").addEventListener("click", () => location.reload());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (complete || submitting) return;
+    if (complete || submitting || byId("calculate").disabled) return;
+    start();
     clearTimeout(timer);
     visibility?.abort();
     ++revision;
@@ -253,8 +271,9 @@
     byId("calculate").disabled = true;
     feedback.textContent = text().loading;
     try {
-      const request = evaluation(!config.preview && byId("analytics").checked),
+      const request = evaluation(!config.preview),
         result = await api("/evaluate", request);
+      if (request.firstEstimateAttempt) tracked.add("start");
       setVisibility(result);
       if (result.validationErrors.length) {
         for (const error of result.validationErrors) {
@@ -326,6 +345,14 @@
         addons.append(row);
       }
       contact.hidden = config.lead.enabled === false;
+      if (matchMedia("(max-width:720px)").matches) {
+        byId("result-title").scrollIntoView({
+          block: "start",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        });
+      }
     } catch (error) {
       feedback.textContent = "";
       failure.textContent = error.message || text().failed;
@@ -340,6 +367,8 @@
     pending ||= {
       ...current,
       recordAnalytics: undefined,
+      firstEstimateAttempt: undefined,
+      context: dimensions(),
       name: byId("name").value.trim(),
       contact: byId("contact-value").value.trim(),
       termsAccepted: true,
@@ -349,7 +378,6 @@
     form.querySelectorAll("input,select,button").forEach((input) => {
       input.disabled = true;
     });
-    byId("locale").disabled = true;
     byId("addons")
       .querySelectorAll("input")
       .forEach((input) => {
@@ -397,8 +425,6 @@
     },
     { once: true },
   );
-  if (config.preview) {
-    byId("analytics").closest("label").hidden = true;
-  }
+
   schedule();
 })();
