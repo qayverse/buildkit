@@ -68,6 +68,7 @@ export function readProjection(
       id: raw.id,
       label: raw.label,
       type: raw.type,
+      calendar: raw.calendar === true,
       required: raw.required === true,
       min: finite(raw.min),
       max: finite(raw.max),

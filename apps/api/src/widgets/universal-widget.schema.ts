@@ -1,3 +1,4 @@
+import { validManual } from "../runtime/manual";
 import { evaluateWithAddons } from "../runtime/evaluate-with-addons";
 import { z } from "zod";
 import { RulesEngineError } from "../rules/expression";
@@ -33,6 +34,9 @@ export const WidgetFieldSchema = z
     min: z.number().finite().optional(),
     max: z.number().finite().optional(),
     step: z.number().positive().optional(),
+    calendar: z.literal(true).optional(),
+    rate: z.number().min(0).max(1e8).multipleOf(0.01).optional(),
+    chargeBy: z.string().max(64).optional(),
     unit: z.string().trim().max(32).optional(),
     defaultValue: z
       .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
@@ -167,8 +171,29 @@ export const DecisionRuleSchema = z
   })
   .strict();
 
-export const UniversalWidgetConfigSchema = z
+const answer = z
   .object({
+    label: z.string().trim().min(1).max(160),
+    explanation: z.string().trim().min(1).max(400),
+  })
+  .strict();
+const configSchema = z
+  .object({
+    manual: z
+      .object({
+        feeLabel: z.string().trim().min(1).max(80),
+        decision: z
+          .object({
+            field: z.string().max(64),
+            minimum: z.number().positive().max(1e6),
+            above: answer,
+            below: answer,
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
     wedding: z.literal(true).optional(),
     schemaVersion: z.literal("1.0").default("1.0"),
     currency: z
@@ -212,7 +237,11 @@ export const UniversalWidgetConfigSchema = z
   })
   .strict();
 
-export type UniversalWidgetConfig = z.infer<typeof UniversalWidgetConfigSchema>;
+export type UniversalWidgetConfig = z.infer<typeof configSchema>;
+export const UniversalWidgetConfigSchema = configSchema.refine(
+  validManual,
+  "Review your questions, rates and result settings.",
+);
 
 export function getUniversalWidgetJsonSchema(): Record<string, unknown> {
   return z.toJSONSchema(UniversalWidgetConfigSchema) as Record<string, unknown>;
@@ -243,6 +272,7 @@ export function evaluateSampleWidget(
   const config: UniversalWidgetConfig = parsed.data;
 
   if (
+    config.manual ||
     config.wedding ||
     config.results?.kind ||
     config.decisionRules?.some((rule) => rule.outcomeType === "addon")

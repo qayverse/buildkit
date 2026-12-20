@@ -3,6 +3,7 @@ export type Field = {
   label: string;
   type: string;
   required?: boolean;
+  calendar?: boolean;
   min?: number;
   max?: number;
   step?: number;
@@ -79,7 +80,7 @@ function field(value: Field, index: number) {
   else if (value.type === "radio" || value.type === "multi_select")
     input = `<div role="group" aria-labelledby="${id}-label">${options.map((option, n) => `<label class="choice"><input ${n === 0 ? `id="${id}"` : ""} data-field="${name}" type="${value.type === "radio" ? "radio" : "checkbox"}" name="${name}" value="${escape(option.value)}" ${initial === option.value || (Array.isArray(initial) && initial.includes(option.value)) ? "checked" : ""}>${escape(option.label)}</label>`).join("")}</div>`;
   else
-    input = `<input ${common} type="${value.type === "number" || value.type === "range" ? value.type : "text"}" ${number("min")}${number("max")} ${value.type === "number" ? 'step="any"' : ""} ${value.type === "range" ? number("step") : ""} maxlength="500" value="${escape(typeof initial === "string" || typeof initial === "number" ? initial : "")}">`;
+    input = `<input ${common} type="${value.type === "number" || value.type === "range" ? value.type : value.calendar ? "date" : "text"}" ${number("min")}${number("max")} ${value.type === "number" ? 'step="any"' : ""} ${value.type === "range" ? number("step") : ""} maxlength="500" value="${escape(typeof initial === "string" || typeof initial === "number" ? initial : "")}">`;
   return `<div class="field" data-row="${name}"><label id="${id}-label" for="${id}">${label}${value.required ? ' <span aria-label="required">*</span>' : ""}</label>${input}<small id="${id}-error" class="error"></small></div>`;
 }
 export function renderWidget(

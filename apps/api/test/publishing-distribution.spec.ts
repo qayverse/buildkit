@@ -285,6 +285,45 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
     await post(path + '/unpublish').set('If-Match', '"2"').expect(200);
   });
 
+  it('creates, edits and publishes a manual tool with the same price in preview, WhatsApp and Leads', async () => {
+    const base = '/api/v1/workspaces/' + workspaceId + '/widgets';
+    const auth = 'Bearer ' + tokenOwner;
+    const post = (path: string) => request(app.getHttpServer()).post(path).set('Authorization', auth);
+    const config = {
+      manual: { feeLabel: 'Venue' }, currency: 'PKR', pricing: { baseFee: 100 },
+      fields: [
+        { id: 'q1', label: 'Guests', type: 'number', required: true, step: 1, min: 1, max: 500 },
+        { id: 'q2', label: 'Menu', type: 'radio', required: true, chargeBy: 'q1', options: [{ value: 'o1', label: 'Gold', priceDelta: 2650 }] },
+      ],
+      leadCapture: { enabled: true, direct: true, channel: 'both', whatsappNumber: '+12025550123' },
+    };
+    const payload = { name: 'Custom venue', slug: 'custom-venue', source: 'blank', config };
+    await request(app.getHttpServer()).post(base).send(payload).expect(401);
+    const created = await post(base).send(payload).expect(201);
+    const path = base + '/' + created.body.id;
+    config.pricing.baseFee = 150000;
+    const save = () => request(app.getHttpServer()).put(path + '/draft').set('Authorization', auth).set('If-Match', '"1"').send(config);
+    await save().expect(200);
+    await save().expect(409);
+    const inputs = { q1: 300, q2: 'o1' };
+    const preview = await post(path + '/simulate').send({inputs}).expect(200);
+    expect(preview.body.total).toBe(945000);
+    const version = await post(path + '/checkpoints').expect(201);
+    await post(path + '/versions/' + version.body.id + '/approve').expect(200);
+    const release = await post(path + '/publish').set('If-Match', '"2"').send({versionId:version.body.id}).expect(200);
+    const url = '/api/v1/public/widgets/custom-venue';
+    const result = await request(app.getHttpServer()).post(url + '/evaluate').send({inputs}).expect(200);
+    expect(result.body.total).toBe(945000);
+    expect(new URL(result.body.whatsappUrl).searchParams.get('text')).toContain('Menu: Gold');
+    const send = (q2: string) => request(app.getHttpServer()).post(url + '/submissions').set('Idempotency-Key', 'custom-venue-demo-1').send({inputs:{...inputs,q2},versionChecksum:release.body.versionChecksum,name:'Demo Guest',contact:'+12025550124',termsAccepted:true});
+    await send('invalid').expect(400);
+    const receipt = await send('o1').expect(201);
+    expect(prisma.leads.get(receipt.body.submissionId)?.quoteTotal).toBe(945000);
+    const detail = await request(app.getHttpServer()).get('/api/v1/workspaces/' + workspaceId + '/leads/' + receipt.body.submissionId).set('Authorization', auth).expect(200);
+    expect(detail.body.displayAnswers.q2).toBe('Gold');
+    await post(path + '/unpublish').set('If-Match','"3"').expect(200);
+  });
+
   it('publishes reviewed venue rates and stores the same total as the WhatsApp enquiry', async () => {
     const auth = 'Bearer ' + tokenOwner;
     const base = '/api/v1/workspaces/' + workspaceId + '/widgets';

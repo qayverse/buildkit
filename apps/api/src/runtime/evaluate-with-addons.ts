@@ -1,3 +1,5 @@
+import { evaluateManual } from "./manual";
+import type { UniversalWidgetConfig } from "../widgets/universal-widget.schema";
 import type { AddonOfferDto } from "../common/contracts";
 import { addMoney, roundDecimal } from "../rules/decimal";
 import {
@@ -76,7 +78,10 @@ export function evaluateWithAddons(params: {
       ),
     };
   }
-  const baseEval = evaluateWidgetRules(rulesConfig, params.inputs);
+  const config = params.config as UniversalWidgetConfig;
+  const baseEval = config.manual
+    ? evaluateManual({ ...config, manual: config.manual }, params.inputs)
+    : evaluateWidgetRules(rulesConfig, params.inputs);
   if (wedding) {
     baseEval.validationErrors.unshift(...errors);
     for (const line of baseEval.breakdown) {

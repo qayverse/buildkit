@@ -5,12 +5,24 @@ export type Field = {
   required?: boolean;
   defaultValue?: string | number | boolean | string[];
   step?: number;
+  rate?: number;
+  chargeBy?: string;
+  calendar?: true;
   min?: number;
   max?: number;
   options?: { value: string; label: string; priceDelta?: number }[];
 };
 export type Config = Record<string, unknown> & {
   fields: Field[];
+  manual?: {
+    feeLabel: string;
+    decision?: {
+      field: string;
+      minimum: number;
+      above: { label: string; explanation: string };
+      below: { label: string; explanation: string };
+    };
+  };
   currency?: string;
   pricing?: Record<string, unknown>;
   sections?: { id: string; title: string; fieldIds: string[] }[];

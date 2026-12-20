@@ -138,9 +138,13 @@ export class CustomerRuntimeService {
             const answer = input.inputs[field.id] ?? field.defaultValue;
             if (
               answer == null ||
-              (field.type === "text" && field.id !== "date")
+              (field.type === "text" && field.id !== "date" && !field.calendar)
             )
               return [];
+            const display = (v: unknown) =>
+              field.options?.find(
+                (o: { value: string; label: string }) => o.value === v,
+              )?.label ?? String(v);
             return [
               field.label +
                 ": " +
@@ -149,20 +153,21 @@ export class CustomerRuntimeService {
                     ? "Yes"
                     : "No"
                   : Array.isArray(answer)
-                    ? answer.join(", ") || "None"
-                    : String(answer)),
+                    ? answer.map(display).join(", ") || "None"
+                    : display(answer)),
             ];
           })
         : [];
     const message = [
-      "Hello, please quote for " + widget.name,
+      (evaluated.outcome?"Hello, I have a question about ":"Hello, please quote for ") + widget.name,
       ...summary,
       sampleKW ? "Illustrative package: " + sampleKW + " kW" : "",
-      "Estimated total: " +
-        evaluated.currency +
-        " " +
-        evaluated.total.toLocaleString("en-US"),
-      config.wedding
+      evaluated.outcome ??
+        "Estimated total: " +
+          evaluated.currency +
+          " " +
+          evaluated.total.toLocaleString("en-US"),
+      evaluated.outcome?"Please let me know the next steps.":config.wedding
         ? "Please confirm availability, taxes and final charges."
         : "Please confirm the final price.",
     ]

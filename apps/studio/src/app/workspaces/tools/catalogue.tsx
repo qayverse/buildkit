@@ -1,11 +1,12 @@
 "use client";
+import { ManualStart } from "../builder/manual";
 import { UnitStarter } from "./unit-starter";
 import { ConnectedAssistant } from "../resources/assistant";
 import Link from "next/link";
 import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, reason } from "../../onboarding/store";
+import { api, reason, Failure } from "../../onboarding/store";
 import {
   Star,
   Search,
@@ -122,8 +123,10 @@ export function Catalogue({
 }) {
   const params = useSearchParams();
   const creating = useRef(false);
+  const requestSlug = useRef("");
+  const [manualError, manualWarn] = useState("");
   const preview = useRef<HTMLDialogElement>(null);
-  const [start, setStart] = useState<"unit" | "assist" | "">("");
+  const [start, setStart] = useState<"manual" | "unit" | "assist" | "">("");
   const [items, set] = useState<Template[]>([]),
     [loading, setLoading] = useState(true),
     [attempt, retry] = useState(0),
@@ -185,6 +188,9 @@ export function Catalogue({
   ) {
     if (busy || !editable || creating.current) return;
     creating.current = true;
+    manualWarn("");
+    if (config?.manual && !requestSlug.current)
+      requestSlug.current = "tool-" + crypto.randomUUID();
     wait(true);
     warn("");
     try {
@@ -197,13 +203,32 @@ export function Catalogue({
           templateVersion: template?.version,
           name: name ?? template?.title ?? "Untitled tool",
           config,
-          slug: "tool-" + crypto.randomUUID(),
+          slug: config?.manual
+            ? requestSlug.current
+            : "tool-" + crypto.randomUUID(),
         },
       );
       onCreated(created.id);
     } catch (e) {
+      if (config?.manual) {
+        // A slow response can arrive after the draft has already been committed.
+        if (!(e instanceof Failure) || e.status >= 500 || e.status === 409) {
+          const recent = await api<{ items: { id: string; slug: string }[] }>(
+            "/" + workspace + "/widgets?limit=50&sort=updated_desc",
+          ).catch(() => null);
+          const found = recent?.items.find(
+            (item) => item.slug === requestSlug.current,
+          );
+          if (found) {
+            onCreated(found.id);
+            return;
+          }
+          manualWarn(
+            "We couldn't confirm the save. Your questions are still here. Check My tools or retry with the same draft.",
+          );
+        } else manualWarn(reason(e));
+      } else warn(reason(e));
       creating.current = false;
-      warn(reason(e));
     } finally {
       wait(false);
     }
@@ -250,6 +275,20 @@ export function Catalogue({
     setIndustry("All");
     onlySaved(false);
   }
+  if (start === "manual" && editable)
+    return (
+      <ManualStart
+        busy={busy}
+        save={(name, c) => create(undefined, name, c)}
+        error={manualError}
+        cancel={() => {
+          requestSlug.current = "";
+          manualWarn("");
+          warn("");
+          setStart("");
+        }}
+      />
+    );
   return (
     <section className="template-browser">
       <div className="lib-head">
@@ -269,10 +308,20 @@ export function Catalogue({
           )}
           <Button
             disabled={busy || !editable}
+            onClick={() => {
+              warn("");
+              setStart("manual");
+            }}
+          >
+            <Plus size={17} aria-hidden /> Start from scratch
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy || !editable}
             aria-expanded={start === "unit"}
             onClick={() => setStart(start === "unit" ? "" : "unit")}
           >
-            <Plus size={17} aria-hidden /> Start from scratch
+            <Plus size={17} aria-hidden /> Quick unit price
           </Button>
         </div>
       </div>

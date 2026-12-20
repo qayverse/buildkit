@@ -40,6 +40,7 @@ type Lead = {
   notes?: { id: string; body: string; createdAt: string }[];
   whatsappUrl?: string | null;
   inputs?: Record<string, unknown>;
+  displayAnswers?: Record<string, string>;
 };
 type Count = {
   _count: { _all: number };
@@ -802,9 +803,11 @@ function LeadDetails({
                   : key}
               </dt>
               <dd>
-                {typeof value === "object"
-                  ? JSON.stringify(value)
-                  : String(value)}
+                {Object.hasOwn(lead.displayAnswers ?? {}, key)
+                  ? lead.displayAnswers?.[key]
+                  : typeof value === "object"
+                    ? JSON.stringify(value)
+                    : String(value)}
               </dd>
             </div>
           ))}

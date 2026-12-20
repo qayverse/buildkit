@@ -115,6 +115,8 @@ export class CrmService {
       config && typeof config === "object" && !Array.isArray(config)
         ? config.fields
         : null;
+    const displayAnswers: Record<string, string> = Object.create(null);
+    const answers = lead.inputs;
     const answerLabels: Record<string, string> = Object.create(null);
     if (Array.isArray(fields))
       for (const field of fields) {
@@ -124,13 +126,38 @@ export class CrmService {
           !Array.isArray(field) &&
           typeof field.id === "string" &&
           typeof field.label === "string"
-        )
+        ) {
           answerLabels[field.id] = field.label;
+          if (
+            !Array.isArray(field.options) ||
+            !answers ||
+            typeof answers !== "object" ||
+            Array.isArray(answers) ||
+            !Object.hasOwn(answers, field.id)
+          )
+            continue;
+          const labels = new Map<string, string>();
+          for (const item of field.options)
+            if (
+              item &&
+              typeof item === "object" &&
+              !Array.isArray(item) &&
+              typeof item.value === "string" &&
+              typeof item.label === "string"
+            )
+              labels.set(item.value, item.label);
+          const value = answers[field.id];
+          displayAnswers[field.id] =
+            (Array.isArray(value) ? value : [value])
+              .map((answer) => labels.get(String(answer)) ?? String(answer))
+              .join(", ") || "None";
+        }
       }
     return {
       ...lead,
       versionNumber: snapshot?.versionNumber ?? null,
       answerLabels,
+      displayAnswers,
       customerNote: lead.notes,
       notes,
       whatsappUrl,

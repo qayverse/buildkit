@@ -1,4 +1,5 @@
 "use client";
+import { ManualEditor, manualProblem } from "./manual";
 import { PriceEditor, simplePrice } from "./price-editor";
 import type { Config, Field } from "./page-types";
 import { useUnsavedDraft } from "./unsaved";
@@ -42,7 +43,11 @@ function LeadCaptureSettings({
   const enabled = value.enabled !== false;
   const channel = String(value.channel ?? "inbox");
   const update = (patch: Record<string, unknown>) =>
-    onChange({ ...value, ...patch });
+    onChange({
+      ...value,
+      ...patch,
+      ...(patch.channel === "inbox" ? { whatsappNumber: null } : {}),
+    });
   return (
     <section className="lead-settings">
       <h3>Lead capture</h3>
@@ -101,6 +106,7 @@ function LeadCaptureSettings({
                   Business WhatsApp number with country code
                   <input
                     type="tel"
+                    maxLength={24}
                     disabled={disabled}
                     placeholder="+92..."
                     value={String(value.whatsappNumber ?? "")}
@@ -185,7 +191,7 @@ function Builder({ access }: { access: Access }) {
   const [conflict, setConflict] = useState(false);
   const [selected, select] = useState("");
   const [section, setTab] = useState("");
-  const simple = !!draft && simplePrice(draft);
+  const simple = !!draft && !draft.manual && simplePrice(draft);
   const tab =
     section === "Prices" && !simple
       ? "Fields"
@@ -215,6 +221,9 @@ function Builder({ access }: { access: Access }) {
       setDraft(value.config);
       setSaved(JSON.stringify(value.config));
       setConflict(false);
+      show("");
+      setValues({});
+      setPreviewError("");
       warn("");
       remember([]);
       forward([]);
@@ -242,6 +251,8 @@ function Builder({ access }: { access: Access }) {
           setDetail(value);
           select(value.config.fields[0]?.id ?? "");
           setDraft(value.config);
+          show("");
+          setValues({});
           setSaved(JSON.stringify(value.config));
         }
       })
@@ -279,11 +290,14 @@ function Builder({ access }: { access: Access }) {
       });
     return () => controller.abort();
   }, [path, tab, canRemove]);
+  const issue = draft ? manualProblem(draft) : "";
   const invalidPrice =
-    simple &&
-    [draft?.pricing?.unitRate, draft?.pricing?.baseFee].some(
-      (rate) => typeof rate !== "number" || !Number.isFinite(rate) || rate < 0,
-    );
+    !!issue ||
+    (simple &&
+      [draft?.pricing?.unitRate, draft?.pricing?.baseFee].some(
+        (rate) =>
+          typeof rate !== "number" || !Number.isFinite(rate) || rate < 0,
+      ));
   const dirty = !!draft && JSON.stringify(draft) !== saved;
   useWorkspaceRefresh(() => {
     if (busy || inFlight.current || dirty) {
@@ -396,6 +410,7 @@ function Builder({ access }: { access: Access }) {
     if (!access.editTools || !draft) return;
     remember([...past.slice(-39), draft]);
     forward([]);
+    if (next.manual && next.fields !== draft.fields) setValues({});
     setDraft(next);
     tell("");
     warn("");
@@ -562,7 +577,8 @@ function Builder({ access }: { access: Access }) {
       )}
       {invalidPrice && (
         <p role="alert">
-          Enter a price and fixed fee of zero or more before saving.
+          {issue ||
+            "Enter a price and fixed fee of zero or more before saving."}
         </p>
       )}
       <p role="status">
@@ -607,7 +623,7 @@ function Builder({ access }: { access: Access }) {
             ...(simple ? ["Prices"] : []),
             "Fields",
             "Appearance",
-            "Rules",
+            ...(draft.manual ? [] : ["Rules"]),
             "Versions",
             "Live preview",
           ]}
@@ -622,6 +638,9 @@ function Builder({ access }: { access: Access }) {
           disabled={!access.editTools || !past.length || busy || conflict}
           onClick={() => {
             forward([draft, ...future].slice(0, 40));
+            show("");
+            setValues({});
+            setPreviewError("");
             setDraft(past[past.length - 1]);
             remember(past.slice(0, -1));
             warn("");
@@ -634,6 +653,9 @@ function Builder({ access }: { access: Access }) {
           disabled={!access.editTools || !future.length || busy || conflict}
           onClick={() => {
             remember([...past, draft]);
+            show("");
+            setValues({});
+            setPreviewError("");
             setDraft(future[0]);
             forward(future.slice(1));
             warn("");
@@ -726,7 +748,14 @@ function Builder({ access }: { access: Access }) {
           </fieldset>
         </section>
       )}
-      {tab === "Fields" && (
+      {tab === "Fields" && draft.manual && (
+        <ManualEditor
+          draft={draft}
+          edit={edit}
+          disabled={busy || conflict || !access.editTools}
+        />
+      )}
+      {tab === "Fields" && !draft.manual && (
         <div className="lib-grid lib-builder-grid">
           <section className="panel lib-card">
             <h2>Questions</h2>
@@ -920,17 +949,21 @@ function Builder({ access }: { access: Access }) {
       {tab === "Appearance" && (
         <section className="panel lib-card">
           <h2>Appearance</h2>
-          <label>
-            Currency
-            <input
-              disabled={!access.editTools}
-              maxLength={3}
-              value={draft.currency ?? "USD"}
-              onChange={(e) =>
-                edit({ ...draft, currency: e.target.value.toUpperCase() })
-              }
-            />
-          </label>
+          {!draft.manual && (
+            <>
+              <label>
+                Currency
+                <input
+                  disabled={!access.editTools}
+                  maxLength={3}
+                  value={draft.currency ?? "USD"}
+                  onChange={(e) =>
+                    edit({ ...draft, currency: e.target.value.toUpperCase() })
+                  }
+                />
+              </label>
+            </>
+          )}{" "}
           <BrandSettings
             disabled={!access.editTools}
             branding={draft.branding ?? {}}
@@ -938,17 +971,20 @@ function Builder({ access }: { access: Access }) {
             workspace={path.split("/")[1]}
             change={(branding) => edit({ ...draft, branding })}
           />
-          <SchemaSection
-            disabled={!access.editTools}
-            label="Result content"
-            name="results"
-            value={draft.results ?? {}}
-            change={(results) =>
-              edit({ ...draft, results: results as Config["results"] })
-            }
-          />
+          {!draft.manual && (
+            <SchemaSection
+              disabled={!access.editTools}
+              label="Result content"
+              name="results"
+              value={draft.results ?? {}}
+              change={(results) =>
+                edit({ ...draft, results: results as Config["results"] })
+              }
+            />
+          )}
           <LeadCaptureSettings
             wedding={
+              !!draft.manual ||
               draft.wedding === true ||
               detail.templateId === "event-budget" ||
               detail.templateId === "solar-package-demo"
@@ -1049,25 +1085,35 @@ function Builder({ access }: { access: Access }) {
               warn("");
               try {
                 if (simulating) return;
+                if (issue) {
+                  setPreviewError(issue);
+                  return;
+                }
                 setPreviewError("");
                 setSimulating(true);
                 show("");
                 const inputs = Object.fromEntries(
-                  draft.fields.map((f) => [
-                    f.id,
-                    ["number", "range"].includes(f.type)
-                      ? Number(values[f.id] ?? f.defaultValue ?? 0)
-                      : f.type === "boolean"
-                        ? (values[f.id] ?? String(f.defaultValue)) === "true"
-                        : f.type === "multi_select"
-                          ? (values[f.id] ?? String(f.defaultValue ?? ""))
-                              .split(",")
-                              .filter(Boolean)
-                          : (values[f.id] ?? f.defaultValue ?? ""),
-                  ]),
+                  draft.fields
+                    .filter(
+                      (f) =>
+                        !draft.manual || f.type !== "number" || !!values[f.id],
+                    )
+                    .map((f) => [
+                      f.id,
+                      ["number", "range"].includes(f.type)
+                        ? Number(values[f.id] ?? f.defaultValue ?? 0)
+                        : f.type === "boolean"
+                          ? (values[f.id] ?? String(f.defaultValue)) === "true"
+                          : f.type === "multi_select"
+                            ? (values[f.id] ?? String(f.defaultValue ?? ""))
+                                .split(",")
+                                .filter(Boolean)
+                            : (values[f.id] ?? f.defaultValue ?? ""),
+                    ]),
                 );
                 const value = await api<{
                   total: number;
+                  breakdown?: { label: string; amount: number }[];
                   derivedValues?: { sampleKW?: number };
                   currency: string;
                   validationErrors: { message: string }[];
@@ -1102,7 +1148,20 @@ function Builder({ access }: { access: Access }) {
                           maximumFractionDigits: Number(
                             draft.pricing?.decimals ?? 2,
                           ),
-                        }).format(value.total),
+                        }).format(value.total) +
+                        (draft.manual &&
+                        draft.results?.showBreakdown &&
+                        value.breakdown?.length
+                          ? " · " +
+                            value.breakdown
+                              .map(
+                                (line) =>
+                                  line.label +
+                                  " = " +
+                                  line.amount.toLocaleString("en-US"),
+                              )
+                              .join(" · ")
+                          : ""),
                 );
               } catch (e) {
                 setPreviewError(reason(e));
@@ -1196,7 +1255,7 @@ function Builder({ access }: { access: Access }) {
                     <input
                       required={f.required}
                       type={
-                        draft.wedding && f.id === "date"
+                        f.calendar || (draft.wedding && f.id === "date")
                           ? "date"
                           : ["number", "range"].includes(f.type)
                             ? "number"
@@ -1246,7 +1305,11 @@ function Builder({ access }: { access: Access }) {
                 color: "white",
               }}
             >
-              {simulating ? "Calculating…" : "Calculate estimate"}
+              {simulating
+                ? "Calculating…"
+                : draft.results?.kind
+                  ? "Show my result"
+                  : "Calculate estimate"}
             </button>
           </form>
           {result && (
