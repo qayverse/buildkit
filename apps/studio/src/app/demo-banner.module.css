@@ -1,0 +1,32 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px clamp(12px, 2vw, 28px);
+  background: linear-gradient(110deg, #302463, #4932a2);
+  color: white;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.notice > svg { flex: none; color: #ffdc88; }
+.notice strong { color: inherit; }
+.notice button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+.notice button:is(:hover, :focus-visible) { background: #ffffff26; }
+.notice button:focus-visible { outline: 2px solid white; }
+@media (max-width: 600px) {
+  .notice { font-size: 13px; padding-block: 10px; gap: 8px; }
+  .notice strong { display: block; }
+  .notice > svg { display: none; }
+}

@@ -274,7 +274,7 @@ function Builder({ access }: { access: Access }) {
     )
       return;
     const controller = new AbortController();
-    api<{ planTier: string; brandingRemoval?: boolean }>(
+    api<{ demo?: boolean; planTier: string; brandingRemoval?: boolean }>(
       "/" + path.split("/")[1] + "/usage",
       "GET",
       undefined,
@@ -284,7 +284,7 @@ function Builder({ access }: { access: Access }) {
       .then((data) => {
         if (!controller.signal.aborted)
           setCanRemove(
-            ["business", "agency", "white_label"].includes(data.planTier) &&
+            (data.demo || ["business", "agency", "white_label"].includes(data.planTier)) &&
               data.brandingRemoval !== false,
           );
       })

@@ -1,4 +1,5 @@
 "use client";
+import { DemoBanner } from "../demo-banner";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AccountMenu } from "../account/account";
@@ -109,14 +110,14 @@ export default function Workspaces() {
         }
       } else {
         const result = await api<{
-          creationQuota?: CreationQuota;
+          creationQuota?: CreationQuota | null;
           items: Workspace[];
           nextCursor: string | null;
         }>(
           "?limit=25" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
         );
         if (active) {
-          setQuota(result.creationQuota);
+          setQuota(result.creationQuota ?? undefined);
           set(result.items.filter((w) => w.status === "active" && isId(w.id)));
           setNextCursor(result.nextCursor);
         }
@@ -179,6 +180,7 @@ export default function Workspaces() {
         />
         <AccountMenu />
       </div>
+      <DemoBanner />
       <div className="directory-main">
         <h1>{workspace ? "Workspace dashboard" : "Your workspaces"}</h1>
         {error && (

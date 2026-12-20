@@ -1,4 +1,5 @@
 "use client";
+import { DemoBanner } from "../demo-banner";
 import Link from "next/link";
 import { WorkspaceActions, ActivityEntry } from "./workspace-actions";
 import { useEffect, useRef, useState } from "react";
@@ -237,6 +238,7 @@ export function Dashboard({
             }
           />
         </header>
+        <DemoBanner />
         <main id="main">
           {section === "Overview" && (
             <section className="db-hero">
@@ -692,7 +694,7 @@ function Usage({
         <Loader label="Loading usage" />
       ) : (
         <>
-          <p>Current plan: {usage.data.planTier}</p>
+          <p>{usage.data.demo ? "Free demo access" : "Current plan: " + usage.data.planTier}</p>
           <dl className="db-usage">
             {[
               ["Tools", usage.data.widgets],

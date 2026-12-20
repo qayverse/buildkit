@@ -198,6 +198,26 @@ function BillingPageBody() {
       if (!controller.signal.aborted) work(false);
     }
   }
+  if (data?.demo && (data.subscribedPlanId ?? data.planId) === "free")
+    return (
+      <main className="billing billing-page">
+        <header className="billing-head">
+          <div>
+            <h1>Free demo access</h1>
+            <p>Everyone can create, publish and test unlimited tools during the demo. No payment is required.</p>
+          </div>
+        </header>
+        <section className="bill-card">
+          <h2>Workspace usage</h2>
+          {data.usage.map((item) => (
+            <div className="bill-row" key={item.label}>
+              <strong>{item.label}</strong>
+              <span>{item.used.toLocaleString()} / {item.limit ?? "Unlimited"}</span>
+            </div>
+          ))}
+        </section>
+      </main>
+    );
   const current = data?.plans.find((plan) => plan.id === data.planId);
   const standardPlans =
     data?.plans.filter((plan) => plan.id !== "white_label") ?? [];

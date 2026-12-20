@@ -422,6 +422,7 @@ export interface UsageQuotaDto {
 }
 
 export interface WorkspaceUsageSummaryDto {
+  demo?: boolean;
   brandingRemoval?: boolean;
   planTier: PlanTier;
   published: UsageQuotaDto;

@@ -424,6 +424,7 @@ export class DashboardService {
 
     return {
       planTier,
+      demo: access.demo,
       brandingRemoval: access.limits.brandingRemoval,
       published: {
         used: publishedCount,

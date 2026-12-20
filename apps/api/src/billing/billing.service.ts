@@ -1,3 +1,4 @@
+import { requirePayments } from "./demo";
 import { workspaceLimits } from "./workspace-quota";
 import { PolarAdapter, billingMode, verifyPolar } from "./polar.adapter";
 import {
@@ -176,6 +177,7 @@ export class BillingService {
             ? "canceling"
             : "active";
     return {
+      demo: access.demo,
       planId: access.planId,
       subscribedPlanId: current.planId,
       status,
@@ -245,6 +247,7 @@ export class BillingService {
     key: string,
     header: string | undefined,
   ) {
+    if (input.action !== "cancel") await this.prisma.$transaction(requirePayments);
     if (
       input.planId === "white_label" &&
       ["checkout", "downgrade"].includes(input.action)
@@ -354,6 +357,7 @@ export class BillingService {
   }
   async session(tenant: TenantContext, id: string) {
     requireLocalBilling();
+    await this.prisma.$transaction(requirePayments);
     const row = await this.prisma.billingOperation.findFirst({
       where: { id, workspaceId: tenant.workspaceId },
     });
@@ -381,6 +385,7 @@ export class BillingService {
     outcome: "success" | "failure" | "cancel" | "advance-period",
   ) {
     requireLocalBilling();
+    await this.prisma.$transaction(requirePayments);
     return this.prisma.$transaction(async (tx) => {
       await tx.workspace.updateMany({
         where: { id: tenant.workspaceId },

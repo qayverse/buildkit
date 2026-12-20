@@ -190,7 +190,7 @@ export class WorkspacesService {
       // Serialize simultaneous creation attempts for the same owner.
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(28417,hashtext(${userId}))`;
       const quota = await workspaceQuota(tx, userId);
-      if (quota.used >= quota.limit)
+      if (quota && quota.used >= quota.limit)
         throw new ConflictException({
           code: "WORKSPACE_LIMIT_REACHED",
           message: "Your account has reached its workspace limit.",

@@ -1,4 +1,5 @@
 "use client";
+import { DemoBanner } from "./demo-banner";
 import { useRef } from "react";
 import { resizeRail, railSizes } from "./workspaces/rail-state";
 import { AccountMenu } from "./account/account";
@@ -246,6 +247,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onRefresh={refreshWorkspace}
           />
         </div>
+        <DemoBanner />
         <div
           key={
             workspace +

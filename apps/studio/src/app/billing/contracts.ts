@@ -16,6 +16,7 @@ export type Invoice = {
   url?: string;
 };
 export type Billing = {
+  demo?: boolean;
   planId: string;
   status: "active" | "past_due" | "canceling" | "free";
   interval: "monthly" | "yearly";

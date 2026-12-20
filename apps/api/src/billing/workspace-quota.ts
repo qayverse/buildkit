@@ -1,3 +1,4 @@
+import { demoMode } from "./demo";
 import type { Prisma } from "@prisma/client";
 import { Tier } from "./contracts";
 
@@ -14,6 +15,7 @@ export async function workspaceQuota(
   tx: Prisma.TransactionClient,
   userId: string,
 ) {
+  if (await demoMode(tx)) return null;
   const groups = await tx.$queryRaw<
     { planId: string | null; count: number; workspaceId: string }[]
   >`

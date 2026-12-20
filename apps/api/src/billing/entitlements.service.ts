@@ -37,18 +37,33 @@ export class EntitlementsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
   async read(workspaceId: string) {
     const rows = await this.prisma.$transaction((tx) =>
-      tx.$queryRaw<{ planId: string; limits: unknown; fixture: boolean }[]>(
-        Prisma.sql`SELECT * FROM buildkit_private.entitlements(${workspaceId}::uuid)`,
+      tx.$queryRaw<{ planId: string; limits: unknown; fixture: boolean; demo: boolean }[]>(
+        Prisma.sql`SELECT *, buildkit_private.demo_mode() AS demo FROM buildkit_private.entitlements(${workspaceId}::uuid)`,
       ),
     );
     const record = rows[0];
-    if (!record || (record.fixture && process.env.NODE_ENV === "production"))
+    if (!record || (!record.demo && record.fixture && process.env.NODE_ENV === "production"))
       throw new ServiceUnavailableException(
         "Approved billing plan configuration is required",
       );
     const planId = Tier.parse(record.planId);
+    if (record.demo)
+      return {
+        demo: true,
+        planId,
+        limits: {
+          widgets: null,
+          published: null,
+          aiCredits: null,
+          leads: null,
+          seats: 50, // Team membership has a separate platform safety ceiling.
+          brandingRemoval: true,
+        },
+        ...monthlyWindow(),
+      };
     const limits = Limits.parse(record.limits);
     return {
+      demo: false,
       planId,
       limits: {
         ...limits,
