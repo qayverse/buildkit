@@ -29,7 +29,7 @@
   text-decoration: none;
 }
 .lib > nav a:hover {
-  background: #eef0f4;
+  background: var(--surface-2);
   color: var(--ink);
 }
 .lib-head {
@@ -193,7 +193,7 @@
   outline-offset: 2px;
 }
 .lib button[aria-pressed="true"] {
-  background: #efeaff;
+  background: var(--soft);
   color: var(--purple);
   border-color: #c9bdf5;
 }
@@ -355,7 +355,7 @@
   text-decoration: none;
 }
 .tool-create-card:is(:hover, :focus-visible) .tool-create-icon {
-  background: var(--purple);
+  background: var(--action);
   color: white;
 }
 .tools-page {
@@ -396,7 +396,7 @@
   height: 48px;
   display: grid;
   place-items: center;
-  background: #efeaff;
+  background: var(--soft);
   color: var(--purple);
   border-radius: 14px;
 }
@@ -429,9 +429,9 @@
   justify-content: space-between;
   align-items: center;
   padding: 11px 14px;
-  border: 1px solid #ded4fa;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #f5f1ff;
+  background: var(--soft);
   text-decoration: none;
   font-size: 13px;
 }
@@ -683,15 +683,15 @@
   cursor: pointer;
 }
 .tool-quick button[data-action="delete"] {
-  color: #b42338;
+  color: var(--danger);
 }
 .tool-quick button:enabled:hover {
   background: var(--soft);
   color: var(--purple);
 }
 .tool-quick button[data-action="delete"]:enabled:hover {
-  background: #fff0f2;
-  color: #a3152e;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 .tool-quick button:focus-visible {
   outline: 2px solid var(--purple);
@@ -704,7 +704,7 @@
 .tool-quick [role="alert"] {
   flex-basis: 100%;
   font-size: 13px;
-  color: #a3152e;
+  color: var(--danger);
 }
 .tool-management .tool-quick {
   border: 0;
@@ -717,8 +717,8 @@
   min-height: 40px;
 }
 .tool-management .tool-quick button[data-action="delete"] {
-  background: #fff6f7;
-  border-color: #ffdce2;
+  background: var(--danger-bg);
+  border-color: var(--danger);
 }
 @media (max-width: 480px) {
   .tool-management form {
@@ -820,7 +820,7 @@
   padding: 9px;
 }
 .tools-page .tool-card-actions .tool-edit-action {
-  background: var(--purple);
+  background: var(--action);
   color: white;
   border-color: transparent;
 }
@@ -874,7 +874,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px 18px;
-  background: var(--purple);
+  background: var(--action);
   color: white;
   border-radius: 10px;
   font-weight: 600;
@@ -926,7 +926,7 @@
 }
 .tools-page .tool-card .tool-live-link {
   color: var(--ink);
-  background: white;
+  background: var(--surface);
 }
 .tools-page .tool-card :is(button:enabled, a):hover {
   box-shadow: 0 3px 9px #24195212;

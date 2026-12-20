@@ -308,3 +308,18 @@
     url(/horizon.svg) right bottom/auto 85% no-repeat,
     var(--soft);
 }
+
+:root[data-appearance="dark"] .manual-hero {
+  background:
+    linear-gradient(100deg, var(--soft) 28%, #211a3b99),
+    url(/horizon.svg) right bottom / auto 85% no-repeat,
+    var(--soft);
+}
+:root[data-appearance="dark"] .manual-topic[data-group="1"] i {
+  background: var(--success-bg);
+  color: var(--success);
+}
+:root[data-appearance="dark"] .manual-topic[data-group="2"] i {
+  background: var(--info-bg);
+  color: var(--info);
+}

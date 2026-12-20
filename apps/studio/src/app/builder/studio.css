@@ -18,7 +18,7 @@
 }
 .vb-canvas {
   min-height: 300px;
-  background: linear-gradient(155deg, #faf9ff, white);
+  background: linear-gradient(155deg, var(--soft), var(--surface));
 }
 .vb-row {
   display: flex;
@@ -27,7 +27,7 @@
   border-radius: 10px;
   padding: 10px;
   margin: 12px 0;
-  background: white;
+  background: var(--surface);
 }
 .vb-row button:first-child {
   flex: 1;
@@ -425,7 +425,7 @@
   height: 48px;
   min-height: 48px;
   padding: 3px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
   cursor: pointer;

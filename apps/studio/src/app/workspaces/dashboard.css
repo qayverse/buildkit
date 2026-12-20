@@ -109,7 +109,7 @@
   border-radius: 6px 6px 0 0;
 }
 .db-bars button:is(:hover, [aria-pressed="true"]) div {
-  background: var(--purple);
+  background: var(--action);
 }
 .db-axis {
   display: flex;
@@ -172,7 +172,7 @@
   top: -3px;
   border-radius: 20px;
   color: white;
-  background: var(--purple);
+  background: var(--action);
   font-size: 11px;
   min-width: 16px;
   text-align: center;
@@ -793,7 +793,7 @@
   justify-content: space-between;
   padding: 13px 16px;
   border-radius: 10px;
-  background: var(--purple);
+  background: var(--action);
   color: white;
   font-size: 13px;
   font-weight: 600;
@@ -1173,4 +1173,49 @@
   .ob-top.workspace-topbar .workspace-actions {
     margin-inline-start: auto;
   }
+}
+
+:root[data-appearance="dark"] .db-shell .db-hero {
+  background: linear-gradient(110deg, #201c38, #31255a);
+}
+:root[data-appearance="dark"] .db-hero::after {
+  opacity: 0.58;
+  mask-image: linear-gradient(to right, transparent 42%, black 90%);
+}
+@media (max-width: 800px) {
+  :root[data-appearance="dark"] .db-hero::after {
+    opacity: 0.16;
+  }
+}
+:root[data-appearance="dark"]
+  :is(
+    .db-tools-table th,
+    .db-suggestion,
+    .db-cards button:is(:hover, [aria-pressed="true"])
+  ) {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+:root[data-appearance="dark"] .db-shell :is(.db-stat-icon, .db-tool-icon) {
+  background: var(--soft);
+  color: var(--purple);
+}
+:root[data-appearance="dark"]
+  .db-shell
+  :is(.db-icon-users, .db-tool-tone-2, .event-icon[data-kind="Leads"]) {
+  background: var(--success-bg);
+  color: var(--success);
+}
+:root[data-appearance="dark"]
+  .db-shell
+  :is(.db-icon-spark, .db-tool-tone-3, .event-icon[data-kind="Tools"]) {
+  background: var(--info-bg);
+  color: var(--info);
+}
+:root[data-appearance="dark"] .db-shell .db-tool-tone-1 {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.db-shell .db-stat-label .db-stat-icon svg {
+  color: inherit;
 }
