@@ -532,7 +532,7 @@ export function Catalogue({
               </Button>
             </form>
             <output aria-live="polite">
-              {busy && !result && !creating.current && "Calculating…"}
+              {busy && !result && "Calculating…"}
               {result && (
                 <>
                   <small>Sample result</small>

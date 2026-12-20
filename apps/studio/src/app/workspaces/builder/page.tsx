@@ -1,4 +1,6 @@
 "use client";
+import { PriceEditor, simplePrice } from "./price-editor";
+import type { Config, Field } from "./page-types";
 import { useUnsavedDraft } from "./unsaved";
 import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
@@ -23,16 +25,6 @@ import { api, isId, reason, Failure } from "../../onboarding/store";
 import "../../library/library.css";
 import "../../builder/studio.css";
 
-type Field = {
-  id: string;
-  label: string;
-  type: string;
-  required?: boolean;
-  defaultValue?: string | number | boolean | string[];
-  min?: number;
-  max?: number;
-  options?: { value: string; label: string; priceDelta?: number }[];
-};
 function LeadCaptureSettings({
   workspace,
   value,
@@ -125,15 +117,6 @@ function LeadCaptureSettings({
     </section>
   );
 }
-type Config = Record<string, unknown> & {
-  fields: Field[];
-  currency?: string;
-  pricing?: Record<string, unknown>;
-  sections?: { id: string; title: string; fieldIds: string[] }[];
-  branding?: Record<string, unknown>;
-  results?: Record<string, unknown>;
-  leadCapture?: Record<string, unknown>;
-};
 type Detail = {
   id: string;
   name: string;
@@ -156,7 +139,12 @@ function Builder({ access }: { access: Access }) {
   const [busy, wait] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [selected, select] = useState("");
-  const [tab, setTab] = useState("Fields");
+  const [section, setTab] = useState("");
+  const simple = !!draft && simplePrice(draft);
+  const tab =
+    section === "Prices" && !simple
+      ? "Fields"
+      : section || (simple ? "Prices" : "Fields");
   const [canRemove, setCanRemove] = useState<boolean>();
   const [simulating, setSimulating] = useState(false);
   const [device, setDevice] = useState("Desktop");
@@ -244,6 +232,11 @@ function Builder({ access }: { access: Access }) {
       });
     return () => controller.abort();
   }, [path, tab, canRemove]);
+  const invalidPrice =
+    simple &&
+    [draft?.pricing?.unitRate, draft?.pricing?.baseFee].some(
+      (rate) => typeof rate !== "number" || !Number.isFinite(rate) || rate < 0,
+    );
   const dirty = !!draft && JSON.stringify(draft) !== saved;
   useWorkspaceRefresh(() => {
     if (busy || inFlight.current || dirty) {
@@ -258,6 +251,7 @@ function Builder({ access }: { access: Access }) {
     const config = draft;
     if (
       !dirty ||
+      invalidPrice ||
       busy ||
       !access.editTools ||
       !config ||
@@ -449,7 +443,7 @@ function Builder({ access }: { access: Access }) {
             <Button
               className="draft-save"
               aria-busy={!!saving}
-              disabled={busy || !dirty || conflict}
+              disabled={busy || !dirty || conflict || invalidPrice}
               onClick={() => save()}
             >
               {saving ? (
@@ -484,6 +478,11 @@ function Builder({ access }: { access: Access }) {
         <p>
           Your role has view-only access to this draft. You can inspect settings
           and try the live preview.
+        </p>
+      )}
+      {invalidPrice && (
+        <p role="alert">
+          Enter a price and fixed fee of zero or more before saving.
         </p>
       )}
       <p role="status">
@@ -525,6 +524,7 @@ function Builder({ access }: { access: Access }) {
           label="Editor section"
           value={tab}
           options={[
+            ...(simple ? ["Prices"] : []),
             "Fields",
             "Appearance",
             "Rules",
@@ -533,9 +533,7 @@ function Builder({ access }: { access: Access }) {
           ]}
           onChange={setTab}
         />
-        <button type="button" className="editor-soon" disabled>
-          AI assistant <small>Coming soon</small>
-        </button>
+
         {tab === "Live preview" && (
           <DeviceSwitch device={device} change={setDevice} />
         )}
@@ -564,6 +562,18 @@ function Builder({ access }: { access: Access }) {
           <Redo2 size={16} /> Redo
         </Button>
       </div>
+      {tab === "Prices" && simple && (
+        <PriceEditor
+          draft={draft}
+          path={path}
+          disabled={!access.editTools || busy || conflict}
+          edit={edit}
+          customize={() => {
+            select(draft.fields[0].id);
+            setTab("Fields");
+          }}
+        />
+      )}
       {tab === "Fields" && (
         <div className="lib-grid lib-builder-grid">
           <section className="panel lib-card">
@@ -795,7 +805,13 @@ function Builder({ access }: { access: Access }) {
       )}
       {tab === "Rules" && (
         <section className="panel lib-card">
-          <h2>Pricing & rules</h2>
+          <h2>Advanced rules</h2>
+          {simple && (
+            <p>
+              For a price per unit and fixed fee, use Prices. Changing how the
+              total is calculated can move this tool to advanced editing.
+            </p>
+          )}
           <p>
             Changes are validated by the server before saving. Test boundary
             values in Live preview.
