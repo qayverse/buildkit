@@ -10,3 +10,12 @@ it("calculates examples using the actual prices and customer choices", () => {
   ).toContain("Hall B");
   expect(proposalExample({ fields: [{}] })).toBeNull();
 });
+
+it("uses a future date for a calendar question", () => {
+  const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  expect(
+    proposalExample(
+      findSystemTemplate("wedding-marquee")!.defaultConfig,
+    )?.answers.join(" "),
+  ).toContain(date);
+});

@@ -1,3 +1,7 @@
+import {
+  customerConfig,
+  WidgetLeadCaptureSchema,
+} from "../widgets/universal-widget.schema";
 import { proposalExample } from "./proposal-example";
 import { aiMetering } from "./ai-metering";
 import { EntitlementsService } from "../billing/entitlements.service";
@@ -239,7 +243,7 @@ export class AuthoringService {
       });
     }
 
-    const current = toRecord(widget.config);
+    const current = customerConfig(toRecord(widget.config));
     const creditsUsed = 1;
     const {
       limit,
@@ -258,7 +262,7 @@ export class AuthoringService {
 
     const reviewed = {
       ...proposed.proposedConfig,
-      ...(current.leadCapture ? { leadCapture: current.leadCapture } : {}),
+      leadCapture: current.leadCapture ?? WidgetLeadCaptureSchema.parse({}),
     };
     return {
       example: proposalExample(reviewed),

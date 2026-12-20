@@ -7,6 +7,7 @@ import {
 export function proposalExample(config: Record<string, unknown>) {
   const parsed = UniversalWidgetConfigSchema.safeParse(config);
   if (!parsed.success || !parsed.data.fields.length) return null;
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const entries = parsed.data.fields.map((f) => {
     const first = f.options?.[0]?.value;
     const value =
@@ -19,8 +20,8 @@ export function proposalExample(config: Record<string, unknown>) {
             : []
           : (first ??
             (f.type === "text"
-              ? f.calendar
-                ? "2030-01-01"
+              ? f.calendar || (parsed.data.wedding && f.id === "date")
+                ? tomorrow
                 : "Example"
               : f.min !== undefined && f.min > 0
                 ? f.min
