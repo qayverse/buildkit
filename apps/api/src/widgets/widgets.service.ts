@@ -1,3 +1,4 @@
+import { customerConfig } from "../widgets/universal-widget.schema";
 import { buildDistribution, toOriginList } from "../publishing/distribution";
 import {
   assertTemplateAvailable,
@@ -115,7 +116,7 @@ export class WidgetsService {
       templateId: row.templateId,
       templateVersion: row.templateVersion,
       status: row.status,
-      config: toRecord(row.config),
+      config: customerConfig(toRecord(row.config)),
       revision: row.revision,
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -329,7 +330,7 @@ export class WidgetsService {
         versionNumber: v.versionNumber,
         status: v.status,
         checksum: v.checksum,
-        config: toRecord(v.config),
+        config: customerConfig(toRecord(v.config)),
         createdByUserId: v.createdByUserId,
         createdAt: v.createdAt.toISOString(),
       })),

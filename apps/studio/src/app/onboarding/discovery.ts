@@ -112,6 +112,7 @@ export const empty = {
   brand: "",
   name: "",
   template: -1,
+  solarPricing: "",
   rate: "",
   fee: "0",
   source: "",
@@ -144,6 +145,7 @@ export function rank(s: Setup, remote?: string[]) {
 export function choose(index: number): Partial<Setup> {
   return {
     template: index,
+    solarPricing: "",
     name: templates[index]?.title ?? "",
     rate: "",
     fee: "0",
@@ -187,6 +189,12 @@ export function issue(s: Setup, n = s.step) {
   if (n === 3 && !ids[s.template]) return "Choose a template to continue.";
   if (n === 4 && (!s.name.trim() || !/^#[0-9a-f]{6}$/i.test(s.color)))
     return "Enter a tool name and choose a brand color.";
+  if (
+    (n === 5 || n === 6) &&
+    s.template === 6 &&
+    s.solarPricing !== "bill-and-backup"
+  )
+    return "Confirm both solar rates on the Rates step.";
   if (n === 5) {
     if (s.rows.length && (!Number.isInteger(s.row) || !s.rows[s.row]))
       return "Select a rate to use or remove the rate card.";

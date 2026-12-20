@@ -215,15 +215,19 @@ export function getUniversalWidgetJsonSchema(): Record<string, unknown> {
 
 export type SampleSimulationResult = RulesEvaluationResult;
 
+export function customerConfig(raw: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      ([key]) => !["onboardingAnswers", "whatsappNumber"].includes(key),
+    ),
+  );
+}
+
 export function evaluateSampleWidget(
   rawConfig: Record<string, unknown>,
   inputs: Record<string, unknown>,
 ): SampleSimulationResult {
-  const candidate = Object.fromEntries(
-    Object.entries(rawConfig).filter(
-      ([key]) => !["onboardingAnswers", "whatsappNumber"].includes(key),
-    ),
-  );
+  const candidate = customerConfig(rawConfig);
   const parsed = UniversalWidgetConfigSchema.safeParse(candidate);
   if (!parsed.success)
     throw new RulesEngineError(

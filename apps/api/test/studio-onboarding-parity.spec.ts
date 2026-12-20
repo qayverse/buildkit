@@ -24,6 +24,7 @@ describe("Studio onboarding canonical pricing", () => {
           studio: {
             version: 1,
             template: index,
+            solarPricing: "bill-and-backup",
             rate: index === 4 ? "3" : "2.50",
             fee: "1.25",
             color: "#6143d9",
@@ -34,9 +35,24 @@ describe("Studio onboarding canonical pricing", () => {
       );
       const evaluated = evaluateSampleWidget(
         { ...config, onboardingAnswers: { studio: {} } },
-        { quantity: 100 },
+        index === 6
+          ? { monthlyBill: 35000, backupRequired: true }
+          : { [config.fields[0]!.id]: 100 },
       );
-      if (index === 3)
+      expect(config.fields.map((f) => f.id)).toEqual(
+        [
+          "quantity",
+          "guests",
+          "weightKg",
+          "budget",
+          "items",
+          "quantity",
+          "monthlyBill,backupRequired",
+        ][index]!.split(","),
+      );
+      if (index === 1) expect(config.fields[0]!.min).toBe(10);
+      if (index === 6) expect(evaluated.total).toBe(11.25);
+      else if (index === 3)
         expect(evaluated.decisions.map((d) => d.label)).toContain(
           "Premium option",
         );
@@ -45,6 +61,50 @@ describe("Studio onboarding canonical pricing", () => {
       else expect(evaluated.total).toBe(251.25);
       expect(evaluated.currency).toBe("PKR");
     }
+  });
+  it("preserves the print quote and keeps private setup outside customer pricing", () => {
+    const base = SYSTEM_TEMPLATES.find(
+      (t) => t.id === "printing-quote",
+    )!.defaultConfig;
+    const answers = {
+      studio: {
+        version: 1,
+        template: 0,
+        rate: "0.20",
+        fee: "10",
+        color: "#6143d9",
+      },
+    };
+    const guided = onboardingConfig(
+      "printing-quote",
+      base,
+      answers,
+      "USD",
+      "Flyers",
+    );
+    for (const quantity of [1, 100, 250]) {
+      const result = evaluateSampleWidget(guided, { quantity });
+      expect(result.total).toBe(evaluateSampleWidget(base, { quantity }).total);
+      expect(result.total).toBe(10 + quantity * 0.2);
+    }
+    expect(() =>
+      onboardingConfig(
+        "printing-quote",
+        base,
+        { studio: { ...answers.studio, templateId: "event-budget" } },
+        "USD",
+        "Flyers",
+      ),
+    ).toThrow();
+    expect(() =>
+      onboardingConfig(
+        "solar-estimator",
+        base,
+        { studio: { ...answers.studio, template: 6 } },
+        "USD",
+        "Solar",
+      ),
+    ).toThrow();
   });
   it("rejects malformed prices and mismatched templates instead of defaulting", () => {
     expect(() =>

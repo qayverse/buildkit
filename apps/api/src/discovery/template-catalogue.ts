@@ -69,7 +69,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     version: "1.0.0",
     title: "Solar system estimator",
     description:
-      "Recommend system size and estimate price from electricity bill and backup needs.",
+      "Private example using a sample bill and optional backup. Not for sizing or publication.",
     goal: "quote",
     industryIds: ["solar", "energy", "construction"],
     unit: "kW",
@@ -133,7 +133,8 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     id: "shipping-estimate",
     version: "1.0.0",
     title: "Shipping estimator",
-    description: "Combine weight or distance with a handling fee.",
+    description:
+      "Estimate delivery by weight in kilograms, plus a handling fee.",
     goal: "estimate",
     industryIds: ["logistics", "ecommerce", "retail"],
     unit: "kg",
@@ -162,7 +163,8 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     id: "product-finder",
     version: "1.0.0",
     title: "Product finder",
-    description: "Match a customer budget and preferences to the right option.",
+    description:
+      "Try a budget threshold to compare two options in a private example.",
     goal: "recommend",
     industryIds: ["retail", "ecommerce", "services", "design"],
     unit: "budget",
