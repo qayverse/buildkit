@@ -46,6 +46,22 @@ function TemplateIcon({ item }: { item: Template }) {
 const titleCase = (s: string) =>
   s === "ecommerce" ? "E-commerce" : s.charAt(0).toUpperCase() + s.slice(1);
 const examples: Record<string, [string, string]> = {
+  "vinyl-banner": [
+    "Area rate, minimum area and finishing",
+    "2 × 1.5 m at $18/m² = $54",
+  ],
+  "buffet-trays": [
+    "Servings per tray and delivery fee",
+    "25 guests need 3 trays at $48 = $144",
+  ],
+  "gift-pack": [
+    "Box prices and wrapping per box",
+    "12 standard boxes at $18 = $216",
+  ],
+  "paint-labour": [
+    "Labour per square metre, per coat",
+    "5 × 4 m room, 3 m high, two coats = $324",
+  ],
   "printing-quote": [
     "Your price per copy and setup fee",
     "100 copies × $0.20 + $10 = $30",
