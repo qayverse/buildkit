@@ -13,6 +13,63 @@ const ids = [
   "solar-estimator",
 ];
 describe("Studio onboarding canonical pricing", () => {
+  it.each(ids)(
+    "matches the direct sample after restoring a guided %s session",
+    (id) => {
+      const template = SYSTEM_TEMPLATES.find((item) => item.id === id)!;
+      const prices = [
+        [0.2, 10],
+        [2500, 150000],
+        [5, 3],
+        [100, 0],
+        [10, 0],
+        [20, 0],
+        [150000, 250000],
+      ];
+      const index = ids.indexOf(id);
+      const [rate, fee] = prices[index]!;
+      const answers = {
+        studio: {
+          version: 1,
+          template: index,
+          templateId: id,
+          templateVersion: template.version,
+          solarPricing: "bill-and-backup",
+          rate: String(rate),
+          fee: String(fee),
+          color: "#6143d9",
+        },
+      };
+      const guided = onboardingConfig(
+        id,
+        template.defaultConfig,
+        JSON.parse(JSON.stringify(answers)),
+        template.defaultCurrency,
+        template.title,
+      );
+      expect(guided.fields).toMatchObject(
+        template.defaultConfig.fields as object,
+      );
+      const inputs = Object.fromEntries(
+        guided.fields.map((field) => [field.id, field.defaultValue]),
+      );
+      const direct = evaluateSampleWidget(
+        { ...template.defaultConfig, currency: template.defaultCurrency },
+        inputs,
+      );
+      expect(direct.validationErrors).toEqual([]);
+      expect(evaluateSampleWidget(guided, inputs)).toEqual(direct);
+      expect(() =>
+        onboardingConfig(
+          id,
+          template.defaultConfig,
+          { studio: { ...answers.studio, templateVersion: "0.0.0" } },
+          template.defaultCurrency,
+          template.title,
+        ),
+      ).toThrow();
+    },
+  );
   it("preserves entered rates and thresholds across every Studio template", () => {
     for (const [index, id] of ids.entries()) {
       const template = SYSTEM_TEMPLATES.find((template) => template.id === id)!;
