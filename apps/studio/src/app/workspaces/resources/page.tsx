@@ -1,4 +1,5 @@
 "use client";
+import { FileSpreadsheet, FolderOpen, UploadCloud } from "lucide-react";
 import { useWorkspaceRefresh } from "../refresh";
 import { Dropdown } from "../../dropdown";
 import { useNotice } from "../../feedback";
@@ -49,6 +50,8 @@ export default function ConnectedResources() {
   );
 }
 function ConnectedResourcesContent({ access }: { access: Access }) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [attempt, retry] = useState(0);
   const [workspace, setWorkspace] = useState(""),
     [cards, setCards] = useState<Card[]>([]),
     [job, setJob] = useState<Job>(),
@@ -134,6 +137,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
     load()
       .then(({ result, saved }) => {
         if (active) {
+          warn("");
           setWorkspace(id);
           setCards(result.items);
           if (saved) applyJob(saved);
@@ -148,7 +152,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
       upload.current?.abort();
       toolRequest.current?.abort();
     };
-  }, []);
+  }, [attempt]);
   const jobId = job?.id,
     jobStatus = job?.status;
   useEffect(() => {
@@ -295,24 +299,33 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
       <div className="lib-head">
         <div>
           <small>Business resources</small>
-          <h1>Knowledge that powers your tools</h1>
+          <h1>Prices and rate cards</h1>
           <p>
-            Keep confirmed rates together. Importing a new version never changes
-            live prices.
+            Import your price list, check each rate and choose which draft to
+            update. Live prices stay the same until you publish.
           </p>
         </div>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          {!workspace && (
+            <Button onClick={() => retry((n) => n + 1)}>Retry</Button>
+          )}
+        </p>
+      )}
       {!access.editTools && (
         <p>Your role has view-only access to business resources.</p>
       )}
-      <p role="status">{message}</p>
-      <div className="lib-grid">
+      {message && <p role="status">{message}</p>}
+      <div className="rate-layout">
         <section className="panel lib-card">
-          <h2>Import a rate card</h2>
+          <h2>
+            <FileSpreadsheet aria-hidden /> Import a rate card
+          </h2>
           <p>
-            CSV, Excel or text PDF - 10 MB maximum - Up to 500 rate rows.
-            Scanned PDFs need a text or CSV export.
+            Use a CSV, Excel workbook or PDF with selectable text. Include an
+            item name, unit and price in each row.
           </p>
           {replace && (
             <p>
@@ -323,15 +336,27 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
               </Button>
             </p>
           )}
-          <label>
-            Choose rate card
+          <label className="rate-picker">
+            <UploadCloud aria-hidden /> Choose rate card
             <input
+              ref={fileInput}
+              aria-label="Choose rate card"
               type="file"
               accept=".csv,.pdf,.xlsx"
               disabled={!access.editTools || !workspace || busy}
-              onChange={(e) => start(e.target.files?.[0])}
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = "";
+                if (file) void start(file);
+              }}
             />
           </label>
+          <div className="rate-help">
+            <span>Up to 10 MB · 500 rates</span>
+            <a href="/sample-rates.csv" download>
+              Download sample CSV
+            </a>
+          </div>
           {busy && (
             <>
               <progress
@@ -395,20 +420,41 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
           )}
         </section>
         <section className="panel lib-card">
-          <h2>Rate-card library</h2>
-          {!cards.length && (
-            <p>Your confirmed business rates will appear here.</p>
+          <h2>
+            <FolderOpen aria-hidden /> Rate-card library{" "}
+            {workspace && <small>{cards.length}</small>}
+          </h2>
+          {!workspace && !error && <p role="status">Loading rate cards…</p>}
+          {workspace && !cards.length && (
+            <div className="rate-empty">
+              <strong>No rate cards yet</strong>
+              <p>
+                After you review and confirm your first file, you can compare
+                versions here.
+              </p>
+              <div>
+                <span>Example item</span>
+                <span>Unit</span>
+                <span>Rate</span>
+                <strong>Flyer</strong>
+                <strong>Copy</strong>
+                <strong>0.20</strong>
+              </div>
+            </div>
           )}
           {cards.map((card) => (
             <article key={card.id}>
               <h3>{card.name}</h3>
               <p>
-                Confirmed version {card.currentVersion || "not yet reviewed"}
+                {card.currentVersion
+                  ? "Confirmed version " + card.currentVersion
+                  : "Awaiting review"}
               </p>
               <Button
-                disabled={!access.editTools}
+                disabled={!access.editTools || busy}
                 onClick={() => {
                   setReplace(card.id);
+                  fileInput.current?.focus();
                   tell("Choose a file to add a reviewed version.");
                 }}
               >

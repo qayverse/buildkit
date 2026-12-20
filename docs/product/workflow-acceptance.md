@@ -18,10 +18,28 @@ Use a local test workspace with editing access. For publishing, use a disposable
 | Solar becomes quantity pricing | Look for bill and backup questions. Try the solar package demo with 25,000 and no battery for 5 kW and Rs. 500,000. | The original estimator is for private review. Use the package demo for publication. |
 | Budget treated as a price | Try Product finder with 99 and 100. Expect Essential then Premium. | Check the recommendation rather than a quoted budget. |
 | Preview differs from live | Repeat step 3 against the same saved version and compare line items. | Automated examples do not certify every published configuration. |
-| Complex calculator setup | Use step 2 without editing formulas. | Manual decision tools support a single cutoff. |
-| AI editing | Try Describe your tool with AI when configured. | Draft creation only. Existing-tool AI editing and full follow-up guidance remain incomplete. |
-| Conversion rates | Compare leads per view with submissions per start using the same dates. | Different denominators remain. Do not expect identical percentages. |
-| Library descriptions | Compare sample results with listed examples before using a template. | 13 catalogue entries including variants. The 28 proposed use cases are not all available. |
+| Complex calculator setup | Use step 2 without editing formulas. | Add another result supports up to ten ordered ranges. Check immediately below and at each cutoff. |
+| AI editing | Try Describe your tool with AI when configured. | Open a saved tool → AI assistant. Answer required questions, review the example, try the change and undo it. A real provider requires configuration. Each generation and refinement requires credit consent. |
+| Conversion rates | Compare Submissions per view for the same UTC days with All tools selected. | Both reports count submit events divided by view events. No views yields no ratio. Repeated submissions may exceed 100%. |
+| Library descriptions | Compare sample results with listed examples before using a template. | 37 built-in entries, including the 28 cases below. Retired entries can be hidden. |
+
+## Business examples
+
+Search the library by the identifier below. Try the default answers before creating a private draft. All rates and policies are examples. Verify prices, capacity and exceptions with the business before publishing.
+
+| Industry | First | Second | Third | Fourth |
+| --- | --- | --- | --- | --- |
+| Printing | copy-shop | box-order | vinyl-banner | label-stock |
+| Events | hall-lighting | buffet-trays | venue-finder | booking-notice |
+| Solar | solar-installation | panel-cleaning | service-routing | survey-ready |
+| Logistics | parcel-express | freight-quote | delivery-choice | return-check |
+| Retail | bulk-packing | gift-pack | model-finder | wholesale-order |
+| Services | paint-labour | cleaning-hours | website-package | consultation |
+| Other | workshop | rental | membership | custom-order |
+
+In Business resources, download the sample CSV, upload it, review the single row and confirm. Library only must leave every tool unchanged. For a compatible per-unit draft, select the tool and verify its new version before publishing. A later import does not automatically change that draft.
+
+For an example without a provider, open Describe a tool → Set up prices yourself. Enter a unit price of 0.20, a one-time fee of 10 and try 101 units. Discount after the first 100 to 0.15. Expect 25.15 for the entire order at the lower rate or 30.15 for just the extra units. Choose one before saving.
 
 ## Release checks still needed
 

@@ -576,10 +576,12 @@ test("Business resources upload actual files, review rates and preserve live too
   await page
     .getByLabel("Describe your tool", { exact: true })
     .fill("Create a printing quote using my confirmed rates");
+  await page.getByLabel("What prices or rules should we use?").fill("3.25 per item");
+  await page.getByLabel(/Use one AI credit/).check();
   await page
     .getByRole("button", { name: "Generate proposal", exact: true })
     .click();
-  await expect(page.getByText(/AI authoring is unavailable/)).toBeVisible();
+  await expect(page.getByText(/The assistant is unavailable/)).toBeVisible();
   const tools = await page.request.get(
     "/api/workspaces/" + workspace + "/widgets",
   );
