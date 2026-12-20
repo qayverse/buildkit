@@ -158,6 +158,48 @@ describe("manual builder", () => {
         expect(
           evaluateSampleWidget(config, { q1: n }).decisions[0]?.label,
         ).toBe(n < 300 ? "Small" : "Large");
+      const tiers = [
+        {
+          minimum: 400,
+          label: "Mid",
+          explanation: "400 to 499",
+          eligible: true,
+        },
+        {
+          minimum: 500,
+          label: "Review",
+          explanation: "At capacity",
+          eligible: false,
+        },
+      ];
+      const advanced = {
+        ...config,
+        manual: {
+          ...config.manual,
+          decision: { ...config.manual.decision, tiers },
+        },
+      };
+      for (const n of [399, 400, 499, 500]) {
+        const result = evaluateSampleWidget(advanced, { q1: n }).decisions;
+        expect(result).toHaveLength(1);
+        expect(result[0]?.label).toBe(
+          n < 400 ? "Large" : n < 500 ? "Mid" : "Review",
+        );
+        if (kind === "eligibility" && n === 500)
+          expect(result[0]?.outcomeType).toBe("ineligible");
+      }
+      expect(
+        UniversalWidgetConfigSchema.safeParse({
+          ...advanced,
+          manual: {
+            ...advanced.manual,
+            decision: {
+              ...advanced.manual.decision,
+              tiers: [...tiers].reverse(),
+            },
+          },
+        }).success,
+      ).toBe(false);
       expect(evaluateSampleWidget(config, {}).decisions).toEqual([]);
     },
   );

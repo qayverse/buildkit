@@ -149,6 +149,17 @@ export function manualProblem(c: Config) {
     )
       return "Set the cutoff above the minimum and within the question range.";
     if (
+      d.tiers?.some(
+        (tier, i, tiers) =>
+          !Number.isFinite(tier.minimum) ||
+          tier.minimum <= (tiers[i - 1]?.minimum ?? d.minimum) ||
+          tier.minimum > (q.max ?? 1e6) ||
+          !tier.label.trim() ||
+          !tier.explanation.trim(),
+      )
+    )
+      return "Give each result a title and reason. Use increasing cutoffs within the question range.";
+    if (
       [d.above, d.below].some((r) => !r.label.trim() || !r.explanation.trim())
     )
       return "Describe both possible results.";
@@ -210,6 +221,14 @@ export function ManualEditor({ draft: c, edit, disabled }: Props) {
   const d = m.decision,
     fields = c.fields,
     fee = Number(c.pricing?.baseFee);
+  const tiers = d?.tiers ?? [];
+  const setTiers = (next: typeof tiers) => {
+    if (d) edit({ ...c, manual: { ...m, decision: { ...d, tiers: next } } });
+  };
+  const changeTier = (index: number, values: Partial<(typeof tiers)[number]>) =>
+    setTiers(
+      tiers.map((row, i) => (i === index ? { ...row, ...values } : row)),
+    );
   const focus = fields.find((f) => f.id === active) ?? fields[0];
   const setFields = (next: Field[]) => edit({ ...c, fields: next });
   function patch(f: Field, values: Partial<Field>) {
@@ -509,11 +528,14 @@ export function ManualEditor({ draft: c, edit, disabled }: Props) {
                   edit({ ...c, manual: { ...m, decision: { ...d, minimum } } })
                 }
               />
-              {(["above", "below"] as const).map((key) => (
+              {(["below", "above"] as const).map((key) => (
                 <div className="mb-body" key={key}>
                   <strong>
                     {key === "above" ? "At or above" : "Below"}{" "}
                     {Number.isFinite(d.minimum) ? d.minimum : "the cutoff"}
+                    {key === "above" &&
+                      tiers[0] &&
+                      " and below " + tiers[0].minimum}
                   </strong>
                   {(["label", "explanation"] as const).map((k) => (
                     <label key={k}>
@@ -538,6 +560,72 @@ export function ManualEditor({ draft: c, edit, disabled }: Props) {
                   ))}
                 </div>
               ))}
+              {tiers.map((tier, i) => (
+                <div key={i} className="mb-body">
+                  <Amount
+                    label="At or above"
+                    value={tier.minimum}
+                    max={1e6}
+                    set={(minimum) => changeTier(i, { minimum })}
+                  />
+                  {tiers[i + 1] && (
+                    <small>Up to, but excluding {tiers[i + 1].minimum}</small>
+                  )}
+                  <label>
+                    Result
+                    <input
+                      maxLength={160}
+                      value={tier.label}
+                      onChange={(e) => changeTier(i, { label: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Why it fits
+                    <input
+                      maxLength={400}
+                      value={tier.explanation}
+                      onChange={(e) =>
+                        changeTier(i, { explanation: e.target.value })
+                      }
+                    />
+                  </label>
+                  {c.results?.kind === "eligibility" && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={tier.eligible}
+                        onChange={(e) =>
+                          changeTier(i, { eligible: e.target.checked })
+                        }
+                      />{" "}
+                      Eligible in this range
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setTiers(tiers.filter((_, j) => i !== j))}
+                  >
+                    Remove result
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                disabled={tiers.length >= 8}
+                onClick={() =>
+                  setTiers([
+                    ...tiers,
+                    {
+                      minimum: (tiers.at(-1)?.minimum ?? d.minimum) + 1,
+                      label: "",
+                      explanation: "",
+                      eligible: true,
+                    },
+                  ])
+                }
+              >
+                Add another result
+              </button>
             </>
           ) : (
             <>

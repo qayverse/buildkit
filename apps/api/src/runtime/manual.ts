@@ -40,6 +40,11 @@ export function validManual(c: UniversalWidgetConfig) {
     (d &&
       (!number(d.field) ||
         pricing.baseFee ||
+        d.tiers?.some(
+          (tier, i, tiers) =>
+            tier.minimum <= (tiers[i - 1]?.minimum ?? d.minimum) ||
+            tier.minimum > (number(d.field)?.max ?? 1e6),
+        ) ||
         d.minimum <= (number(d.field)?.min ?? 0) ||
         d.minimum > (number(d.field)?.max ?? 1e6)))
   )
@@ -188,16 +193,22 @@ export function evaluateManual(
   const d = c.manual.decision;
   if (!errors.length && d) {
     const yes = (quantities.get(d.field) ?? 0) >= d.minimum;
-    const match = yes ? d.above : d.below;
+    const tiers = d.tiers ?? [];
+    const index =
+      tiers.filter((t) => t.minimum <= (quantities.get(d.field) ?? 0)).length -
+      1;
+    const tier = tiers[index];
+    const match = tier ?? (yes ? d.above : d.below);
     decisions.push({
-      id: yes ? "above" : "below",
+      id: tier ? "tier" + index : yes ? "above" : "below",
       outcomeType:
         c.results.kind === "recommendation"
           ? "recommend"
-          : yes
+          : (tier?.eligible ?? yes)
             ? "eligible"
             : "ineligible",
-      ...match,
+      label: match.label,
+      explanation: match.explanation,
       priceDelta: 0,
     });
   } else if (!errors.length) {

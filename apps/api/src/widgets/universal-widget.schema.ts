@@ -186,6 +186,15 @@ const configSchema = z
           .object({
             field: z.string().max(64),
             minimum: z.number().positive().max(1e6),
+            tiers: z
+              .array(
+                answer.extend({
+                  minimum: z.number().positive().max(1e6),
+                  eligible: z.boolean(),
+                }),
+              )
+              .max(8)
+              .optional(),
             above: answer,
             below: answer,
           })
