@@ -159,7 +159,7 @@
     form.addEventListener("input", refresh);
     byId("contact-value").type = "tel";
     byId("contact-value").pattern = "[+]?[0-9 ]{10,20}";
-    byId("whatsapp").textContent = "Open WhatsApp to confirm the date";
+    byId("whatsapp").textContent = "Open WhatsApp to ask about availability";
   }
   const params = new URLSearchParams(location.search);
   const source =
@@ -460,6 +460,22 @@
     event.preventDefault();
     if (!current || submitting || complete || !contact.reportValidity()) return;
     failure.textContent = "";
+    const viaWhatsApp = event.submitter?.id === "request-whatsapp";
+    let chat = null;
+    if (viaWhatsApp) {
+      try {
+        chat = window.open("about:blank", "_blank");
+        if (chat) {
+          chat.opener = null;
+          chat.document.title = "Preparing your quote";
+          chat.document.body.textContent =
+            "Saving your enquiry before opening WhatsApp…";
+        }
+      } catch {
+        chat?.close();
+        chat = null;
+      }
+    }
     pending ||= {
       ...current,
       recordAnalytics: undefined,
@@ -501,19 +517,36 @@
       form.querySelectorAll("input,select,button").forEach((input) => {
         input.disabled = true;
       });
-      if (result.whatsappUrl) {
-        const url = new URL(result.whatsappUrl);
-        if (url.protocol === "https:" && url.hostname === "wa.me") {
-          byId("whatsapp").href = url.href;
-          byId("whatsapp").hidden = false;
+      if (
+        result.whatsappUrl &&
+        /^https:\/\/wa\.me\/[1-9]\d{5,14}\?text=/.test(result.whatsappUrl)
+      ) {
+        byId("whatsapp").href = result.whatsappUrl;
+        byId("whatsapp").hidden = false;
+        if (viaWhatsApp) {
+          feedback.textContent =
+            "Enquiry saved. If WhatsApp didn’t open, use the link above.";
+          if (chat && !chat.closed) {
+            try {
+              chat.location.replace(result.whatsappUrl);
+              chat = null;
+            } catch {
+              chat.close();
+            }
+          }
         }
-      }
+      } else if (viaWhatsApp)
+        feedback.textContent =
+          "Enquiry saved. WhatsApp is unavailable. Keep your reference for follow-up.";
     } catch (error) {
       feedback.textContent = "";
       failure.textContent = error.message || text().failed;
-      contact.querySelector("button").disabled = false;
+      contact
+        .querySelectorAll("button")
+        .forEach((button) => (button.disabled = false));
       if (!pending) key = crypto.randomUUID();
     } finally {
+      chat?.close();
       submitting = false;
     }
   });

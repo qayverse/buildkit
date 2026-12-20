@@ -128,6 +128,12 @@ export function readProjection(
       },
       leadCapture: {
         enabled: lead.enabled !== false,
+        whatsapp:
+          !value.isPreview &&
+          lead.enabled !== false &&
+          (lead.channel === "both" || lead.channel === "whatsapp") &&
+          typeof lead.whatsappNumber === "string" &&
+          /^[1-9]\d{5,14}$/.test(lead.whatsappNumber.replace(/[+ ()-]/g, "")),
         consentText: text(lead.consentText),
       },
     },

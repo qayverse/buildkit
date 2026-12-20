@@ -91,14 +91,15 @@ function LeadCaptureSettings({
                 value={String(value.whatsappNumber ?? "")}
                 onChange={(e) =>
                   update({
-                    channel: "both",
-                    whatsappNumber: e.target.value || null,
+                    channel: e.target.value.trim() ? "both" : "inbox",
+                    whatsappNumber: e.target.value.trim() || null,
                   })
                 }
               />
               <small>
-                After saving the lead, the customer can open WhatsApp and send
-                the prepared message.
+                Add a number to show “Request a quote on WhatsApp”. Leave it
+                blank to receive enquiries in Leads only. Publish the updated
+                version to apply changes.
               </small>
             </label>
           ) : (
@@ -143,6 +144,7 @@ function LeadCaptureSettings({
   );
 }
 type Detail = {
+  templateId?: string;
   id: string;
   name: string;
   revision: number;
@@ -929,7 +931,9 @@ function Builder({ access }: { access: Access }) {
             }
           />
           <LeadCaptureSettings
-            wedding={draft.wedding === true}
+            wedding={
+              draft.wedding === true || detail.templateId === "event-budget"
+            }
             workspace={path.split("/")[1]}
             value={draft.leadCapture ?? {}}
             disabled={!access.editTools}

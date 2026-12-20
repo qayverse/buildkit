@@ -664,7 +664,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
       },
       leadCapture: {
         enabled: true,
-        channel: "both",
+        channel: "inbox",
         consentText: "I agree that the venue may contact me about this event.",
       },
       results: {

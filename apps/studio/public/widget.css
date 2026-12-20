@@ -155,6 +155,23 @@ button {
   cursor: pointer;
   margin-top: 12px;
 }
+#request-whatsapp,
+#whatsapp:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #086347;
+  color: white;
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-weight: 650;
+  text-decoration: none;
+  min-height: 48px;
+}
+#request-whatsapp:hover,
+#whatsapp:hover {
+  background: #064c37;
+}
 button:hover {
   filter: brightness(1.14);
 }

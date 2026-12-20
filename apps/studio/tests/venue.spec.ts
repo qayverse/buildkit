@@ -13,13 +13,34 @@ test("mobile wedding quote uses the published menu and fits the viewport", async
   await page.setViewportSize({ width: 375, height: 800 });
   const t = findSystemTemplate("wedding-marquee")!;
   const config = { ...t.defaultConfig, currency: t.defaultCurrency };
+  const fixture = {
+    slug: "venue-test",
+    name: t.title,
+    versionChecksum: "test-checksum",
+    isPreview: false,
+    config,
+  };
+  expect(
+    renderWidget(readProjection(fixture), "https://venue.test", "test"),
+  ).not.toContain("request-whatsapp");
+  const number = "+12025550123";
+  const destination = "https://wa.me/12025550123?text=Gold%20Walima";
+  let saved = 0;
+  await page
+    .context()
+    .route("https://wa.me/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "Test destination" }),
+    );
   const html = renderWidget(
     readProjection({
       slug: "venue-test",
       name: t.title,
       versionChecksum: "test-checksum",
       isPreview: false,
-      config,
+      config: {
+        ...config,
+        leadCapture: { enabled: true, channel: "both", whatsappNumber: number },
+      },
     }),
     "https://venue.test",
     "test",
@@ -46,6 +67,16 @@ test("mobile wedding quote uses the published menu and fits the viewport", async
         },
       });
     }
+    if (url.pathname.endsWith("/submissions")) {
+      saved++;
+      return route.fulfill({
+        json: {
+          receiptCode: "TEST-123",
+          localeContract: {},
+          whatsappUrl: destination,
+        },
+      });
+    }
     return route.fulfill({ status: 204 });
   });
   await page.goto("https://venue.test/");
@@ -61,6 +92,18 @@ test("mobile wedding quote uses the published menu and fits the viewport", async
   await page.locator("#calculate").click();
   await expect(page.locator("#total")).toContainText("1,065,000");
   await expect(page.locator("#contact")).toBeVisible();
+  await page.fill("#name", "Test customer");
+  await page.fill("#contact-value", "+12025550124");
+  await page.check("#consent");
+  const popup = page.waitForEvent("popup", { timeout: 5000 });
+  await page
+    .getByRole("button", { name: /Request a quote on WhatsApp/ })
+    .click();
+  const chat = await popup;
+  await expect(chat).toHaveURL(destination);
+  await expect(page.locator("#whatsapp")).toHaveAttribute("href", destination);
+  expect(saved).toBe(1);
+  await chat.close();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

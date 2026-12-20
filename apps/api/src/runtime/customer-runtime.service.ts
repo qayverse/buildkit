@@ -195,7 +195,11 @@ export class CustomerRuntimeService {
         "https://wa.me/" + rawNumber + "?text=" + encodeURIComponent(message)
       );
     }
-    const text = `Hi, I just generated a quote on ${params.widgetName} (${params.receiptCode}).\nName: ${params.customerName}\nEstimated Total: ${params.currency} ${params.total}`;
+    const guestLine =
+      typeof params.inputs.guests === "number"
+        ? "Guests: " + params.inputs.guests + "\n"
+        : "";
+    const text = `Hi, I just generated a quote on ${params.widgetName} (${params.receiptCode}).\nName: ${params.customerName}\n${guestLine}Estimated Total: ${params.currency} ${params.total}`;
     return `https://wa.me/${rawNumber}?text=${encodeURIComponent(text)}`;
   }
 

@@ -57,6 +57,13 @@ export function releaseHold(
     )
       return "Check the event questions, PKR currency and menu prices before publishing.";
     if (
+      capture &&
+      typeof capture === "object" &&
+      (("channel" in capture && capture.channel === "inbox") ||
+        ("enabled" in capture && capture.enabled === false))
+    )
+      return "";
+    if (
       !capture ||
       typeof capture !== "object" ||
       !("whatsappNumber" in capture) ||

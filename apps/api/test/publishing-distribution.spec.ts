@@ -274,6 +274,7 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
       expect((await simulate({...inputs,...invalid})).body.validationErrors.length).toBeGreaterThan(0);
     }
     const config = create.body.config;
+    config.leadCapture.channel = 'both';
     config.leadCapture.whatsappNumber = '+12025550123';
     await request(app.getHttpServer()).put(path+'/draft').set('Authorization',auth).set('If-Match','"1"').send(config).expect(200);
     const checkpoint = await request(app.getHttpServer()).post(path+'/checkpoints').set('Authorization',auth).expect(201);
