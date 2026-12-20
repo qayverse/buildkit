@@ -82,7 +82,19 @@ describe("Studio onboarding canonical pricing", () => {
       "USD",
       "Flyers",
     );
-    for (const quantity of [1, 100, 250]) {
+    for (const quantity of [0, 1.5, 5001])
+      expect(
+        evaluateSampleWidget(guided, { quantity }).validationErrors.length,
+      ).toBeGreaterThan(0);
+    const edited = onboardingConfig(
+      "printing-quote",
+      base,
+      { studio: { ...answers.studio, rate: "0.24" } },
+      "USD",
+      "Flyers",
+    );
+    expect(evaluateSampleWidget(edited, { quantity: 100 }).total).toBe(34);
+    for (const quantity of [1, 100, 250, 5000]) {
       const result = evaluateSampleWidget(guided, { quantity });
       expect(result.total).toBe(evaluateSampleWidget(base, { quantity }).total);
       expect(result.total).toBe(10 + quantity * 0.2);

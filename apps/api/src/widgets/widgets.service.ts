@@ -215,6 +215,12 @@ export class WidgetsService {
           message: "Selected template does not exist",
         });
       }
+      if (input.templateVersion && input.templateVersion !== template.version)
+        throw new BadRequestException({
+          code: "TEMPLATE_CHANGED",
+          message:
+            "This example has changed. Reopen the library and review the new sample.",
+        });
       templateId = template.id;
       templateVersion = template.version;
       baseConfig = {

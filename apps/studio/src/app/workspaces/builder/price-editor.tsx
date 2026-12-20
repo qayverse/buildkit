@@ -11,12 +11,9 @@ export function simplePrice(config: Config) {
     field?.type === "number" &&
     config.pricing?.mode === "per_unit" &&
     config.pricing.unitFieldId === field.id &&
-    ![
-      config.decisionRules,
-      config.derivedVariables,
-      config.lookupTables,
-      config.validationRules,
-    ].some((list) => Array.isArray(list) && list.length) &&
+    ![config.decisionRules, config.derivedVariables, config.lookupTables].some(
+      (list) => Array.isArray(list) && list.length,
+    ) &&
     !config.results?.showRange
   );
 }
@@ -173,6 +170,31 @@ export function PriceEditor({
             {field.step === 1 && " · Whole numbers"}
           </small>
         </label>
+        {copy && (
+          <div className="lib-actions">
+            {[1, 250]
+              .filter(
+                (n) => n >= (field.min ?? 1) && n <= (field.max ?? Infinity),
+              )
+              .map((n) => (
+                <Button
+                  key={n}
+                  variant="outline"
+                  onClick={() => setQuantity(String(n))}
+                >
+                  Try {n}
+                </Button>
+              ))}
+            <Button
+              variant="outline"
+              onClick={() =>
+                setQuantity(String(field.defaultValue ?? field.min ?? 1))
+              }
+            >
+              Reset sample
+            </Button>
+          </div>
+        )}
         <div className="price-answer" aria-live="polite">
           {note ? (
             <p>{note}</p>

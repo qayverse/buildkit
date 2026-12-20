@@ -164,7 +164,11 @@ export async function persist(
     studio: {
       ...s,
       ...(ids[s.template]
-        ? { templateId: ids[s.template], templateVersion: "1.0.0" }
+        ? {
+            templateId: ids[s.template],
+            templateVersion:
+              ids[s.template] === "printing-quote" ? "1.1.0" : "1.0.0",
+          }
         : {}),
     },
     industryId: s.industry || null,

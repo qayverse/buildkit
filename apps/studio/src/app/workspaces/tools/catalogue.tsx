@@ -65,6 +65,7 @@ const examples: Record<string, [string, string]> = {
   "solar-estimator": ["A sample monthly bill", "Private example only"],
 };
 type Template = {
+  version: string;
   id: string;
   title: string;
   description: string;
@@ -76,6 +77,9 @@ type Template = {
       label: string;
       type: string;
       defaultValue?: unknown;
+      min?: number;
+      max?: number;
+      step?: number;
     }[];
   };
 };
@@ -158,6 +162,7 @@ export function Catalogue({
         {
           source: template ? "template" : "blank",
           templateId: template?.id,
+          templateVersion: template?.version,
           name: template?.title ?? "Untitled tool",
           slug: "tool-" + crypto.randomUUID(),
         },
@@ -268,11 +273,9 @@ export function Catalogue({
       {error && !selected && (
         <div role="alert">
           {error}{" "}
-          {!items.length && (
-            <Button variant="outline" onClick={() => retry((n) => n + 1)}>
-              Retry
-            </Button>
-          )}
+          <Button variant="outline" onClick={() => retry((n) => n + 1)}>
+            Reload library
+          </Button>
         </div>
       )}
       {loading ? (
@@ -516,7 +519,9 @@ export function Catalogue({
                     <input
                       type={f.type === "number" ? "number" : "text"}
                       disabled={busy}
-                      step="any"
+                      min={f.min}
+                      max={f.max}
+                      step={f.step ?? "any"}
                       required
                       value={values[f.id] ?? ""}
                       onChange={(e) => {

@@ -37,7 +37,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
   },
   {
     id: "printing-quote",
-    version: "1.0.0",
+    version: "1.1.0",
     title: "Printing quote",
     description: "Charge by copy with a fixed setup fee.",
     goal: "quote",
@@ -46,11 +46,22 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     defaultCurrency: "USD",
     pricingModels: ["per_unit", "tiered"],
     defaultConfig: {
+      validationRules: [
+        {
+          id: "wholeCopies",
+          fieldId: "quantity",
+          condition: "floor(quantity) == quantity",
+          message: "Enter a whole number of copies.",
+        },
+      ],
       schemaVersion: "1.0",
       fields: [
         {
           id: "quantity",
           label: "Quantity (copies)",
+          required: true,
+          step: 1,
+          max: 5000,
           type: "number",
           min: 1,
           defaultValue: 100,
