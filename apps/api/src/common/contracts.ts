@@ -490,6 +490,7 @@ export type ListWidgetsQueryInput = z.infer<typeof ListWidgetsQuerySchema>;
 
 export const CreateWidgetSchema = z
   .object({
+    templateVersion: z.string().trim().min(1).max(40).optional(),
     source: z.enum(["template", "prompt", "blank"]).default("template"),
     name: z.string().trim().min(1).max(120),
     slug: SlugSchema,
