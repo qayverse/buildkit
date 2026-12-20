@@ -1,4 +1,6 @@
 "use client";
+import { UnitStarter } from "./unit-starter";
+import { ConnectedAssistant } from "../resources/assistant";
 import Link from "next/link";
 import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
@@ -60,8 +62,8 @@ const examples: Record<string, [string, string]> = {
     "Your unit price and order fee",
     "100 items × $20 = $2,000",
   ],
-  "product-finder": ["A budget threshold", "Private example only"],
-  "eligibility-check": ["A minimum order", "Private example only"],
+  "product-finder": ["Your budget threshold", "Match a customer to an option"],
+  "eligibility-check": ["Your minimum order", "Check if an order qualifies"],
   "solar-estimator": ["A sample monthly bill", "Private example only"],
 };
 type Template = {
@@ -95,6 +97,7 @@ export function Catalogue({
   const params = useSearchParams();
   const creating = useRef(false);
   const preview = useRef<HTMLDialogElement>(null);
+  const [start, setStart] = useState<"unit" | "assist" | "">("");
   const [items, set] = useState<Template[]>([]),
     [loading, setLoading] = useState(true),
     [attempt, retry] = useState(0),
@@ -149,7 +152,11 @@ export function Catalogue({
   useWorkspaceRefresh(() => {
     if (!busy) retry((n) => n + 1);
   });
-  async function create(template?: Template) {
+  async function create(
+    template?: Template,
+    name?: string,
+    config?: Record<string, unknown>,
+  ) {
     if (busy || !editable || creating.current) return;
     creating.current = true;
     wait(true);
@@ -162,7 +169,8 @@ export function Catalogue({
           source: template ? "template" : "blank",
           templateId: template?.id,
           templateVersion: template?.version,
-          name: template?.title ?? "Untitled tool",
+          name: name ?? template?.title ?? "Untitled tool",
+          config,
           slug: "tool-" + crypto.randomUUID(),
         },
       );
@@ -177,23 +185,36 @@ export function Catalogue({
   const industries = Array.from(
     new Set(items.flatMap((t) => t.industryIds)),
   ).sort();
+  const searchAliases: Record<string, string> = {
+    "printing-quote": "flyers leaflets cards copies printing",
+    "event-budget": "catering dinner wedding venue marquee party guests",
+    "shipping-estimate": "delivery courier parcel freight kg",
+    "product-pricing": "bulk wholesale price per unit supplier",
+    "product-finder": "recommendation shop budget",
+    "eligibility-check": "minimum order qualify",
+  };
   const filtered = items.filter(
     (t) =>
       (goal === "All" || t.goal === goal) &&
       (industry === "All" || t.industryIds.includes(industry)) &&
       (!saved || favorites.includes(t.id)) &&
-      [
-        t.title,
-        t.description,
-        t.goal,
-        t.id === "printing-quote"
-          ? "flyers leaflets cards copies printing"
-          : "",
-        ...t.industryIds,
-      ]
-        .join(" ")
+      query
+        .trim()
         .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+        .split(/\s+/)
+        .every((word) =>
+          [
+            t.title,
+            t.id,
+            t.description,
+            t.goal,
+            ...t.industryIds,
+            searchAliases[t.id],
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(word),
+        ),
   );
   const activeFilters =
     !!query || goal !== "All" || industry !== "All" || saved;
@@ -220,11 +241,38 @@ export function Catalogue({
               Guide me through setup →
             </Link>
           )}
-          <Button disabled={busy || !editable} onClick={() => create()}>
+          <Button
+            disabled={busy || !editable}
+            aria-expanded={start === "unit"}
+            onClick={() => setStart(start === "unit" ? "" : "unit")}
+          >
             <Plus size={17} aria-hidden /> Start from scratch
           </Button>
         </div>
       </div>
+      {editable && (
+        <div className="lib-actions">
+          <Button
+            variant="quiet"
+            aria-expanded={start === "assist"}
+            onClick={() => setStart(start === "assist" ? "" : "assist")}
+          >
+            Describe your tool with AI
+          </Button>
+          <Button variant="quiet" disabled={busy} onClick={() => create()}>
+            Advanced blank tool
+          </Button>
+        </div>
+      )}
+      {editable && start === "unit" && (
+        <UnitStarter
+          save={(name, config) => create(undefined, name, config)}
+          busy={busy}
+        />
+      )}
+      {editable && start === "assist" && (
+        <ConnectedAssistant workspace={workspace} />
+      )}
       <div className="template-filters">
         <label className="template-search">
           <Search size={17} aria-hidden />
@@ -486,7 +534,10 @@ export function Catalogue({
                           .join(" · ")
                       : value.decisions?.length
                         ? value.decisions
-                            .map((d: { label: string }) => d.label)
+                            .map(
+                              (d: { label: string; explanation: string }) =>
+                                d.label + " — " + d.explanation,
+                            )
                             .join(" · ")
                         : new Intl.NumberFormat("en-US", {
                             style: "currency",

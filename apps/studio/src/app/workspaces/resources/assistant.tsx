@@ -36,15 +36,25 @@ export function ConnectedAssistant({
     [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [created, setCreated] = useState("");
+  const [consent, consentToCredit] = useState(false);
+  const [basis, setBasis] = useState("");
+  const currentBasis = JSON.stringify([
+    prompt,
+    currency,
+    answers,
+    workspace,
+    tool,
+  ]);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const config = proposal?.draftConfig ?? proposal?.proposedConfig;
   async function generate() {
-    if (busy) return;
+    if (busy || request.current || !consent) return;
+    consentToCredit(false);
+    propose(undefined);
     wait(true);
     warn("");
     approve(false);
-    request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     try {
@@ -65,11 +75,15 @@ export function ConnectedAssistant({
         },
       );
       if (!response.ok) throw new Failure(response.status);
-      propose(await response.json());
+      const result = await response.json();
+      if (!controller.signal.aborted) {
+        setBasis(currentBasis);
+        propose(result);
+      }
     } catch (error) {
       warn(
         error instanceof Failure && error.status === 503
-          ? "AI authoring is unavailable. Configure a provider and model to enable it. Your saved tools are unchanged."
+          ? "The assistant is unavailable. Your tools are unchanged. You can still start with a template."
           : error instanceof DOMException && error.name === "AbortError"
             ? "Generation cancelled."
             : reason(error),
@@ -82,7 +96,8 @@ export function ConnectedAssistant({
     }
   }
   async function apply() {
-    if (!config || !approved || busy) return;
+    if (!config || !approved || busy || basis !== currentBasis || created)
+      return;
     wait(true);
     warn("");
     try {
@@ -134,14 +149,22 @@ export function ConnectedAssistant({
         {tool ? "Change instructions" : "Describe your tool"}
         <textarea
           rows={5}
-          maxLength={6000}
+          disabled={busy}
+          placeholder="I print flyers. I charge $0.20 per copy and $10 per order. Ask how many copies the customer needs."
+          maxLength={2000}
           value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
+          onChange={(e) => {
+            setPrompt(e.target.value);
+            answer({});
+            propose(undefined);
+            approve(false);
+            consentToCredit(false);
+          }}
         />
       </label>
       {!tool && (
         <label>
-          AI draft currency
+          Draft currency
           <input
             value={currency}
             maxLength={3}
@@ -176,15 +199,29 @@ export function ConnectedAssistant({
           )}
         </label>
       ))}
+      <label>
+        <input
+          type="checkbox"
+          checked={consent}
+          disabled={busy || !!created}
+          onChange={(e) => consentToCredit(e.target.checked)}
+        />
+        Use one AI credit for this proposal. Each refinement uses another
+        credit. Leave out private customer details.
+      </label>
       <div className="lib-actions">
         <Button
           disabled={
-            busy || prompt.trim().length < 10 || !/^[A-Z]{3}$/.test(currency)
+            busy ||
+            !consent ||
+            !!created ||
+            prompt.trim().length < 10 ||
+            !/^[A-Z]{3}$/.test(currency)
           }
           onClick={generate}
         >
           {busy
-            ? "Preparing proposal-"
+            ? "Preparing proposal…"
             : proposal
               ? "Refine proposal"
               : "Generate proposal"}
@@ -196,7 +233,12 @@ export function ConnectedAssistant({
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      {config && (
+      {config && basis !== currentBasis && (
+        <p role="status">
+          Your answers changed. Refine the proposal to review the new details.
+        </p>
+      )}
+      {config && basis === currentBasis && !created && (
         <section>
           <h3>{proposal?.recommendedTitle ?? "Review proposed changes"}</h3>
           {proposal?.diffSummary?.map((text) => (
@@ -212,7 +254,12 @@ export function ConnectedAssistant({
                   ? config.pricing
                   : {},
               )
-                .map(([key, value]) => key + " " + String(value))
+                .map(
+                  ([key, value]) =>
+                    key.replace(/([A-Z])/g, " $1").toLowerCase() +
+                    " · " +
+                    String(value).replaceAll("_", " "),
+                )
                 .join(" - ")}
             </dd>
           </dl>
@@ -226,7 +273,8 @@ export function ConnectedAssistant({
               checked={approved}
               onChange={(e) => approve(e.target.checked)}
             />
-            I reviewed the proposed business facts and pricing.
+            I checked every price and rule against my own records. This saves a
+            private draft only.
           </label>
           <Button
             disabled={

@@ -310,3 +310,32 @@
 .template-actions .bk-button {
   min-width: fit-content;
 }
+
+.unit-starter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.unit-starter h2,
+.unit-starter output {
+  grid-column: 1/-1;
+}
+.unit-starter label {
+  display: grid;
+  gap: 7px;
+}
+.unit-starter select {
+  background: inherit;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  padding: 12px;
+}
+.unit-starter output {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: 12px;
+  padding: 18px;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
