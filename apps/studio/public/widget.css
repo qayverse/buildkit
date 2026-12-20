@@ -520,3 +520,50 @@ footer:empty {
     font-size: 16px;
   }
 }
+
+.event-options [role="group"] {
+  display: grid;
+  gap: 10px;
+}
+.event-options .choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 15px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.event-options .choice:has(:checked),
+.event-options .choice:hover {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+}
+.event-options .choice:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.event-options small {
+  display: block;
+  line-height: 1.6;
+  margin-top: 5px;
+}
+#estimate .menu-price,
+.venue-note,
+#per-guest:not(:empty) {
+  display: block;
+  padding: 14px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+  border-radius: 12px;
+  margin-top: 12px;
+}
+#estimate input[type="date"] {
+  max-width: 100%;
+  min-width: 0;
+}

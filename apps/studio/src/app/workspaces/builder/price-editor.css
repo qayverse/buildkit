@@ -59,3 +59,15 @@
     position: static;
   }
 }
+
+.venue-rates {
+  border: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 16px;
+}
+.venue-rates label {
+  display: grid;
+  gap: 6px;
+}

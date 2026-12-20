@@ -103,6 +103,64 @@
     }
     return result;
   }
+  if (config.wedding) {
+    const date = form.querySelector('[data-field="date"]');
+    date.type = "date";
+    date.min = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Karachi",
+    }).format(new Date());
+    const format = (value) =>
+      "Rs. " +
+      Number(value).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+    const menu = form.querySelector('[data-row="menu"]');
+    const subtitle = document.createElement("output");
+    subtitle.className = "menu-price";
+    menu.append(subtitle);
+    const refresh = () => {
+      const { menu, guests } = values();
+      const rate = config.wedding.menu.find(
+        (o) => o.value === menu,
+      )?.priceDelta;
+      subtitle.textContent =
+        rate && Number.isInteger(guests) && guests >= 150 && guests <= 800
+          ? "Menu only · " +
+            guests +
+            " × " +
+            format(rate) +
+            " = " +
+            format(guests * rate)
+          : "Enter 150 to 800 guests to compare menus.";
+    };
+    for (const key of ["menu", "extras"]) {
+      const row = form.querySelector('[data-row="' + key + '"]');
+      row.classList.add("event-options");
+      for (const choice of row.querySelectorAll("input")) {
+        const option = config.wedding[key].find(
+          (o) => o.value === choice.value,
+        );
+        const label = choice.closest("label");
+        const body = document.createElement("span");
+        const price = document.createElement("strong");
+        price.textContent =
+          option.label +
+          " · " +
+          format(option.priceDelta) +
+          (key === "menu" ? " per guest" : "");
+        body.append(price);
+        if (key === "menu") {
+          const dishes = document.createElement("small");
+          dishes.textContent = option.description || "";
+          body.append(dishes);
+        }
+        label.replaceChildren(choice, body);
+      }
+    }
+    refresh();
+    form.addEventListener("input", refresh);
+    byId("contact-value").type = "tel";
+    byId("contact-value").pattern = "[+]?[0-9 ]{10,20}";
+    byId("whatsapp").textContent = "Open WhatsApp to confirm the date";
+  }
   const params = new URLSearchParams(location.search);
   const source =
     window.self !== window.top ||
@@ -213,6 +271,7 @@
     });
   }
   function reset() {
+    if (config.wedding) byId("per-guest").textContent = "";
     current = undefined;
     contact.hidden = true;
     byId("total").textContent = "";
@@ -330,6 +389,10 @@
       byId("total").textContent = config.results.kind
         ? ""
         : money(result.total);
+      if (config.wedding)
+        byId("per-guest").textContent =
+          money(result.total / values().guests) +
+          " per guest, including selected extras";
       if (
         !config.results.kind &&
         config.results.showRange &&
@@ -402,6 +465,7 @@
       recordAnalytics: undefined,
       firstEstimateAttempt: undefined,
       context: dimensions(),
+      notes: byId("event-note")?.value.trim() || undefined,
       name: byId("name").value.trim(),
       contact: byId("contact-value").value.trim(),
       termsAccepted: true,

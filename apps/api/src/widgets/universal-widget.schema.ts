@@ -11,6 +11,7 @@ export const WidgetFieldOptionSchema = z
   .object({
     value: z.string().trim().min(1).max(80),
     label: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(250).optional(),
     priceDelta: z.number().finite().optional(),
   })
   .strict();
@@ -167,6 +168,7 @@ export const DecisionRuleSchema = z
 
 export const UniversalWidgetConfigSchema = z
   .object({
+    wedding: z.literal(true).optional(),
     schemaVersion: z.literal("1.0").default("1.0"),
     currency: z
       .string()
@@ -240,6 +242,7 @@ export function evaluateSampleWidget(
   const config: UniversalWidgetConfig = parsed.data;
 
   if (
+    config.wedding ||
     config.results?.kind ||
     config.decisionRules?.some((rule) => rule.outcomeType === "addon")
   )

@@ -259,6 +259,36 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
       .expect(404);
   });
 
+  it('publishes reviewed venue rates and stores the same total as the WhatsApp enquiry', async () => {
+    const auth = 'Bearer ' + tokenOwner;
+    const base = '/api/v1/workspaces/' + workspaceId + '/widgets';
+    const create = await request(app.getHttpServer()).post(base).set('Authorization', auth)
+      .send({ source: 'template', templateId: 'wedding-marquee', slug: 'noor-demo', name: 'Noor Marquee' }).expect(201);
+    const path = base + '/' + create.body.id;
+    const inputs = { event: 'Walima', date: '2099-02-14', slot: 'Evening', guests: 300, menu: 'Gold', extras: ['Premium decor', 'Sound system', 'Valet parking'] };
+    const simulate = (values: object) => request(app.getHttpServer()).post(path + '/simulate').set('Authorization', auth).send({ inputs: values }).expect(200);
+    const example = await simulate(inputs);
+    expect(example.body.validationErrors).toEqual([]);
+    expect(example.body.total).toBe(1065000);
+    for (const invalid of [{guests:149},{guests:801},{guests:300.5},{date:'2000-01-01'},{date:'2099-02-31'},{menu:'Other'},{extras:['Valet parking','Valet parking']}]) {
+      expect((await simulate({...inputs,...invalid})).body.validationErrors.length).toBeGreaterThan(0);
+    }
+    const config = create.body.config;
+    config.leadCapture.whatsappNumber = '+12025550123';
+    await request(app.getHttpServer()).put(path+'/draft').set('Authorization',auth).set('If-Match','"1"').send(config).expect(200);
+    const checkpoint = await request(app.getHttpServer()).post(path+'/checkpoints').set('Authorization',auth).expect(201);
+    await request(app.getHttpServer()).post(path+'/versions/'+checkpoint.body.id+'/approve').set('Authorization',auth).expect(200);
+    const release = await request(app.getHttpServer()).post(path+'/publish').set('Authorization',auth).set('If-Match','"2"').send({versionId:checkpoint.body.id}).expect(200);
+    const url = '/api/v1/public/widgets/noor-demo';
+    const quote = await request(app.getHttpServer()).post(url+'/evaluate').send({inputs}).expect(200);
+    expect(quote.body.total).toBe(1065000);
+    const receipt = await request(app.getHttpServer()).post(url+'/submissions').set('Idempotency-Key','noor-inquiry-001').send({inputs,versionChecksum:release.body.versionChecksum,name:'Example Customer',contact:'+12025550124',notes:'Outside seating',termsAccepted:true}).expect(201);
+    expect(receipt.body.total).toBe(1065000);
+    const summary = new URL(receipt.body.whatsappUrl).searchParams.get('text');
+    for(const word of ['Walima','Gold','2099-02-14','Evening','300','1,065,000','Outside seating','Valet parking']) expect(summary).toContain(word);
+    expect(prisma.leads.get(receipt.body.submissionId)?.quoteTotal).toBe(1065000);
+  });
+
   it('supports expiring/revocable preview links and FR-17 shareable client approval without granting publish authority', async () => {
     const created = await request(app.getHttpServer())
       .post(`/api/v1/workspaces/${workspaceId}/widgets`)

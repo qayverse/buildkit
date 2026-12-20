@@ -28,11 +28,13 @@ import "../../builder/studio.css";
 
 function LeadCaptureSettings({
   workspace,
+  wedding,
   value,
   disabled,
   onChange,
 }: {
   workspace: string;
+  wedding?: boolean;
   value: Record<string, unknown>;
   disabled: boolean;
   onChange: (next: Record<string, unknown>) => void;
@@ -79,25 +81,47 @@ function LeadCaptureSettings({
               }
             />
           </label>
-          <Dropdown
-            label="Contact channel"
-            disabled={disabled}
-            options={[
-              { value: "inbox", label: "Leads inbox" },
-              {
-                value: "whatsapp",
-                label: "WhatsApp · Coming soon",
-                disabled: true,
-              },
-              {
-                value: "both",
-                label: "Inbox + WhatsApp · Coming soon",
-                disabled: true,
-              },
-            ]}
-            value={channel}
-            onChange={(channel) => update({ channel })}
-          />
+          {wedding ? (
+            <label>
+              Venue WhatsApp number with country code
+              <input
+                type="tel"
+                disabled={disabled}
+                placeholder="+92..."
+                value={String(value.whatsappNumber ?? "")}
+                onChange={(e) =>
+                  update({
+                    channel: "both",
+                    whatsappNumber: e.target.value || null,
+                  })
+                }
+              />
+              <small>
+                After saving the lead, the customer can open WhatsApp and send
+                the prepared message.
+              </small>
+            </label>
+          ) : (
+            <Dropdown
+              label="Contact channel"
+              disabled={disabled}
+              options={[
+                { value: "inbox", label: "Leads inbox" },
+                {
+                  value: "whatsapp",
+                  label: "WhatsApp · Coming soon",
+                  disabled: true,
+                },
+                {
+                  value: "both",
+                  label: "Inbox + WhatsApp · Coming soon",
+                  disabled: true,
+                },
+              ]}
+              value={channel}
+              onChange={(channel) => update({ channel })}
+            />
+          )}
           <p>
             Get Slack alerts for new inquiries across this workspace.{" "}
             <Link
@@ -611,6 +635,78 @@ function Builder({ access }: { access: Access }) {
           }}
         />
       )}
+      {draft.wedding === true && tab === "Fields" && (
+        <section className="panel lib-card">
+          <h2>Venue rates · PKR</h2>
+          <p>
+            Replace the sample rates and enter your WhatsApp number under
+            Appearance before publishing.
+          </p>
+          <Link href={"/workspaces/resources?workspace=" + path.split("/")[1]}>
+            Upload a menu or rate card
+          </Link>
+          <a href="/noor-marquee-rates.csv" download>
+            Download sample menu (CSV)
+          </a>
+          <fieldset
+            disabled={busy || !access.editTools}
+            className="venue-rates"
+          >
+            <label>
+              Hall hire
+              <input
+                type="number"
+                min="0"
+                value={Number(draft.pricing?.baseFee ?? 0)}
+                onChange={(e) =>
+                  edit({
+                    ...draft,
+                    pricing: {
+                      ...draft.pricing,
+                      baseFee: Number(e.target.value),
+                    },
+                  })
+                }
+              />
+            </label>
+            {draft.fields
+              .filter((f) => ["menu", "extras"].includes(f.id))
+              .map((f) =>
+                f.options?.map((o) => (
+                  <label key={o.value}>
+                    {o.label}
+                    {f.id === "menu" ? " per guest" : ""}
+                    <input
+                      type="number"
+                      min="0"
+                      value={o.priceDelta ?? 0}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          fields: draft.fields.map((x) =>
+                            x === f
+                              ? {
+                                  ...x,
+                                  options: x.options?.map((y) =>
+                                    y === o
+                                      ? {
+                                          ...y,
+                                          priceDelta: Number(e.target.value),
+                                        }
+                                      : y,
+                                  ),
+                                }
+                              : x,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                )),
+              )}
+          </fieldset>
+        </section>
+      )}
       {tab === "Fields" && (
         <div className="lib-grid lib-builder-grid">
           <section className="panel lib-card">
@@ -833,6 +929,7 @@ function Builder({ access }: { access: Access }) {
             }
           />
           <LeadCaptureSettings
+            wedding={draft.wedding === true}
             workspace={path.split("/")[1]}
             value={draft.leadCapture ?? {}}
             disabled={!access.editTools}
@@ -1057,6 +1154,9 @@ function Builder({ access }: { access: Access }) {
                             }
                           />
                           {o.label}
+                          {draft.wedding === true && o.priceDelta
+                            ? " · Rs. " + o.priceDelta.toLocaleString("en-US")
+                            : ""}
                         </label>
                       ))}
                     </fieldset>
@@ -1068,7 +1168,11 @@ function Builder({ access }: { access: Access }) {
                     <input
                       required={f.required}
                       type={
-                        ["number", "range"].includes(f.type) ? "number" : "text"
+                        draft.wedding && f.id === "date"
+                          ? "date"
+                          : ["number", "range"].includes(f.type)
+                            ? "number"
+                            : "text"
                       }
                       min={f.min}
                       max={f.max}

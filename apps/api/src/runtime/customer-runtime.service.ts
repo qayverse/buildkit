@@ -147,6 +147,9 @@ export class CustomerRuntimeService {
     currency: string;
     receiptCode: string;
     customerName: string;
+    inputs: Record<string, unknown>;
+    note?: string | null;
+    phone: string;
   }): string | null {
     const leadCapture = toRecord(params.config.leadCapture);
     if (toRecord(params.config.results).kind) return null;
@@ -160,6 +163,38 @@ export class CustomerRuntimeService {
       return null;
     }
 
+    if (params.config.wedding) {
+      const v = params.inputs;
+      const menu = Array.isArray(params.config.fields)
+        ? params.config.fields.find((f) => f.id === "menu")
+        : undefined;
+      const rate = menu?.options?.find(
+        (o: { value: string }) => o.value === v.menu,
+      )?.priceDelta;
+      const message = [
+        "Assalamualaikum, please confirm availability at " + params.widgetName,
+        "Event: " + v.event,
+        "Date: " + v.date,
+        "Time: " + v.slot,
+        "Guests: " + v.guests,
+        "Menu: " + v.menu + " · Rs. " + rate + " per guest",
+        "Add-ons: " +
+          (Array.isArray(v.extras) && v.extras.length
+            ? v.extras.join(", ")
+            : "None"),
+        "Estimated total: Rs. " + params.total.toLocaleString("en-US"),
+        "Name: " + params.customerName,
+        "WhatsApp: " + params.phone,
+        params.note || "",
+        "Reference: " + params.receiptCode,
+        "Please confirm taxes and the final quote.",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      return (
+        "https://wa.me/" + rawNumber + "?text=" + encodeURIComponent(message)
+      );
+    }
     const text = `Hi, I just generated a quote on ${params.widgetName} (${params.receiptCode}).\nName: ${params.customerName}\nEstimated Total: ${params.currency} ${params.total}`;
     return `https://wa.me/${rawNumber}?text=${encodeURIComponent(text)}`;
   }
@@ -233,6 +268,9 @@ export class CustomerRuntimeService {
             currency: existing.currency,
             receiptCode,
             customerName: existing.name,
+            inputs: toRecord(existing.inputs),
+            note: existing.notes,
+            phone: existing.contact,
           }),
         };
       }
@@ -253,6 +291,13 @@ export class CustomerRuntimeService {
       declinedAddonIds: input.declinedAddonIds,
     });
 
+    if (
+      config.wedding &&
+      !/^\+?[0-9]{10,15}$/.test(input.contact.replace(/[ ()-]/g, ""))
+    )
+      throw new BadRequestException(
+        "Enter a WhatsApp number with country code.",
+      );
     if (evaluated.validationErrors.length > 0) {
       throw new BadRequestException({
         code: "INVALID_WIDGET_INPUTS",
@@ -357,6 +402,9 @@ export class CustomerRuntimeService {
         currency: evaluated.currency,
         receiptCode,
         customerName: input.name,
+        inputs: input.inputs,
+        note: input.notes,
+        phone: input.contact,
       }),
     };
   }

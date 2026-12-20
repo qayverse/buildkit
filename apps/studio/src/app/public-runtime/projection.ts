@@ -52,7 +52,16 @@ export function readProjection(
           o.label.length > 120
         )
           throw Error();
-        return { value: o.value, label: o.label };
+        return {
+          value: o.value,
+          label: o.label,
+          ...(c.wedding === true
+            ? {
+                priceDelta: finite(o.priceDelta),
+                description: text(o.description, 250),
+              }
+            : {}),
+        };
       });
     }
     return {
@@ -96,6 +105,7 @@ export function readProjection(
     versionChecksum: value.versionChecksum,
     isPreview: preview,
     config: {
+      wedding: c.wedding === true,
       fields,
       sections,
       currency: text(c.currency, 3),

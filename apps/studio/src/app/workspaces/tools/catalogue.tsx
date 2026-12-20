@@ -46,6 +46,10 @@ function TemplateIcon({ item }: { item: Template }) {
 const titleCase = (s: string) =>
   s === "ecommerce" ? "E-commerce" : s.charAt(0).toUpperCase() + s.slice(1);
 const examples: Record<string, [string, string]> = {
+  "wedding-marquee": [
+    "Lahore · 150–800 guests · WhatsApp enquiry",
+    "300 Gold guests + hall and three extras = Rs. 1,065,000",
+  ],
   "vinyl-banner": [
     "Area rate, minimum area and finishing",
     "2 × 1.5 m at $18/m² = $54",
@@ -94,6 +98,7 @@ type Template = {
       id: string;
       label: string;
       type: string;
+      options?: { value: string; label: string; priceDelta?: number }[];
       defaultValue?: unknown;
       min?: number;
       max?: number;
@@ -465,7 +470,14 @@ export function Catalogue({
                           Object.fromEntries(
                             (detail.defaultConfig?.fields ?? []).map((f) => [
                               f.id,
-                              String(f.defaultValue ?? ""),
+                              detail.id === "wedding-marquee" && f.id === "date"
+                                ? new Date(Date.now() + 86400000 * 30)
+                                    .toISOString()
+                                    .slice(0, 10)
+                                : detail.id === "wedding-marquee" &&
+                                    f.id === "extras"
+                                  ? "Premium decor,Sound system,Valet parking"
+                                  : String(f.defaultValue ?? ""),
                             ]),
                           ),
                         );
@@ -515,7 +527,9 @@ export function Catalogue({
             </div>
             <h2>{selected.title}</h2>
             <p>
-              {selected.description} Try sample inputs without saving a draft.
+              {selected.description} Try sample inputs without saving a draft.{" "}
+              {selected.id === "wedding-marquee" &&
+                "This is an estimate. The venue confirms taxes, final charges and availability."}
             </p>
             <form
               onSubmit={async (e) => {
@@ -536,7 +550,9 @@ export function Catalogue({
                             ? Number(values[f.id])
                             : f.type === "boolean"
                               ? values[f.id] === "true"
-                              : values[f.id],
+                              : f.type === "multi_select"
+                                ? values[f.id].split(",").filter(Boolean)
+                                : values[f.id],
                         ]),
                       ),
                     }),
@@ -570,7 +586,37 @@ export function Catalogue({
               }}
             >
               {selected.defaultConfig?.fields?.map((f) =>
-                f.type === "boolean" ? (
+                f.options?.length ? (
+                  <label key={f.id}>
+                    {f.label}
+                    <select
+                      disabled={busy}
+                      multiple={f.type === "multi_select"}
+                      value={
+                        f.type === "multi_select"
+                          ? values[f.id].split(",")
+                          : values[f.id]
+                      }
+                      onChange={(e) => {
+                        show("");
+                        input({
+                          ...values,
+                          [f.id]: Array.from(
+                            e.target.selectedOptions,
+                            (o) => o.value,
+                          ).join(","),
+                        });
+                      }}
+                    >
+                      {f.options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                          {o.priceDelta ? " · Rs. " + o.priceDelta : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : f.type === "boolean" ? (
                   <Dropdown
                     key={f.id}
                     label={f.label}
@@ -589,7 +635,13 @@ export function Catalogue({
                   <label key={f.id}>
                     {f.label}
                     <input
-                      type={f.type === "number" ? "number" : "text"}
+                      type={
+                        f.id === "date"
+                          ? "date"
+                          : f.type === "number"
+                            ? "number"
+                            : "text"
+                      }
                       disabled={busy}
                       min={f.min}
                       max={f.max}

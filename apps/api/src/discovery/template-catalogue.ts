@@ -199,7 +199,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     version: "1.1.0",
     title: "Product finder",
     description:
-      "Try a budget threshold to compare two options in a private example.",
+      "Recommend a package based on the customer’s budget and explain why it fits.",
     goal: "recommend",
     industryIds: ["retail", "ecommerce", "services", "design"],
     unit: "budget",
@@ -541,6 +541,136 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           message: "Enter a whole number for Paint coats.",
         },
       ],
+    },
+  },
+  {
+    id: "wedding-marquee",
+    version: "1.0.0",
+    title: "Noor Marquee · Wedding package",
+    description:
+      "Lahore wedding demo for 150–800 guests. Compare menus, venue hire and extras. Replace the sample rates before sharing.",
+    goal: "quote",
+    industryIds: ["events", "catering", "hospitality"],
+    unit: "guests",
+    defaultCurrency: "PKR",
+    pricingModels: ["per_unit"],
+    defaultConfig: {
+      schemaVersion: "1.0",
+      wedding: true,
+      fields: [
+        {
+          id: "event",
+          label: "Event",
+          type: "select",
+          required: true,
+          defaultValue: "Walima",
+          options: [
+            { label: "Nikah", value: "Nikah" },
+            { label: "Mehndi", value: "Mehndi" },
+            { label: "Barat", value: "Barat" },
+            { label: "Walima", value: "Walima" },
+            { label: "Corporate event", value: "Corporate event" },
+          ],
+        },
+        { id: "date", label: "Event date", type: "text", required: true },
+        {
+          id: "slot",
+          label: "Time",
+          type: "select",
+          required: true,
+          defaultValue: "Evening",
+          options: [
+            { label: "Day", value: "Day" },
+            { label: "Evening", value: "Evening" },
+          ],
+        },
+        {
+          id: "guests",
+          label: "Guests",
+          type: "number",
+          min: 150,
+          max: 800,
+          step: 1,
+          required: true,
+          defaultValue: 300,
+        },
+        {
+          id: "menu",
+          label: "2 · Menu per guest",
+          type: "radio",
+          required: true,
+          defaultValue: "Gold",
+          options: [
+            {
+              label: "Classic",
+              value: "Classic",
+              priceDelta: 1850,
+              description:
+                "Chicken qorma, biryani, naan, salad, raita and sweet",
+            },
+            {
+              label: "Gold",
+              value: "Gold",
+              priceDelta: 2650,
+              description:
+                "Chicken qorma, biryani, kebab, naan, salad, raita, sweet and soft drink",
+            },
+            {
+              label: "Premium",
+              value: "Premium",
+              priceDelta: 3900,
+              description:
+                "Mutton qorma, biryani, kebab, fish, naan, salad, raita, sweet and soft drink",
+            },
+          ],
+        },
+        {
+          id: "extras",
+          label: "3 · Optional extras",
+          type: "multi_select",
+          required: false,
+          defaultValue: [],
+          options: [
+            {
+              label: "Premium decor",
+              value: "Premium decor",
+              priceDelta: 75000,
+            },
+            { label: "Sound system", value: "Sound system", priceDelta: 25000 },
+            {
+              label: "Valet parking",
+              value: "Valet parking",
+              priceDelta: 20000,
+            },
+            {
+              label: "Live chaat counter",
+              value: "Live chaat counter",
+              priceDelta: 45000,
+            },
+            {
+              label: "Generator backup",
+              value: "Generator backup",
+              priceDelta: 35000,
+            },
+          ],
+        },
+      ],
+      pricing: {
+        mode: "per_unit",
+        unitFieldId: "guests",
+        unitRate: 0,
+        baseFee: 150000,
+        decimals: 2,
+      },
+      leadCapture: {
+        enabled: true,
+        channel: "both",
+        consentText: "I agree that the venue may contact me about this event.",
+      },
+      results: {
+        headline: "Estimated package",
+        ctaLabel: "5 · Ask about availability",
+      },
     },
   },
 ];
