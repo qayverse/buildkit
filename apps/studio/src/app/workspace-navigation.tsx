@@ -9,6 +9,7 @@ import { refreshWorkspace } from "./workspaces/refresh";
 import "./workspaces/dashboard.css";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
+  BookOpen,
   BarChart3,
   Boxes,
   Building2,
@@ -36,6 +37,7 @@ const destinations = [
   ["/workspaces/resources", "Business resources", BarChart3, ""],
   ["/workspaces/settings", "Settings", Settings2, ""],
   ["/billing", "Plan & usage", Sparkles, ""],
+  ["/workspaces/guide", "Product guide", BookOpen, ""],
 ] as const;
 
 type NavigationProps = {
@@ -172,7 +174,13 @@ export function WorkspaceNavigation({
               data-section={label}
               title={label}
               aria-label={label}
-              href={scoped ? target + "?" + query : "/workspaces"}
+              href={
+                scoped
+                  ? target + "?" + query
+                  : label === "Product guide"
+                    ? target
+                    : "/workspaces"
+              }
               aria-current={current ? "page" : undefined}
             >
               <Icon aria-hidden="true" />

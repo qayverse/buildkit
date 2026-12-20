@@ -113,7 +113,6 @@ function Notifications({
     [attempt, retry] = useState(0);
   useEffect(() => {
     const request = new AbortController();
-    warn("");
     api<PageDto<EventItem>>(
       "/" + workspace + "/activity?limit=5",
       "GET",
@@ -136,7 +135,13 @@ function Notifications({
       {error ? (
         <div role="alert">
           {error}{" "}
-          <Button variant="outline" onClick={() => retry((n) => n + 1)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              warn("");
+              retry((n) => n + 1);
+            }}
+          >
             Retry
           </Button>
         </div>
@@ -238,10 +243,12 @@ export function WorkspaceActions({
   const pages = !workspace
     ? [
         ["Choose a workspace", "/workspaces"],
+        ["Product guide", "/workspaces/guide"],
         ["Your account", personalSettings("")],
       ]
     : [
         ["Overview", root],
+        ["Product guide", "/workspaces/guide?workspace=" + workspace],
         ["Your account", personalSettings(workspace)],
         ["My tools", tools],
         ["Template library", tools + "&library=1"],

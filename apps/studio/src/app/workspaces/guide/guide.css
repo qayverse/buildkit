@@ -1,0 +1,310 @@
+.manual {
+  max-width: 1200px;
+  margin: auto;
+  padding: clamp(16px, 3vw, 40px);
+  color: var(--ink);
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.manual :is(h1, h2, h3, p, figure, ol) {
+  margin: 0;
+}
+.manual h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.manual h2 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.manual h3 {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.manual p,
+.manual li {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.manual p,
+.manual figcaption,
+.manual-heading span {
+  color: var(--muted);
+}
+.manual svg {
+  flex: none;
+}
+.manual :is(a, button, strong) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.manual :is(a, button) {
+  color: var(--purple);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.manual button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 9px;
+}
+.manual button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.manual :is(a, button, input):focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+.manual-hero {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: clamp(24px, 4vw, 46px);
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(100deg, var(--soft) 25%, transparent 92%),
+    url(/horizon.svg) right bottom / auto 85% no-repeat,
+    var(--soft);
+}
+.manual-hero strong {
+  font-size: 12px;
+  color: var(--purple);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.manual-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: min(100%, 510px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding-inline: 16px 8px;
+  border-radius: 13px;
+  box-shadow: var(--bk-shadow-md);
+  color: var(--muted);
+  margin-top: 6px;
+}
+.manual-search:focus-within {
+  border-color: var(--purple);
+}
+.manual .manual-search input {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  padding: 15px 0;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  outline: none;
+  box-shadow: none;
+}
+.manual-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.manual-heading,
+.manual-pick nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-block: 26px 16px;
+  flex-wrap: wrap;
+}
+.manual-heading a:hover,
+.manual-action a:hover {
+  text-decoration: underline;
+}
+.manual-grid,
+.manual-reader {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.manual .manual-topic,
+.manual-box {
+  padding: clamp(18px, 2vw, 26px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--bk-shadow-sm);
+  min-width: 0;
+}
+.manual .manual-topic {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  color: var(--ink);
+  font-weight: 400;
+}
+.manual-topic span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.manual-topic i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--soft);
+  color: var(--purple);
+  border-radius: 13px;
+}
+.manual-topic[data-group="1"] i {
+  background: #def7ef;
+  color: #09674e;
+}
+.manual-topic[data-group="2"] i {
+  background: #e5f0ff;
+  color: #235bc1;
+}
+.manual .manual-topic:hover {
+  border-color: var(--purple);
+  box-shadow: var(--bk-shadow-md);
+  color: var(--purple);
+}
+.manual-reader {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 29%);
+  align-items: start;
+}
+.manual-box,
+.manual-pick {
+  display: grid;
+  gap: 15px;
+}
+.manual-box small {
+  background: var(--soft);
+  color: var(--purple);
+  border-radius: 14px;
+  padding: 5px 10px;
+  justify-self: start;
+  font-weight: 600;
+}
+.manual .manual-outcome {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.manual-outcome svg {
+  margin-top: 3px;
+  color: var(--purple);
+}
+.manual ol {
+  display: grid;
+  gap: 18px;
+  list-style: none;
+  counter-reset: steps;
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
+}
+.manual li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 12px;
+  counter-increment: steps;
+}
+.manual li:before {
+  content: counter(steps);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--purple);
+  font-weight: 700;
+}
+.manual figure a,
+.manual figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.manual figure a {
+  border: 1px solid var(--border);
+}
+.manual figcaption {
+  font-size: 12px;
+  margin-top: 7px;
+}
+.manual article aside {
+  padding: 18px;
+  background: var(--bg);
+  border-radius: 14px;
+}
+.manual article aside p {
+  margin-top: 6px;
+}
+.manual-action {
+  position: sticky;
+  top: 90px;
+}
+.manual .manual-primary,
+.manual-pick a {
+  border-radius: 11px;
+  padding: 12px 15px;
+  justify-content: space-between;
+}
+.manual .manual-primary {
+  background: var(--action);
+  color: white;
+}
+.manual-pick a {
+  background: var(--soft);
+}
+.manual-pick a:hover {
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+[dir="rtl"] .manual .lucide-arrow-right,
+[dir="rtl"] .manual .lucide-arrow-left {
+  transform: scaleX(-1);
+}
+@container (max-width:850px) {
+  .manual-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .manual-reader {
+    grid-template-columns: 1fr;
+  }
+  .manual-action {
+    position: static;
+  }
+}
+@container (max-width:560px) {
+  .manual-grid {
+    grid-template-columns: 1fr;
+  }
+  .manual-hero {
+    background: var(--soft);
+    padding: 20px 14px;
+  }
+  .manual-search {
+    padding-inline: 10px 4px;
+  }
+  .manual-search input {
+    font-size: 16px;
+  }
+  .manual-heading a {
+    font-size: 13px;
+  }
+}
+
+[data-appearance="dark"] .manual-hero {
+  background:
+    linear-gradient(100deg, var(--soft) 32%, rgb(18 15 36 / 60%)),
+    url(/horizon.svg) right bottom/auto 85% no-repeat,
+    var(--soft);
+}

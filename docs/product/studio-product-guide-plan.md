@@ -1,6 +1,6 @@
 # Studio product guide
 
-Proposed help destination for signed-in users. Keep Create tool, first-tool onboarding, setup progress and their routes unchanged. Add a Product guide link only once the guide exists. Do not link help to onboarding.
+Studio help destination for signed-in users. Keep Create tool, first-tool onboarding, setup progress and their routes unchanged. Open Product guide from the lower sidebar or workspace search. Do not link help to onboarding.
 
 ## Experience
 
@@ -24,3 +24,7 @@ Open a searchable guide index from the lower sidebar or workspace search. Use a 
 - Validate article links across owner, admin, editor and analyst roles. Reject invalid and foreign workspace or tool IDs. Keep private data out of help content and URLs.
 - Check narrow screens, both themes, collapsed navigation, Back, bookmarked articles and unsaved edits. Verify existing onboarding still starts only from its intended entry points.
 - Release the guide link after these checks pass. Remove the link if help needs rollback. No change to onboarding or stored drafts is required.
+
+## Maintenance
+
+Update articles in `apps/studio/src/app/workspaces/guide/articles.ts` and replace screenshots in `apps/studio/public/guide` using sample data only. Run `apps/studio/tests/product-guide.spec.ts` against a local Studio before release. Check permission changes separately with real role assignments in a test workspace.
