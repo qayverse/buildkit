@@ -12,42 +12,42 @@ export async function proxy(request: NextRequest) {
   const configuration = analyzeConfiguration(process.env);
   const config = configuration.config;
   const signIn = request.nextUrl.pathname === "/sign-in";
-  // if (
-  //   config &&
-  //   request.nextUrl.pathname === "/" &&
-  //   (request.nextUrl.searchParams.has("code") ||
-  //     request.nextUrl.searchParams.has("error"))
-  // ) {
-  //   const host = request.headers.get("host");
-  //   const studio = host
-  //     ? request.nextUrl.protocol + "//" + host
-  //     : config.studio;
-  //   if (!isStudioOrigin(studio, config.studio))
-  //     return new NextResponse("Invalid Studio origin", {
-  //       status: 403,
-  //       headers: { "Cache-Control": "no-store" },
-  //     });
-  //   const target = new URL(
-  //     request.nextUrl.searchParams.has("error")
-  //       ? "/sign-in?step=link-invalid"
-  //       : request.cookies.get("bk-email-flow")?.value === "recovery"
-  //         ? "/auth/recovery/callback"
-  //         : "/auth/callback",
-  //     studio,
-  //   );
-  //   if (!request.nextUrl.searchParams.has("error"))
-  //     for (const key of ["code", "sb_flow_id"]) {
-  //       const value = request.nextUrl.searchParams.get(key);
-  //       if (value) target.searchParams.set(key, value);
-  //     }
-  //   return NextResponse.redirect(target.href + "#", {
-  //     status: 303,
-  //     headers: {
-  //       "Cache-Control": "private, no-store",
-  //       "Referrer-Policy": "no-referrer",
-  //     },
-  //   });
-  // }
+  if (
+    config &&
+    request.nextUrl.pathname === "/" &&
+    (request.nextUrl.searchParams.has("code") ||
+      request.nextUrl.searchParams.has("error"))
+  ) {
+    const host = request.headers.get("host");
+    const studio = host
+      ? request.nextUrl.protocol + "//" + host
+      : config.studio;
+    if (!isStudioOrigin(studio, config.studio))
+      return new NextResponse("Invalid Studio origin", {
+        status: 403,
+        headers: { "Cache-Control": "no-store" },
+      });
+    const target = new URL(
+      request.nextUrl.searchParams.has("error")
+        ? "/sign-in?step=link-invalid"
+        : request.cookies.get("bk-email-flow")?.value === "recovery"
+          ? "/auth/recovery/callback"
+          : "/auth/callback",
+      studio,
+    );
+    if (!request.nextUrl.searchParams.has("error"))
+      for (const key of ["code", "sb_flow_id"]) {
+        const value = request.nextUrl.searchParams.get(key);
+        if (value) target.searchParams.set(key, value);
+      }
+    return NextResponse.redirect(target.href + "#", {
+      status: 303,
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
   const changes = new Map<string, { value: string; options: CookieOptions }>();
   function finish(response: NextResponse) {
     for (const [name, { value, options }] of changes)
@@ -131,26 +131,26 @@ export async function proxy(request: NextRequest) {
 }
 export const config = {
   matcher: [
-    // "/overview",
-    // "/viewplans",
-    // "/billings",
-    // "/",
-    // "/sign-in",
-    // "/account",
-    // "/workspaces/:path*",
-    // "/onboarding/:path*",
-    // "/publishing/:path*",
-    // "/billing/:path*",
-    // "/admin/:path*",
-    // "/join/:path*",
-    // "/analytics",
-    // "/builder",
-    // "/create",
-    // "/leads",
-    // "/library",
-    // "/resources",
-    // "/rules",
-    // "/settings",
-    // "/tools/:path*",
+    "/overview",
+    "/viewplans",
+    "/billings",
+    "/",
+    "/sign-in",
+    "/account",
+    "/workspaces/:path*",
+    "/onboarding/:path*",
+    "/publishing/:path*",
+    "/billing/:path*",
+    "/admin/:path*",
+    "/join/:path*",
+    "/analytics",
+    "/builder",
+    "/create",
+    "/leads",
+    "/library",
+    "/resources",
+    "/rules",
+    "/settings",
+    "/tools/:path*",
   ],
 };
