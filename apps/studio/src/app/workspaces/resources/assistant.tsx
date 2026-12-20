@@ -48,6 +48,15 @@ export function ConnectedAssistant({
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const config = proposal?.draftConfig ?? proposal?.proposedConfig;
+  const pricing =
+    config?.pricing && typeof config.pricing === "object"
+      ? config.pricing
+      : undefined;
+  const labels = Array.isArray(config?.fields)
+    ? config.fields.flatMap((field) =>
+        typeof field?.label === "string" ? [field.label] : [],
+      )
+    : [];
   async function generate() {
     if (busy || request.current || !consent) return;
     consentToCredit(false);
@@ -168,7 +177,12 @@ export function ConnectedAssistant({
           <input
             value={currency}
             maxLength={3}
-            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+            disabled={busy}
+            onChange={(e) => {
+              approve(false);
+              consentToCredit(false);
+              setCurrency(e.target.value.toUpperCase());
+            }}
           />
         </label>
       )}
@@ -185,16 +199,22 @@ export function ConnectedAssistant({
                   "false",
                 ]
               }
-              onChange={(value) => answer({ ...answers, [question.id]: value })}
+              onChange={(value) => {
+                approve(false);
+                consentToCredit(false);
+                answer({ ...answers, [question.id]: value });
+              }}
             />
           ) : (
             <input
               required={question.required}
               type={question.type === "number" ? "number" : "text"}
               value={answers[question.id] ?? ""}
-              onChange={(e) =>
-                answer({ ...answers, [question.id]: e.target.value })
-              }
+              onChange={(e) => {
+                approve(false);
+                consentToCredit(false);
+                answer({ ...answers, [question.id]: e.target.value });
+              }}
             />
           )}
         </label>
@@ -247,20 +267,34 @@ export function ConnectedAssistant({
           <dl>
             <dt>Currency</dt>
             <dd>{String(config.currency ?? currency)}</dd>
-            <dt>Pricing</dt>
+            <dt>Customer questions</dt>
             <dd>
-              {Object.entries(
-                typeof config.pricing === "object" && config.pricing
-                  ? config.pricing
-                  : {},
-              )
-                .map(
-                  ([key, value]) =>
-                    key.replace(/([A-Z])/g, " $1").toLowerCase() +
-                    " · " +
-                    String(value).replaceAll("_", " "),
-                )
-                .join(" - ")}
+              {labels.join(" · ") ||
+                "No questions yet. Review this in the builder."}
+            </dd>
+            <dt>How the estimate works</dt>
+            <dd>
+              {pricing &&
+              "mode" in pricing &&
+              pricing.mode === "per_unit" &&
+              "unitRate" in pricing
+                ? "Quantity × " +
+                  String(pricing.unitRate) +
+                  " plus " +
+                  String("baseFee" in pricing ? pricing.baseFee : 0) +
+                  " per order."
+                : "Review the calculation and test a typical order before publishing."}
+            </dd>
+            <dt>Advanced</dt>
+            <dd>
+              <details>
+                <summary>Review calculation details</summary>
+                <pre
+                  style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+                >
+                  {JSON.stringify(pricing, null, 2)}
+                </pre>
+              </details>
             </dd>
           </dl>
           <p>
