@@ -1,3 +1,4 @@
+import { releaseHold } from "../common/release-check";
 import { customerConfig } from "../widgets/universal-widget.schema";
 import { buildDistribution, toOriginList } from "./distribution";
 import { evaluateWithAddons } from "../runtime/customer-runtime.service";
@@ -111,6 +112,11 @@ export class PublishingService {
     }
 
     const config = customerConfig(toRecord(version.config));
+    if (widget.publishedVersionId !== version.id) {
+      const message = releaseHold(widget.templateId);
+      if (message)
+        throw new BadRequestException({ code: "PRIVATE_EXAMPLE", message });
+    }
     this.assertVersionValidForPublish(config);
 
     const now = new Date();
@@ -190,6 +196,11 @@ export class PublishingService {
       });
     }
 
+    if (widget.publishedVersionId !== version.id) {
+      const message = releaseHold(widget.templateId);
+      if (message)
+        throw new BadRequestException({ code: "PRIVATE_EXAMPLE", message });
+    }
     if (widget.status === "archived") {
       throw new ConflictException("Restore the tool before publishing.");
     }

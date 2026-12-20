@@ -781,7 +781,7 @@ export class WidgetsService {
         versionNumber: created.versionNumber,
         status: created.status,
         checksum: created.checksum,
-        config: toRecord(created.config),
+        config: customerConfig(toRecord(created.config)),
         createdByUserId: created.createdByUserId,
         createdAt: created.createdAt.toISOString(),
       };

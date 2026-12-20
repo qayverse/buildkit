@@ -5,6 +5,7 @@ import { useUnsavedDraft } from "./unsaved";
 import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useFeedback, useNotice } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
 import { BrandSettings, DeviceSwitch } from "./appearance";
@@ -122,7 +123,7 @@ type Detail = {
   name: string;
   revision: number;
   config: Config;
-  versions: { id: string; versionNumber: number }[];
+  versions: { id: string; versionNumber: number; config: Config }[];
 };
 export default function ConnectedBuilder() {
   return (
@@ -130,6 +131,7 @@ export default function ConnectedBuilder() {
   );
 }
 function Builder({ access }: { access: Access }) {
+  const router = useRouter();
   const [attempt, retry] = useState(0);
   const [path, setPath] = useState("");
   const [detail, setDetail] = useState<Detail>();
@@ -282,7 +284,8 @@ function Builder({ access }: { access: Access }) {
       });
       revision.current = value.revision;
       setDetail(value);
-      setSaved(JSON.stringify(config));
+      setDraft(value.config);
+      setSaved(JSON.stringify(value.config));
       tell("All changes saved");
     } catch (e) {
       if (e instanceof Failure) {
@@ -396,6 +399,43 @@ function Builder({ access }: { access: Access }) {
         <Link href="/workspaces">Workspaces</Link>
       </main>
     );
+  const currentVersion = detail.versions.find(
+    (v) => JSON.stringify(v.config) === JSON.stringify(detail.config),
+  );
+  async function review(tool: Detail) {
+    if (dirty || busy || conflict || inFlight.current) return;
+    inFlight.current = true;
+    wait(true);
+    try {
+      const version =
+        currentVersion ??
+        (await api<Detail["versions"][number]>(
+          path + "/checkpoints",
+          "POST",
+          {},
+        ));
+      if (JSON.stringify(version.config) !== JSON.stringify(tool.config)) {
+        setConflict(true);
+        warn(
+          "This draft changed before review. Load the latest saved version and check the prices.",
+        );
+        return;
+      }
+      router.push(
+        "/publishing?workspace=" +
+          path.split("/")[1] +
+          "&tool=" +
+          tool.id +
+          "&review=" +
+          version.id,
+      );
+    } catch (e) {
+      warn(reason(e));
+    } finally {
+      inFlight.current = false;
+      wait(false);
+    }
+  }
   const field = draft.fields.find((f) => f.id === selected);
   return (
     <main className="lib tool-editor">
@@ -409,25 +449,25 @@ function Builder({ access }: { access: Access }) {
           </p>
         </div>
         <div className="lib-actions">
-          <Link
-            href={
-              "/publishing?workspace=" +
-              path.split("/")[1] +
-              "&tool=" +
-              detail.id
+          <Button
+            variant="outline"
+            disabled={
+              dirty ||
+              busy ||
+              conflict ||
+              (!currentVersion && !access.editTools)
             }
-            aria-disabled={dirty || busy}
             title={
               dirty
-                ? "Save or discard your changes before publishing."
+                ? "Save or discard your changes before reviewing."
                 : undefined
             }
-            onClick={(event) => {
-              if (dirty || busy) event.preventDefault();
-            }}
+            onClick={() => review(detail)}
           >
-            Review &amp; publish
-          </Link>
+            {currentVersion
+              ? "Review version " + currentVersion.versionNumber
+              : "Save version & review"}
+          </Button>
           {access.editTools && (
             <Button
               variant="outline"
@@ -465,13 +505,6 @@ function Builder({ access }: { access: Access }) {
               )}
             </Button>
           )}
-          <Button
-            variant="outline"
-            disabled={!access.editTools || busy || dirty || conflict}
-            onClick={() => checkpoint()}
-          >
-            Save version
-          </Button>
         </div>
       </div>
       {!access.editTools && (
@@ -840,6 +873,13 @@ function Builder({ access }: { access: Access }) {
       {tab === "Versions" && (
         <section className="panel lib-card">
           <h2>Saved versions</h2>
+          <Button
+            variant="outline"
+            disabled={!access.editTools || busy || dirty || conflict}
+            onClick={() => checkpoint()}
+          >
+            Save version
+          </Button>
           {!detail.versions.length && (
             <p>Save a version to create your first restore point.</p>
           )}
@@ -906,7 +946,7 @@ function Builder({ access }: { access: Access }) {
                   total: number;
                   currency: string;
                   validationErrors: { message: string }[];
-                  decisions: { label: string }[];
+                  decisions: { label: string; outcomeType: string }[];
                 }>(path + "/simulate", "POST", {
                   inputs,
                   configOverride: draft,
@@ -914,8 +954,11 @@ function Builder({ access }: { access: Access }) {
                 show(
                   value.validationErrors.length
                     ? value.validationErrors.map((e) => e.message).join(" · ")
-                    : value.decisions.length
-                      ? value.decisions.map((d) => d.label).join(" · ")
+                    : value.decisions.some((d) => d.outcomeType !== "addon")
+                      ? value.decisions
+                          .filter((d) => d.outcomeType !== "addon")
+                          .map((d) => d.label)
+                          .join(" · ")
                       : new Intl.NumberFormat("en-US", {
                           style: "currency",
                           currency: value.currency,

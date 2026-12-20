@@ -1,4 +1,5 @@
 "use client";
+import { releaseHold } from "../../../../api/src/common/release-check";
 import { useWorkspaceRefresh } from "../workspaces/refresh";
 import { useNotice } from "../feedback";
 import { useEffect, useRef, useState } from "react";
@@ -60,6 +61,8 @@ type Detail = {
   revision: number;
   distribution?: Distribution | null;
   allowedEmbedOrigins?: string[];
+  templateId?: string;
+  config?: Record<string, unknown>;
   publishedVersionId: string | null;
   versions: Version[];
 };
@@ -187,6 +190,17 @@ function Publishing({ access }: { access: Access }) {
           ),
         );
         setDetail(value);
+        const review = params.get("review");
+        if (review) {
+          const requested = value.versions.find((item) => item.id === review);
+          check(false);
+          setVersion(requested ? String(requested.versionNumber) : "");
+          if (!requested)
+            warn(
+              "That version is unavailable. Choose a saved version to review.",
+            );
+          return;
+        }
         setVersion(
           String(
             publishedVersion(value)?.versionNumber ??
@@ -216,6 +230,21 @@ function Publishing({ access }: { access: Access }) {
   const selected = detail?.versions.find(
     (v) => String(v.versionNumber) === version,
   );
+  const rates = selected?.config.pricing;
+  const price =
+    rates &&
+    typeof rates === "object" &&
+    "mode" in rates &&
+    rates.mode === "per_unit" &&
+    "unitRate" in rates &&
+    "baseFee" in rates
+      ? rates
+      : null;
+  const questions = selected?.config.fields;
+  const different =
+    selected &&
+    detail?.config &&
+    JSON.stringify(selected.config) !== JSON.stringify(detail.config);
   const capture = selected?.config.leadCapture;
   const needsWhatsAppNumber =
     !!capture &&
@@ -277,34 +306,43 @@ function Publishing({ access }: { access: Access }) {
       : selected.status === "published") &&
     allowed.length === savedOrigins.length &&
     allowed.every((origin, index) => origin === savedOrigins[index]);
-  const block = !access.publishTools
-    ? "An owner or admin can publish this tool."
-    : detail?.status === "archived"
-      ? "Restore this tool before publishing."
-      : brandBlocked
-        ? "Enable Powered by BuildKit and save a new version, or upgrade to Business or above."
-        : full
-          ? "Publish limit reached. Unpublish another tool or upgrade your plan."
-          : denied === "plan"
-            ? "Your plan does not allow this change. Review your plan limits."
-            : checking
-              ? quotaError || "Checking publishing limits…"
-              : needsWhatsAppNumber
-                ? "Fix the contact channel before publishing."
-                : !validOrigins
-                  ? "Check your embed origins."
-                  : !approved
-                    ? "Approve this version before publishing."
-                    : unchanged
-                      ? "This version is already live. Change embed origins or select a different version to update it."
-                      : "";
+  const hold =
+    selected && selected.id !== detail?.publishedVersionId
+      ? releaseHold(detail?.templateId)
+      : "";
+  const block = hold
+    ? hold
+    : !access.publishTools
+      ? "An owner or admin can publish this tool."
+      : detail?.status === "archived"
+        ? "Restore this tool before publishing."
+        : brandBlocked
+          ? "Enable Powered by BuildKit and save a new version, or upgrade to Business or above."
+          : full
+            ? "Publish limit reached. Unpublish another tool or upgrade your plan."
+            : denied === "plan"
+              ? "Your plan does not allow this change. Review your plan limits."
+              : checking
+                ? quotaError || "Checking publishing limits…"
+                : needsWhatsAppNumber
+                  ? "Fix the contact channel before publishing."
+                  : !validOrigins
+                    ? "Check your embed origins."
+                    : !approved
+                      ? "Approve this version before publishing."
+                      : unchanged
+                        ? "This version is already live. Change embed origins or select a different version to update it."
+                        : "";
   async function act(
     kind:
       "approve" | "publish" | "unpublish" | "rollback" | "preview" | "revoke",
   ) {
     if (!detail || busy) return;
     if (kind === "publish" && block) return;
-    if (kind === "rollback" && (brandBlocked || full || denied === "plan"))
+    if (
+      kind === "rollback" &&
+      (hold || brandBlocked || full || denied === "plan")
+    )
       return;
     if (
       ["preview", "revoke"].includes(kind)
@@ -561,6 +599,36 @@ function Publishing({ access }: { access: Access }) {
               tell("");
             }}
           />
+          {selected && (
+            <div className="review-summary">
+              <strong>
+                {selected.id === detail.publishedVersionId
+                  ? "Live now"
+                  : "Selected for review"}{" "}
+                · Version {version}
+              </strong>
+              {different && (
+                <p role="status">
+                  Your saved draft differs from this version. Only the selected
+                  version will go live.
+                </p>
+              )}
+              {Array.isArray(questions) && (
+                <p>
+                  Customers answer {questions.map((q) => q.label).join(", ")}
+                </p>
+              )}
+              {price && (
+                <p>
+                  Price per unit · {String(selected.config.currency)}{" "}
+                  {String(price.unitRate)}
+                  <br />
+                  One-time fee · {String(selected.config.currency)}{" "}
+                  {String(price.baseFee)}
+                </p>
+              )}
+            </div>
+          )}
           {approved ? (
             <p className="release-approved">
               <CheckCircle2 size={17} />
@@ -574,7 +642,7 @@ function Publishing({ access }: { access: Access }) {
             </p>
           )}
           <details>
-            <summary>Review configuration</summary>
+            <summary>Advanced configuration</summary>
             <pre
               style={{
                 maxHeight: 360,
@@ -586,7 +654,8 @@ function Publishing({ access }: { access: Access }) {
               {JSON.stringify(selected?.config, null, 2)}
             </pre>
           </details>
-          {!approved && selected && (
+          {hold && <p role="status">{hold}</p>}
+          {!hold && !approved && selected && (
             <>
               <label className="check">
                 <input
@@ -595,7 +664,8 @@ function Publishing({ access }: { access: Access }) {
                   onChange={(event) => check(event.target.checked)}
                   disabled={!access.publishTools || busy}
                 />
-                I have reviewed the inputs, prices and expected results
+                I checked the questions, rates and results for version {version}
+                . These are my business prices.
               </label>
               <div className="lib-actions">
                 <Button
@@ -740,6 +810,7 @@ function Publishing({ access }: { access: Access }) {
                   brandBlocked ||
                   full ||
                   denied === "plan" ||
+                  !!hold ||
                   !["approved", "published"].includes(selected.status)
                 }
                 onClick={() => act("rollback")}
