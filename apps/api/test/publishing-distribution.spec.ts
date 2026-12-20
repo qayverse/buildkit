@@ -194,6 +194,24 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
     expect(publicRes.body).not.toHaveProperty('workspaceId');
     expect(publicRes.body).not.toHaveProperty('createdByUserId');
 
+    const path = '/api/v1/workspaces/' + workspaceId + '/widgets/' + widgetId;
+    const auth = 'Bearer ' + tokenOwner;
+    const publicPath = '/api/v1/public/widgets/printing-quote-pub';
+    const quote = async (total: number) => {
+      const response = await request(app.getHttpServer()).post(publicPath + '/evaluate')
+        .send({ inputs: { quantity: 100 } }).expect(200);
+      expect(response.body.total).toBe(total);
+    };
+    await quote(30);
+    const updated = { ...created.body.config, pricing: { ...created.body.config.pricing, unitRate: 0.24 } };
+    const sample = await request(app.getHttpServer()).post(path + '/simulate')
+      .set('Authorization', auth).send({ inputs: { quantity: 100 }, configOverride: updated }).expect(200);
+    expect(sample.body.total).toBe(34);
+    expect(sample.body.sideEffectsRecorded).toBe(false);
+    await request(app.getHttpServer()).put(path + '/draft')
+      .set('Authorization', auth).set('If-Match', '"2"').send(updated).expect(200);
+    await quote(30);
+
     // Create v2, approve, publish, then rollback to v1
     const cp2 = await request(app.getHttpServer())
       .post(`/api/v1/workspaces/${workspaceId}/widgets/${widgetId}/checkpoints`)
@@ -207,26 +225,33 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
       .set('Authorization', `Bearer ${tokenOwner}`)
       .expect(200);
 
-    await request(app.getHttpServer())
-      .post(`/api/v1/workspaces/${workspaceId}/widgets/${widgetId}/publish`)
-      .set('Authorization', `Bearer ${tokenOwner}`)
-      .set('If-Match', '"2"')
+    const updatedRelease = await request(app.getHttpServer()).post(path + '/publish')
+      .set('Authorization', auth).set('If-Match', '"3"')
       .send({ versionId: cp2.body.id })
       .expect(200);
 
+    await quote(34);
+    const submit = () => request(app.getHttpServer()).post(publicPath + '/submissions')
+      .set('Idempotency-Key', 'print-test-order')
+      .send({ inputs: { quantity: 100 }, versionChecksum: updatedRelease.body.versionChecksum,
+        name: 'Sample Buyer', contact: 'buyer@example.com', termsAccepted: true }).expect(201);
+    const receipt = await submit();
+    expect(receipt.body.total).toBe(34);
+    expect((await submit()).body.receiptCode).toBe(receipt.body.receiptCode);
     const rolledBack = await request(app.getHttpServer())
       .post(`/api/v1/workspaces/${workspaceId}/widgets/${widgetId}/rollback`)
       .set('Authorization', `Bearer ${tokenOwner}`)
-      .set('If-Match', '"3"')
+      .set('If-Match', '"4"')
       .send({ targetVersionId: v1Id })
       .expect(200);
     expect(rolledBack.body.versionNumber).toBe(1);
 
+    await quote(30);
     // Unpublish -> public endpoint returns 404
     await request(app.getHttpServer())
       .post(`/api/v1/workspaces/${workspaceId}/widgets/${widgetId}/unpublish`)
       .set('Authorization', `Bearer ${tokenOwner}`)
-      .set('If-Match', '"4"')
+      .set('If-Match', '"5"')
       .expect(200);
 
     await request(app.getHttpServer())
