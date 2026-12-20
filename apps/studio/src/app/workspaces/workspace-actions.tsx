@@ -1,4 +1,5 @@
 "use client";
+import { toggleTheme } from "../account-preferences";
 import { confirmEditorExit } from "./builder/unsaved";
 import { personalSettings } from "../workspace-route";
 import Link from "next/link";
@@ -6,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
+  Moon,
+  Sun,
   Search,
   RefreshCw,
   Layers3,
@@ -295,6 +298,20 @@ export function WorkspaceActions({
           <Search />
           <span>Search workspace</span>
           <kbd>Ctrl K</kbd>
+        </button>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={() => window.dispatchEvent(new Event(toggleTheme))}
+        >
+          <span className="to-dark" title="Switch to dark mode">
+            <Moon aria-hidden="true" />
+            <span className="sr-only">Switch to dark mode</span>
+          </span>
+          <span className="to-light" title="Switch to light mode">
+            <Sun aria-hidden="true" />
+            <span className="sr-only">Switch to light mode</span>
+          </span>
         </button>
         <button
           title="Refresh workspace"

@@ -82,3 +82,47 @@ test("guide search, bookmarks and safe tool selection", async ({ page }) => {
   await page.goBack();
   await expect(page.locator(".manual-topic")).toHaveCount(9);
 });
+
+test("top bar changes the saved appearance and restores it on failure", async ({
+  page,
+}) => {
+  let appearance = "light";
+  let fail = false;
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    if (!request.url().endsWith("/settings/account"))
+      return route.fulfill({
+        json: { workspace: { name: "Example" }, role: "owner", profile: {} },
+      });
+    if (request.method() === "PATCH") {
+      if (fail) return route.fulfill({ status: 503 });
+      expect(request.headers()["if-match"]).toBe('"1"');
+      expect(request.postDataJSON().preferences.language).toBe("en");
+      appearance = request.postDataJSON().preferences.appearance;
+    }
+    return route.fulfill({
+      json: {
+        displayName: "Example",
+        email: "test@example.com",
+        revision: 1,
+        preferences: { language: "en", appearance },
+      },
+    });
+  });
+  await page.goto(guide);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect.poll(() => appearance).toBe("dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-appearance", "dark");
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect(page.locator(".manual-topic")).toHaveCount(9);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  fail = true;
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await expect(
+    page.getByText(/previous appearance has been restored/),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-appearance", "dark");
+});

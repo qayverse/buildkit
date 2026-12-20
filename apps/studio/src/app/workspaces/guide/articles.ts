@@ -169,7 +169,7 @@ export const articles: Article[] = [
     steps: [
       "Open Plan & usage. Check the reset date for monthly usage. Saved tools, live tools and seats reflect current capacity.",
       "Compare monthly and annual prices under Plans. White-label requires a request. Checkout depends on billing availability.",
-      "Use Payment & invoices for available records. All members can open Your account for personal settings and Settings for preferences.",
+      "Use Payment & invoices for available records. Use the sun or moon in the top bar to switch themes. Studio saves the choice to your account. Open Settings for other preferences.",
       "Language switching and workspace export are coming soon. In Data & security, review permanent deletion carefully. Only an owner should confirm deletion after checking the workspace name.",
     ],
     help: "If billing is unavailable, contact the workspace owner. Deleting a workspace is permanent. Switch workspaces instead if you just need another account.",

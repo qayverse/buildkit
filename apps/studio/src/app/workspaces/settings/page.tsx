@@ -22,7 +22,7 @@ import {
 
 import { Button, Loader } from "../../controls";
 
-import { preferencesChanged } from "../../account-preferences";
+import { preferencesChanged, themeSaved } from "../../account-preferences";
 import { isId } from "../../onboarding/store";
 import { settingsApi as call, failure } from "./client";
 import type { Bootstrap, Personal, Action } from "./types";
@@ -85,12 +85,24 @@ function Settings() {
   useEffect(() => {
     if (!loadPersonal) return;
     let active = true;
-    setAccountError("");
+    function syncTheme(event: Event) {
+      const updated = (event as CustomEvent<Personal>).detail;
+      setOriginal(updated);
+      setPersonal((previous) =>
+        previous ? { ...updated, displayName: previous.displayName } : updated,
+      );
+    }
+    window.addEventListener(themeSaved, syncTheme);
     call<Personal>("/api/settings/account")
       .then((person) => {
         if (active) {
-          setPersonal(person);
-          setOriginal(person);
+          setAccountError("");
+          setPersonal((previous) =>
+            previous && previous.revision > person.revision ? previous : person,
+          );
+          setOriginal((previous) =>
+            previous && previous.revision > person.revision ? previous : person,
+          );
         }
       })
       .catch((error) => {
@@ -98,6 +110,7 @@ function Settings() {
       });
     return () => {
       active = false;
+      window.removeEventListener(themeSaved, syncTheme);
     };
   }, [workspace, attempt, loadPersonal]);
   useEffect(() => {
@@ -398,7 +411,8 @@ function Settings() {
                       Coming soon
                     </button>
                     <span role="tooltip" id="language-tip">
-                      Language switching is coming soon to Studio and published tools.
+                      Language switching is coming soon to Studio and published
+                      tools.
                     </span>
                   </div>
                 </section>
