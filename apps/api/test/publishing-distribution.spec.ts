@@ -104,7 +104,7 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
     await app.close();
   });
 
-  it.each(['solar-estimator', 'eligibility-check', 'product-finder'])('keeps %s available privately only', async (templateId) => {
+  it.each(['solar-estimator'])('keeps %s available privately only', async (templateId) => {
     const path = '/api/v1/workspaces/' + workspaceId + '/widgets';
     const auth = 'Bearer ' + tokenOwner;
     const { body } = await request(app.getHttpServer())

@@ -113,7 +113,7 @@ export class PublishingService {
 
     const config = customerConfig(toRecord(version.config));
     if (widget.publishedVersionId !== version.id) {
-      const message = releaseHold(widget.templateId);
+      const message = releaseHold(widget.templateId, toRecord(version.config));
       if (message)
         throw new BadRequestException({ code: "PRIVATE_EXAMPLE", message });
     }
@@ -197,7 +197,7 @@ export class PublishingService {
     }
 
     if (widget.publishedVersionId !== version.id) {
-      const message = releaseHold(widget.templateId);
+      const message = releaseHold(widget.templateId, toRecord(version.config));
       if (message)
         throw new BadRequestException({ code: "PRIVATE_EXAMPLE", message });
     }

@@ -8,7 +8,7 @@ export interface SystemTemplateVersion extends TemplateSummaryDto {
 export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
   {
     id: "product-pricing",
-    version: "1.0.0",
+    version: "1.1.0",
     title: "Product pricing",
     description: "Estimate a bulk order using a unit price and fixed charge.",
     goal: "estimate",
@@ -18,11 +18,22 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     pricingModels: ["per_unit", "tiered"],
     defaultConfig: {
       schemaVersion: "1.0",
+      validationRules: [
+        {
+          id: "wholeCount",
+          fieldId: "quantity",
+          condition: "floor(quantity) == quantity",
+          message: "Enter a whole number.",
+        },
+      ],
       fields: [
         {
           id: "quantity",
           label: "Quantity",
           type: "number",
+          required: true,
+          max: 500,
+          step: 1,
           min: 1,
           defaultValue: 100,
         },
@@ -113,7 +124,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
   },
   {
     id: "event-budget",
-    version: "1.0.0",
+    version: "1.1.0",
     title: "Event & marquee budget",
     description: "Price each guest with a fixed venue fee.",
     goal: "quote",
@@ -123,11 +134,22 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
     pricingModels: ["per_unit", "package"],
     defaultConfig: {
       schemaVersion: "1.0",
+      validationRules: [
+        {
+          id: "wholeCount",
+          fieldId: "guests",
+          condition: "floor(guests) == guests",
+          message: "Enter a whole number.",
+        },
+      ],
       fields: [
         {
           id: "guests",
           label: "Guest count",
           type: "number",
+          required: true,
+          max: 300,
+          step: 1,
           min: 10,
           defaultValue: 200,
         },
@@ -142,7 +164,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
   },
   {
     id: "shipping-estimate",
-    version: "1.0.0",
+    version: "1.1.0",
     title: "Shipping estimator",
     description:
       "Estimate delivery by weight in kilograms, plus a handling fee.",
@@ -158,6 +180,8 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           id: "weightKg",
           label: "Package weight (kg)",
           type: "number",
+          required: true,
+          max: 25,
           min: 1,
           defaultValue: 5,
         },
@@ -172,7 +196,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
   },
   {
     id: "product-finder",
-    version: "1.0.0",
+    version: "1.1.0",
     title: "Product finder",
     description:
       "Try a budget threshold to compare two options in a private example.",
@@ -188,39 +212,44 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           id: "budget",
           label: "Target budget",
           type: "number",
+          required: true,
           min: 1,
           defaultValue: 100,
         },
       ],
+      results: {
+        kind: "recommendation",
+        headline: "Your match",
+        showBreakdown: false,
+        ctaLabel: "Contact the team",
+      },
       decisionRules: [
         {
           id: "matching",
           condition: "budget >= 100",
           outcomeType: "recommend",
           label: "Premium option",
-          explanation:
-            "Meets the template threshold. Review this rule before publishing.",
+          explanation: "Your budget covers the upgraded option.",
         },
         {
           id: "otherwise",
           condition: "budget < 100",
           outcomeType: "recommend",
           label: "Essential option",
-          explanation:
-            "Below the template threshold. Review this rule before publishing.",
+          explanation: "This option fits a smaller budget.",
         },
       ],
       pricing: {
         mode: "package",
         unitFieldId: "budget",
-        unitRate: 1,
+        unitRate: 0,
         baseFee: 0,
       },
     },
   },
   {
     id: "eligibility-check",
-    version: "1.0.0",
+    version: "1.1.0",
     title: "Eligibility check",
     description: "Verify minimum order or service qualification rules.",
     goal: "eligibility",
@@ -235,26 +264,31 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
           id: "items",
           label: "Order quantity",
           type: "number",
+          required: true,
           min: 1,
           defaultValue: 10,
         },
       ],
+      results: {
+        kind: "eligibility",
+        headline: "Order eligibility",
+        showBreakdown: false,
+        ctaLabel: "Contact the team",
+      },
       decisionRules: [
         {
           id: "matching",
           condition: "items >= 10",
           outcomeType: "eligible",
           label: "Eligible",
-          explanation:
-            "Meets the template threshold. Review this rule before publishing.",
+          explanation: "Your quantity meets the minimum order.",
         },
         {
           id: "otherwise",
           condition: "items < 10",
           outcomeType: "ineligible",
           label: "Below minimum",
-          explanation:
-            "Below the template threshold. Review this rule before publishing.",
+          explanation: "Increase your quantity to meet the minimum order.",
         },
       ],
       pricing: {

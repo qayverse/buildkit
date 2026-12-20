@@ -49,11 +49,40 @@ export function evaluateWithAddons(params: {
     });
   }
 
+  const results = params.config.results;
+  const kind =
+    results && typeof results === "object" && "kind" in results
+      ? results.kind
+      : undefined;
+  const decision = kind === "eligibility" || kind === "recommendation";
+  const matches = baseEval.decisions.filter(
+    (item) => item.outcomeType !== "addon",
+  );
+  if (decision && matches.length !== 1 && !baseEval.validationErrors.length)
+    baseEval.validationErrors.push({
+      fieldId: "_form",
+      message:
+        "We couldn't find a single matching result. Please contact the business.",
+    });
+  const outcome =
+    decision && matches.length === 1
+      ? matches[0]!.label + " — " + matches[0]!.explanation
+      : null;
+  const spread = rulesConfig.pricing?.rangeSpreadPercent ?? 0;
   return {
     ...baseEval,
-    subtotal: adjustedTotal,
-    total: adjustedTotal,
-    breakdown: adjustedBreakdown,
+    outcome,
+    rangeMin:
+      baseEval.rangeMin === null
+        ? null
+        : roundDecimal(adjustedTotal * (1 - spread / 100), decimals, rounding),
+    rangeMax:
+      baseEval.rangeMax === null
+        ? null
+        : roundDecimal(adjustedTotal * (1 + spread / 100), decimals, rounding),
+    subtotal: decision ? 0 : adjustedTotal,
+    total: decision ? 0 : adjustedTotal,
+    breakdown: decision ? [] : adjustedBreakdown,
     addonOffers,
   };
 }

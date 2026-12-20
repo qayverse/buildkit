@@ -85,7 +85,7 @@ export class CrmService {
     });
     const phone = lead.contact.replace(/[\s()-]/g, "");
     const whatsappUrl =
-      /^\+?[1-9]\d{6,14}$/.test(phone) && !lead.anonymizedAt
+      /^\+?[1-9]\d{6,14}$/.test(phone) && !lead.anonymizedAt && !lead.outcome
         ? "https://wa.me/" +
           phone.replace(/^\+/, "") +
           "?text=" +
@@ -319,18 +319,24 @@ export class CrmService {
         "Follow-up",
         "Tool",
         "Tool ID",
+        "Outcome",
+        "Price breakdown",
+        "Accepted extras",
       ],
       ...leads.map((lead) => [
         lead.receiptCode,
         lead.name,
         lead.contact,
         lead.status,
-        lead.quoteTotal,
-        lead.currency,
+        lead.outcome ? "" : lead.quoteTotal,
+        lead.outcome ? "" : lead.currency,
         lead.createdAt.toISOString(),
         lead.followUpAt?.toISOString() ?? "",
         names.get(lead.widgetId) ?? "Unavailable",
         lead.widgetId,
+        lead.outcome ?? "",
+        JSON.stringify(lead.breakdown),
+        JSON.stringify(lead.acceptedAddonIds),
       ]),
     ]
       .map((row) => row.map(csvCell).join(","))

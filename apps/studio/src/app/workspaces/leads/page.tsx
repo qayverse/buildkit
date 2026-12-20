@@ -20,6 +20,7 @@ import "./leads.css";
 type Tool = { id: string; name: string; status: string };
 type ToolCounts = Record<string, Record<string, number>>;
 type Lead = {
+  outcome?: string | null;
   versionNumber?: number | null;
   answerLabels?: Record<string, string>;
   breakdown?: { label: string; amount: number }[];
@@ -524,7 +525,7 @@ function WorkspaceInbox({ access }: { access: Access }) {
                             </button>
                           </td>
                           <td>
-                            {money(lead)}
+                            {lead.outcome || money(lead)}
                             <small>{lead.receiptCode}</small>
                           </td>
                           <td>
@@ -702,8 +703,10 @@ function LeadDetails({
             </a>
           )
         ))}
-      <strong className="crm-amount">{money(lead)}</strong>
-      <small>Original quote at submission</small>
+      <strong className="crm-amount">{lead.outcome || money(lead)}</strong>
+      <small>
+        {lead.outcome ? "Original result" : "Original quote at submission"}
+      </small>
       {!lead.anonymizedAt &&
         Array.isArray(lead.breakdown) &&
         lead.breakdown.length > 0 && (
@@ -1002,7 +1005,11 @@ function Analytics({
             {report.conversion === null
               ? "Conversion will appear after the first recorded start."
               : report.conversion.toFixed(1) +
-                "% start-to-submission conversion"}{" "}
+                "% start-to-submission conversion (" +
+                (report.totals.submit ?? 0) +
+                " submissions / " +
+                (report.totals.start ?? 0) +
+                " starts)"}{" "}
             / {report.abandoned} starts without a submission
           </p>
           {!toolId && tools && report.byTool && (

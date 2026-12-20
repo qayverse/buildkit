@@ -878,7 +878,7 @@ export class WidgetsService {
 
     // Strictly side-effect-free: no writes to leads, analytics_events, workspace_events, or billing.
     try {
-      return evaluateSampleWidget(config, input.inputs);
+      return evaluateSampleWidget(config, input.inputs, input.acceptedAddonIds);
     } catch (err) {
       if (err instanceof RulesEngineError) {
         throw new BadRequestException({

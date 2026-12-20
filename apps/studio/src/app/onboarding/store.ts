@@ -167,7 +167,7 @@ export async function persist(
         ? {
             templateId: ids[s.template],
             templateVersion:
-              ids[s.template] === "printing-quote" ? "1.1.0" : "1.0.0",
+              ids[s.template] === "solar-estimator" ? "1.0.0" : "1.1.0",
           }
         : {}),
     },

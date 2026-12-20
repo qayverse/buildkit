@@ -94,7 +94,7 @@ describe("Studio onboarding canonical pricing", () => {
         { ...config, onboardingAnswers: { studio: {} } },
         index === 6
           ? { monthlyBill: 35000, backupRequired: true }
-          : { [config.fields[0]!.id]: 100 },
+          : { [config.fields[0]!.id]: index === 2 ? 5 : 100 },
       );
       expect(config.fields.map((f) => f.id)).toEqual(
         [
@@ -115,7 +115,7 @@ describe("Studio onboarding canonical pricing", () => {
         );
       else if (index === 4)
         expect(evaluated.decisions.map((d) => d.label)).toContain("Eligible");
-      else expect(evaluated.total).toBe(251.25);
+      else expect(evaluated.total).toBe(index === 2 ? 13.75 : 251.25);
       expect(evaluated.currency).toBe("PKR");
     }
   });

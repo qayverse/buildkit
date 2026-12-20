@@ -107,6 +107,10 @@ export function readProjection(
         showPoweredBy: branding.showPoweredBy !== false,
       },
       results: {
+        kind:
+          results.kind === "recommendation" || results.kind === "eligibility"
+            ? results.kind
+            : undefined,
         headline: text(results.headline, 160),
         ctaLabel: text(results.ctaLabel, 80),
         showBreakdown: results.showBreakdown !== false,

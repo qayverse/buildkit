@@ -311,7 +311,7 @@ function Publishing({ access }: { access: Access }) {
     allowed.every((origin, index) => origin === savedOrigins[index]);
   const hold =
     selected && selected.id !== detail?.publishedVersionId
-      ? releaseHold(detail?.templateId)
+      ? releaseHold(detail?.templateId, selected.config)
       : "";
   const block = hold
     ? hold

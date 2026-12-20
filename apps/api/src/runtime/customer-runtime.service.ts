@@ -16,8 +16,8 @@ import {
   type WidgetLocale,
 } from "../common/contracts";
 import { PrismaService } from "../prisma/prisma.service";
-import {evaluateWithAddons} from "./evaluate-with-addons";
-export {evaluateWithAddons} from "./evaluate-with-addons";
+import { evaluateWithAddons } from "./evaluate-with-addons";
+export { evaluateWithAddons } from "./evaluate-with-addons";
 import { getLocaleContract } from "./locale-contract";
 
 function toRecord(value: unknown): Record<string, unknown> {
@@ -149,6 +149,7 @@ export class CustomerRuntimeService {
     customerName: string;
   }): string | null {
     const leadCapture = toRecord(params.config.leadCapture);
+    if (toRecord(params.config.results).kind) return null;
     const channel = leadCapture.channel;
     const rawNumber =
       typeof leadCapture.whatsappNumber === "string"
@@ -218,6 +219,7 @@ export class CustomerRuntimeService {
           versionChecksum: existing.versionChecksum ?? version.checksum,
           currency: existing.currency,
           total: existing.quoteTotal,
+          outcome: existing.outcome,
           breakdown: toBreakdown(existing.breakdown),
           acceptedAddonIds: toStringArray(existing.acceptedAddonIds),
           declinedAddonIds: toStringArray(existing.declinedAddonIds),
@@ -259,6 +261,16 @@ export class CustomerRuntimeService {
       });
     }
 
+    const accepted = evaluated.addonOffers
+      .filter((o) => o.accepted)
+      .map((o) => o.id);
+    const declined = evaluated.addonOffers
+      .filter((o) => o.declined)
+      .map((o) => o.id);
+    if (input.acceptedAddonIds.some((id) => !accepted.includes(id)))
+      throw new BadRequestException(
+        "An extra is no longer available. Recalculate before submitting.",
+      );
     const submissionId = randomUUID();
     const receiptCode = `BK-${randomBytes(4).toString("hex").toUpperCase()}`;
     const consentedAt = new Date();
@@ -277,13 +289,12 @@ export class CustomerRuntimeService {
           status: "new",
           inputs: input.inputs as Prisma.InputJsonValue,
           quoteTotal: evaluated.total,
+          outcome: evaluated.outcome,
           currency: evaluated.currency,
           locale: localeContract.locale,
           breakdown: evaluated.breakdown as unknown as Prisma.InputJsonValue,
-          acceptedAddonIds:
-            input.acceptedAddonIds as unknown as Prisma.InputJsonValue,
-          declinedAddonIds:
-            input.declinedAddonIds as unknown as Prisma.InputJsonValue,
+          acceptedAddonIds: accepted as Prisma.InputJsonValue,
+          declinedAddonIds: declined as Prisma.InputJsonValue,
           consentVersion: input.consentVersion,
           consentedAt,
           receiptCode,
@@ -327,14 +338,15 @@ export class CustomerRuntimeService {
       submissionId,
       receiptCode,
       idempotentReplay: false,
+      outcome: evaluated.outcome,
       widgetSlug: widget.slug,
       versionNumber: version.versionNumber,
       versionChecksum: version.checksum,
       currency: evaluated.currency,
       total: evaluated.total,
       breakdown: evaluated.breakdown,
-      acceptedAddonIds: input.acceptedAddonIds,
-      declinedAddonIds: input.declinedAddonIds,
+      acceptedAddonIds: accepted,
+      declinedAddonIds: declined,
       consentVersion: input.consentVersion,
       consentedAt: consentedAt.toISOString(),
       localeContract,

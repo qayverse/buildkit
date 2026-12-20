@@ -148,6 +148,7 @@ function Builder({ access }: { access: Access }) {
       ? "Fields"
       : section || (simple ? "Prices" : "Fields");
   const [canRemove, setCanRemove] = useState<boolean>();
+  const [extras, chooseExtras] = useState<string[]>([]);
   const [simulating, setSimulating] = useState(false);
   const [device, setDevice] = useState("Desktop");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -949,10 +950,15 @@ function Builder({ access }: { access: Access }) {
                   total: number;
                   currency: string;
                   validationErrors: { message: string }[];
-                  decisions: { label: string; outcomeType: string }[];
+                  decisions: {
+                    label: string;
+                    outcomeType: string;
+                    explanation: string;
+                  }[];
                 }>(path + "/simulate", "POST", {
                   inputs,
                   configOverride: draft,
+                  acceptedAddonIds: extras,
                 });
                 show(
                   value.validationErrors.length
@@ -960,7 +966,7 @@ function Builder({ access }: { access: Access }) {
                     : value.decisions.some((d) => d.outcomeType !== "addon")
                       ? value.decisions
                           .filter((d) => d.outcomeType !== "addon")
-                          .map((d) => d.label)
+                          .map((d) => d.label + " — " + d.explanation)
                           .join(" · ")
                       : new Intl.NumberFormat("en-US", {
                           style: "currency",
@@ -1074,6 +1080,28 @@ function Builder({ access }: { access: Access }) {
                 );
               })}
             </fieldset>
+            {Array.isArray(draft.decisionRules) &&
+              draft.decisionRules
+                .filter((r) => r.outcomeType === "addon")
+                .map((r) => (
+                  <label key={r.id}>
+                    <input
+                      type="checkbox"
+                      disabled={simulating}
+                      checked={extras.includes(r.id)}
+                      onChange={(e) => {
+                        show("");
+                        chooseExtras(
+                          e.target.checked
+                            ? [...extras, r.id]
+                            : extras.filter((id) => id !== r.id),
+                        );
+                      }}
+                    />
+                    Include {r.label} when available · {draft.currency}{" "}
+                    {r.priceDelta ?? 0}
+                  </label>
+                ))}
             {previewError && <p role="alert">{previewError}</p>}
             <button
               type="submit"

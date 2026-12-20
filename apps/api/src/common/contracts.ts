@@ -517,6 +517,7 @@ export type DuplicateWidgetInput = z.infer<typeof DuplicateWidgetSchema>;
 
 export const SimulateWidgetSchema = z
   .object({
+    acceptedAddonIds: z.array(z.string().max(64)).max(50).optional(),
     inputs: z.record(z.string(), z.unknown()).default({}),
     configOverride: z.record(z.string(), z.unknown()).optional(),
   })
@@ -952,6 +953,7 @@ export const PublicSubmissionSchema = z
 export type PublicSubmissionInput = z.infer<typeof PublicSubmissionSchema>;
 
 export interface CustomerReceiptDto {
+  outcome?: string | null;
   submissionId: string;
   receiptCode: string;
   idempotentReplay: boolean;

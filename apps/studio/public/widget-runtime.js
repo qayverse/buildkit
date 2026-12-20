@@ -225,8 +225,7 @@
   // A preselected option is not consent until the visitor confirms it.
   let analyticsAllowed;
   function track(eventType) {
-    if (config.preview || !analyticsAllowed || tracked.has(eventType))
-      return;
+    if (config.preview || !analyticsAllowed || tracked.has(eventType)) return;
     tracked.add(eventType);
     void api("/events", {
       eventId: crypto.randomUUID(),
@@ -328,11 +327,17 @@
           style: "currency",
           currency: result.currency,
         }).format(value);
-      byId("total").textContent = money(result.total);
-      if (config.results.showRange && result.rangeMin !== null)
+      byId("total").textContent = config.results.kind
+        ? ""
+        : money(result.total);
+      if (
+        !config.results.kind &&
+        config.results.showRange &&
+        result.rangeMin !== null
+      )
         byId("range").textContent =
           money(result.rangeMin) + " – " + money(result.rangeMax);
-      if (config.results.showBreakdown !== false)
+      if (!config.results.kind && config.results.showBreakdown !== false)
         for (const item of result.breakdown) {
           const row = document.createElement("li");
           const label = document.createElement("span"),
@@ -423,7 +428,10 @@
       complete = true;
       contact.hidden = true;
       byId("receipt").hidden = false;
-      byId("receipt-code").textContent = "Reference: " + result.receiptCode;
+      byId("receipt-code").textContent =
+        "Reference: " +
+        result.receiptCode +
+        (result.outcome ? " · " + result.outcome : "");
       feedback.textContent =
         result.localeContract.receiptConfirmed || text().received;
       form.querySelectorAll("input,select,button").forEach((input) => {

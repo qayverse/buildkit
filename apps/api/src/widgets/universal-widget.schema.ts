@@ -1,4 +1,4 @@
-import {evaluateWithAddons} from "../runtime/evaluate-with-addons";
+import { evaluateWithAddons } from "../runtime/evaluate-with-addons";
 import { z } from "zod";
 import { RulesEngineError } from "../rules/expression";
 import {
@@ -79,6 +79,7 @@ export const WidgetPricingSchema = z
 
 export const WidgetResultsSchema = z
   .object({
+    kind: z.enum(["recommendation", "eligibility"]).optional(),
     headline: z.string().trim().min(1).max(160).default("Estimated quote"),
     showBreakdown: z.boolean().default(true),
     showRange: z.boolean().default(false),
@@ -227,6 +228,7 @@ export function customerConfig(raw: Record<string, unknown>) {
 export function evaluateSampleWidget(
   rawConfig: Record<string, unknown>,
   inputs: Record<string, unknown>,
+  acceptedAddonIds: string[] = [],
 ): SampleSimulationResult {
   const candidate = customerConfig(rawConfig);
   const parsed = UniversalWidgetConfigSchema.safeParse(candidate);
@@ -237,6 +239,15 @@ export function evaluateSampleWidget(
     );
   const config: UniversalWidgetConfig = parsed.data;
 
-  if(config.decisionRules?.some(rule=>rule.outcomeType==="addon")) return evaluateWithAddons({config,inputs,acceptedAddonIds:[],declinedAddonIds:[]});
+  if (
+    config.results?.kind ||
+    config.decisionRules?.some((rule) => rule.outcomeType === "addon")
+  )
+    return evaluateWithAddons({
+      config,
+      inputs,
+      acceptedAddonIds,
+      declinedAddonIds: [],
+    });
   return evaluateWidgetRules(config as unknown as RulesWidgetConfig, inputs);
 }
