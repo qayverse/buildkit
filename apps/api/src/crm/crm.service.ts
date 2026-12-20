@@ -99,7 +99,42 @@ export class CrmService {
               ").",
           )
         : null;
-    return { ...lead, customerNote: lead.notes, notes, whatsappUrl };
+    const snapshot =
+      lead.versionId && !lead.anonymizedAt
+        ? await this.prisma.widgetVersion.findFirst({
+            where: {
+              workspaceId: tenant.workspaceId,
+              widgetId: lead.widgetId,
+              id: lead.versionId,
+            },
+            select: { versionNumber: true, config: true },
+          })
+        : null;
+    const config = snapshot?.config;
+    const fields =
+      config && typeof config === "object" && !Array.isArray(config)
+        ? config.fields
+        : null;
+    const answerLabels: Record<string, string> = Object.create(null);
+    if (Array.isArray(fields))
+      for (const field of fields) {
+        if (
+          field &&
+          typeof field === "object" &&
+          !Array.isArray(field) &&
+          typeof field.id === "string" &&
+          typeof field.label === "string"
+        )
+          answerLabels[field.id] = field.label;
+      }
+    return {
+      ...lead,
+      versionNumber: snapshot?.versionNumber ?? null,
+      answerLabels,
+      customerNote: lead.notes,
+      notes,
+      whatsappUrl,
+    };
   }
   async update(
     tenant: TenantContext,

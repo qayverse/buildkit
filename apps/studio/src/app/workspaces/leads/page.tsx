@@ -20,6 +20,9 @@ import "./leads.css";
 type Tool = { id: string; name: string; status: string };
 type ToolCounts = Record<string, Record<string, number>>;
 type Lead = {
+  versionNumber?: number | null;
+  answerLabels?: Record<string, string>;
+  breakdown?: { label: string; amount: number }[];
   widgetId: string;
   id: string;
   name: string;
@@ -674,6 +677,7 @@ function LeadDetails({
       <h2>{lead.name}</h2>
       <p className="lead-source-label">
         From <strong>{toolName}</strong>
+        {lead.versionNumber ? " · Version " + lead.versionNumber : ""}
       </p>
       <p>{lead.contact || "Personal information removed"}</p>
       {lead.contact &&
@@ -698,6 +702,26 @@ function LeadDetails({
           )
         ))}
       <strong className="crm-amount">{money(lead)}</strong>
+      <small>Original quote at submission</small>
+      {!lead.anonymizedAt &&
+        Array.isArray(lead.breakdown) &&
+        lead.breakdown.length > 0 && (
+          <details>
+            <summary>Price breakdown</summary>
+            <dl>
+              {lead.breakdown.map((item, i) =>
+                item &&
+                typeof item.label === "string" &&
+                typeof item.amount === "number" ? (
+                  <div key={i}>
+                    <dt>{item.label}</dt>
+                    <dd>{money({ ...lead, quoteTotal: item.amount })}</dd>
+                  </div>
+                ) : null,
+              )}
+            </dl>
+          </details>
+        )}
       {error && <p role="alert">{error}</p>}
       {lead.anonymizedAt && (
         <p>
@@ -768,7 +792,11 @@ function LeadDetails({
         <dl>
           {Object.entries(lead.inputs ?? {}).map(([key, value]) => (
             <div key={key}>
-              <dt>{key}</dt>
+              <dt>
+                {Object.hasOwn(lead.answerLabels ?? {}, key)
+                  ? lead.answerLabels?.[key]
+                  : key}
+              </dt>
               <dd>
                 {typeof value === "object"
                   ? JSON.stringify(value)
