@@ -501,7 +501,7 @@ export function evaluateWidgetRules(
         id: rule.id,
         outcomeType: rule.outcomeType,
         label: rule.label,
-        explanation: rule.explanation,
+        explanation: rule.explanation.replace(/\{\{(shortBy|nextPack)\}\}/g,(token,key:string)=>typeof derivedValues[key]==="number"?String(derivedValues[key]):token),
         priceDelta: delta,
       });
     }

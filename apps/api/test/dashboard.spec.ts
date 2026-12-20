@@ -245,7 +245,14 @@ describe("BE-04 Dashboard summaries, activity, usage, and search", () => {
       searchSolar.body.templates
         .map((template: { id: string }) => template.id)
         .sort(),
-    ).toEqual(["solar-estimator", "solar-package-demo"]);
+    ).toEqual([
+      "panel-cleaning",
+      "service-routing",
+      "solar-estimator",
+      "solar-installation",
+      "solar-package-demo",
+      "survey-ready",
+    ]);
 
     const searchLead = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/search?q=bilal`)

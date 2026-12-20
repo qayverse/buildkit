@@ -30,6 +30,7 @@ export type Config = Record<string, unknown> & {
   };
   currency?: string;
   pricing?: Record<string, unknown>;
+  derivedVariables?: {id:string;formula:string}[];
   sections?: { id: string; title: string; fieldIds: string[] }[];
   branding?: Record<string, unknown>;
   results?: Record<string, unknown>;

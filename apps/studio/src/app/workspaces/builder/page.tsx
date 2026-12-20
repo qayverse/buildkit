@@ -463,6 +463,42 @@ function Builder({ access }: { access: Access }) {
         <Link href="/workspaces">Workspaces</Link>
       </main>
     );
+  function updateRate(config: Config, id: string, value: string) {
+    const derivedVariables = config.derivedVariables?.map((v) =>
+      v.id === id ? { ...v, formula: value } : v,
+    );
+    const amount = (key: string) =>
+      Number(derivedVariables?.find((v) => v.id === key)?.formula);
+    const fields = config.fields.map((f) => {
+      const linked =
+        f.id + "Fee" === id ||
+        (f.id === "lights" && id === "lightingFee") ||
+        (id === "arrayFee" && f.id === "extra");
+      const materials =
+        f.id === "supplies" &&
+        ["attendanceRate", "withMaterialsRate"].includes(id);
+      if (!linked && !materials) return f;
+      const delta = materials
+        ? amount("withMaterialsRate") - amount("attendanceRate")
+        : Number(value);
+      return {
+        ...f,
+        label: f.label.replace(
+          / \([+-](?:Rs\. |\$)[^)]*\)$/,
+          () =>
+            " (" +
+            (delta < 0 ? "-" : "+") +
+            (config.currency === "PKR" ? "Rs. " : "$") +
+            Math.abs(delta).toLocaleString("en-US", {
+              maximumFractionDigits: 2,
+            }) +
+            (materials ? " per person" : "") +
+            ")",
+        ),
+      };
+    });
+    edit({ ...config, fields, derivedVariables });
+  }
   const currentVersion = detail.versions.find(
     (v) => JSON.stringify(v.config) === JSON.stringify(detail.config),
   );
@@ -678,6 +714,40 @@ function Builder({ access }: { access: Access }) {
           }}
         />
       )}
+      {tab === "Fields" &&
+        draft.derivedVariables?.some((v) =>
+          /^\d*(?:\.\d*)?$/.test(v.formula),
+        ) && (
+          <section className="panel lib-card">
+            <h2>Rates and limits · {draft.currency}</h2>
+            <p>
+              Replace the sample values, then check a typical order in Live
+              preview.
+            </p>
+            <fieldset
+              className="venue-rates"
+              disabled={!access.editTools || busy || conflict}
+            >
+              {draft.derivedVariables.map((v) =>
+                !/^\d*(?:\.\d*)?$/.test(v.formula) ? null : (
+                  <label key={v.id}>
+                    {v.id
+                      .replace(/([A-Z])/g, " $1")
+                      .replace(/^./, (x) => x.toUpperCase())}
+                    <input
+                      type="number"
+                      min="0"
+                      max="100000000"
+                      step="0.01"
+                      value={v.formula}
+                      onChange={(e) => updateRate(draft, v.id, e.target.value)}
+                    />
+                  </label>
+                ),
+              )}
+            </fieldset>
+          </section>
+        )}
       {draft.wedding === true && tab === "Fields" && (
         <section className="panel lib-card">
           <h2>Venue rates · PKR</h2>

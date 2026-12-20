@@ -1,3 +1,4 @@
+import { businessStarters } from "./business-starters";
 import type { TemplateGoal, TemplateSummaryDto } from "../common/contracts";
 
 export interface SystemTemplateVersion extends TemplateSummaryDto {
@@ -720,6 +721,7 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
       },
     },
   },
+  ...businessStarters,
 ];
 
 export function listSystemTemplates(filter?: {

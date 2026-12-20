@@ -55,6 +55,6 @@ export function recommendTemplates(input: {
     };
   });
 
-  scored.sort((a, b) => b.score - a.score || a.templateId.localeCompare(b.templateId));
+  scored.sort((a, b) => b.score - a.score);
   return scored;
 }

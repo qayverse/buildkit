@@ -96,7 +96,7 @@ describe('BE-03 Onboarding discovery, templates, and save/resume', () => {
       .set('Authorization', `Bearer ${tokenA}`)
       .expect(200);
 
-    expect(listRes.body.items.length).toBe(2);
+    expect(listRes.body.items.length).toBe(6);
     expect(listRes.body.items[1].id).toBe('solar-package-demo');
     expect(listRes.body.items[0].id).toBe('solar-estimator');
 
