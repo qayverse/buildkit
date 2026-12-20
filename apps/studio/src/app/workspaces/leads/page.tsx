@@ -1,4 +1,5 @@
 "use client";
+import { submissionsPerView } from "../../../../../api/src/common/conversion";
 import { useWorkspaceRefresh } from "../refresh";
 import { useFeedback } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
@@ -1006,13 +1007,13 @@ function Analytics({
           </div>
           <p className="crm-conversion">
             {report.conversion === null
-              ? "Conversion will appear after the first recorded start."
-              : report.conversion.toFixed(1) +
-                "% start-to-submission conversion (" +
+              ? "Conversion will appear after the first recorded view."
+              : report.conversion +
+                "% submissions per view (" +
                 (report.totals.submit ?? 0) +
                 " submissions / " +
-                (report.totals.start ?? 0) +
-                " starts)"}{" "}
+                (report.totals.view ?? 0) +
+                " views)"}{" "}
             / {report.abandoned} starts without a submission
           </p>
           {!toolId && tools && report.byTool && (
@@ -1115,7 +1116,7 @@ function ToolComparison({
               <th>Started</th>
               <th>Calculated</th>
               <th>Submitted</th>
-              <th>Start to submit</th>
+              <th>Submissions per view</th>
             </tr>
           </thead>
           <tbody>
@@ -1135,11 +1136,8 @@ function ToolComparison({
                     <strong>{row.submit ?? 0}</strong>
                   </td>
                   <td>
-                    {row.start
-                      ? Math.min(
-                          100,
-                          (100 * (row.submit ?? 0)) / row.start,
-                        ).toFixed(1) + "%"
+                    {row.view
+                      ? submissionsPerView(row.submit ?? 0, row.view) + "%"
                       : "—"}
                   </td>
                 </tr>

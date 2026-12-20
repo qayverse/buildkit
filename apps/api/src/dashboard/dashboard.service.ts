@@ -1,3 +1,4 @@
+import { reportingStart, submissionsPerView } from "../common/conversion";
 import { EntitlementsService } from "../billing/entitlements.service";
 import {
   BadRequestException,
@@ -65,11 +66,6 @@ function computeChangePercent(
   return Number((((current - previous) / previous) * 100).toFixed(2));
 }
 
-function computeConversionRate(leads: number, views: number): number | null {
-  if (views <= 0) return null;
-  return Number(((leads / views) * 100).toFixed(2));
-}
-
 function toRecord(value: unknown): Record<string, unknown> {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
@@ -109,9 +105,8 @@ export class DashboardService {
     query: OverviewQueryInput,
   ): Promise<WorkspaceOverviewDto> {
     const now = new Date();
-    const periodMs = query.days * 24 * 60 * 60 * 1000;
-    const currentStart = new Date(now.getTime() - periodMs);
-    const previousStart = new Date(now.getTime() - periodMs * 2);
+    const currentStart = reportingStart(query.days, now);
+    const previousStart = reportingStart(query.days * 2, now);
 
     const [
       draftWidgets,
@@ -122,6 +117,8 @@ export class DashboardService {
       profile,
       currentViews,
       previousViews,
+      currentSubmits,
+      previousSubmits,
       currentLeads,
       previousLeads,
       totalSessions,
@@ -173,6 +170,20 @@ export class DashboardService {
         where: {
           workspaceId: tenant.workspaceId,
           eventType: "view",
+          createdAt: { gte: previousStart, lt: currentStart },
+        },
+      }),
+      this.prisma.analyticsEvent.count({
+        where: {
+          workspaceId: tenant.workspaceId,
+          eventType: "submit",
+          createdAt: { gte: currentStart },
+        },
+      }),
+      this.prisma.analyticsEvent.count({
+        where: {
+          workspaceId: tenant.workspaceId,
+          eventType: "submit",
           createdAt: { gte: previousStart, lt: currentStart },
         },
       }),
@@ -275,8 +286,8 @@ export class DashboardService {
           changePercent: computeChangePercent(currentLeads, previousLeads),
         },
         conversionRate: {
-          currentPercent: computeConversionRate(currentLeads, currentViews),
-          previousPercent: computeConversionRate(previousLeads, previousViews),
+          currentPercent: submissionsPerView(currentSubmits, currentViews),
+          previousPercent: submissionsPerView(previousSubmits, previousViews),
         },
       },
       recentTools,

@@ -1,3 +1,4 @@
+import { reportingStart, submissionsPerView } from "../common/conversion";
 import { eventDimensions } from "../common/widget-analytics";
 import {
   BadRequestException,
@@ -396,9 +397,7 @@ export class CrmService {
     tenant: TenantContext,
     query: z.infer<typeof AnalyticsQuery>,
   ) {
-    const from = new Date();
-    from.setUTCHours(0, 0, 0, 0);
-    from.setUTCDate(from.getUTCDate() - query.days + 1);
+    const from = reportingStart(query.days);
     const where = {
       workspaceId: tenant.workspaceId,
       createdAt: { gte: from },
@@ -444,7 +443,7 @@ export class CrmService {
       days: query.days,
       totals: counts,
       byTool,
-      conversion: starts ? Math.min(100, (submits / starts) * 100) : null,
+      conversion: submissionsPerView(submits, counts.view ?? 0),
       abandoned: Math.max(0, starts - submits),
       sources,
       devices,

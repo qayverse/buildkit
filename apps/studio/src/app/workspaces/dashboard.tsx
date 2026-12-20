@@ -327,7 +327,7 @@ export function Dashboard({
                           "users",
                         ],
                         [
-                          "Leads per view",
+                          "Submissions per view",
                           overviewData.metrics.conversionRate.currentPercent ===
                           null
                             ? "—"

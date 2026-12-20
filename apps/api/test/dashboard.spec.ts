@@ -154,6 +154,15 @@ describe("BE-04 Dashboard summaries, activity, usage, and search", () => {
       });
     }
 
+    await prisma.analyticsEvent.create({
+      data: {
+        id: crypto.randomUUID(),
+        workspaceId: workspaceAId,
+        widgetId,
+        eventType: "submit",
+        createdAt: new Date(now - dayMs),
+      },
+    });
     await prisma.lead.create({
       data: {
         id: "00000000-0000-4000-8000-000000000031",
