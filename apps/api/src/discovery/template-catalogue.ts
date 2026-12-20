@@ -664,12 +664,59 @@ export const SYSTEM_TEMPLATES: readonly SystemTemplateVersion[] = [
       },
       leadCapture: {
         enabled: true,
+        direct: true,
         channel: "inbox",
         consentText: "I agree that the venue may contact me about this event.",
       },
       results: {
         headline: "Estimated package",
         ctaLabel: "5 · Ask about availability",
+      },
+    },
+  },
+  {
+    id: "solar-package-demo",
+    title: "Solar System Calculator",
+    version: "1.0.0",
+    description:
+      "Illustrative PKR packages by bill band and battery choice. An installer must confirm sizing and pricing.",
+    goal: "estimate",
+    industryIds: ["solar", "energy", "installation"],
+    unit: "kW",
+    pricingModels: ["package"],
+    defaultCurrency: "PKR",
+    defaultConfig: {
+      schemaVersion: "1.0",
+      fields: [
+        {
+          id: "monthlyBill",
+          label: "Monthly electricity bill (PKR)",
+          type: "number",
+          min: 1,
+          max: 500000,
+          required: true,
+          defaultValue: 25000,
+        },
+        {
+          id: "backupRequired",
+          label: "Battery backup required?",
+          type: "boolean",
+          defaultValue: false,
+        },
+      ],
+      derivedVariables: [
+        { id: "sampleKW", formula: "ceil(monthlyBill / 5000)" },
+      ],
+      pricing: {
+        mode: "formula",
+        formula: "sampleKW * 100000 + if(backupRequired, 250000, 0)",
+        decimals: 0,
+      },
+      leadCapture: { enabled: true, channel: "inbox", direct: true },
+      results: {
+        headline: "Illustrative solar package",
+        ctaLabel: "Request a quote",
+        showBreakdown: false,
       },
     },
   },

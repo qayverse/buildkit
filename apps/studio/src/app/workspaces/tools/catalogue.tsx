@@ -29,6 +29,7 @@ import "./catalogue.css";
 const icons: Record<string, LucideIcon> = {
   "product-pricing": Package,
   "printing-quote": Printer,
+  "solar-package-demo": Sun,
   "solar-estimator": Sun,
   "event-budget": CalendarDays,
   "shipping-estimate": Truck,
@@ -46,6 +47,10 @@ function TemplateIcon({ item }: { item: Template }) {
 const titleCase = (s: string) =>
   s === "ecommerce" ? "E-commerce" : s.charAt(0).toUpperCase() + s.slice(1);
 const examples: Record<string, [string, string]> = {
+  "solar-package-demo": [
+    "Bill band and optional battery",
+    "Rs. 25,000 bill → 5 kW example · Rs. 500,000",
+  ],
   "wedding-marquee": [
     "Lahore · 150–800 guests · WhatsApp enquiry",
     "300 Gold guests + hall and three extras = Rs. 1,065,000",
@@ -571,7 +576,11 @@ export function Catalogue({
                                 d.label + " — " + d.explanation,
                             )
                             .join(" · ")
-                        : new Intl.NumberFormat("en-US", {
+                        : (value.derivedValues?.sampleKW
+                            ? value.derivedValues.sampleKW +
+                              " kW sample package · "
+                            : "") +
+                          new Intl.NumberFormat("en-US", {
                             style: "currency",
                             currency: value.currency,
                           }).format(value.total),

@@ -106,6 +106,7 @@ export const WidgetBrandingSchema = z
 export const WidgetLeadCaptureSchema = z
   .object({
     enabled: z.boolean().default(true),
+    direct: z.boolean().optional(),
     channel: z.enum(["inbox", "whatsapp", "both"]).default("inbox"),
     whatsappNumber: z.string().trim().min(6).max(24).nullable().optional(),
     requireConsent: z.boolean().default(true),

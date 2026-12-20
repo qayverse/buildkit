@@ -121,7 +121,59 @@ export class CustomerRuntimeService {
       }
     }
 
+    const lead = toRecord(config.leadCapture);
+    const sampleKW =
+      widget.templateId === "solar-package-demo"
+        ? Number(evaluated.derivedValues.sampleKW)
+        : undefined;
+    const direct =
+      lead.direct === true &&
+      lead.enabled !== false &&
+      ["whatsapp", "both"].includes(String(lead.channel)) &&
+      !evaluated.validationErrors.length;
+    const phone = String(lead.whatsappNumber ?? "").replace(/[^0-9]/g, "");
+    const summary =
+      direct && Array.isArray(config.fields)
+        ? config.fields.flatMap((field) => {
+            const answer = input.inputs[field.id] ?? field.defaultValue;
+            if (
+              answer == null ||
+              (field.type === "text" && field.id !== "date")
+            )
+              return [];
+            return [
+              field.label +
+                ": " +
+                (typeof answer === "boolean"
+                  ? answer
+                    ? "Yes"
+                    : "No"
+                  : Array.isArray(answer)
+                    ? answer.join(", ") || "None"
+                    : String(answer)),
+            ];
+          })
+        : [];
+    const message = [
+      "Hello, please quote for " + widget.name,
+      ...summary,
+      sampleKW ? "Illustrative package: " + sampleKW + " kW" : "",
+      "Estimated total: " +
+        evaluated.currency +
+        " " +
+        evaluated.total.toLocaleString("en-US"),
+      config.wedding
+        ? "Please confirm availability, taxes and final charges."
+        : "Please confirm the final price.",
+    ]
+      .filter(Boolean)
+      .join("\n");
     return {
+      sampleKW,
+      whatsappUrl:
+        direct && /^[1-9]\d{9,14}$/.test(phone)
+          ? "https://wa.me/" + phone + "?text=" + encodeURIComponent(message)
+          : null,
       slug: widget.slug,
       versionNumber: version.versionNumber,
       versionChecksum: version.checksum,
@@ -280,7 +332,11 @@ export class CustomerRuntimeService {
       }
     }
 
-    if (toRecord(config.leadCapture).enabled === false) {
+    if (
+      toRecord(config.leadCapture).enabled === false ||
+      (toRecord(config.leadCapture).direct &&
+        toRecord(config.leadCapture).channel === "whatsapp")
+    ) {
       throw new BadRequestException({
         code: "LEAD_CAPTURE_DISABLED",
         message: "This tool is not accepting inquiries.",

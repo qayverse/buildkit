@@ -128,6 +128,8 @@ export function readProjection(
       },
       leadCapture: {
         enabled: lead.enabled !== false,
+        direct: lead.direct === true,
+        form: lead.channel !== "whatsapp",
         whatsapp:
           !value.isPreview &&
           lead.enabled !== false &&

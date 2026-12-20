@@ -270,7 +270,22 @@
       );
     });
   }
+  const actions = byId("quote-actions"),
+    directChat = byId("direct-wa"),
+    openForm = byId("open-form");
+  openForm?.addEventListener("click", () => {
+    contact.hidden = !contact.hidden;
+    openForm.setAttribute("aria-expanded", String(!contact.hidden));
+    if (!contact.hidden) byId("name").focus();
+  });
   function reset() {
+    if (actions) actions.hidden = true;
+    if (openForm) openForm.setAttribute("aria-expanded", "false");
+    if (directChat) {
+      directChat.hidden = true;
+      directChat.removeAttribute("href");
+    }
+    byId("solar-size").hidden = true;
     if (config.wedding) byId("per-guest").textContent = "";
     current = undefined;
     contact.hidden = true;
@@ -440,7 +455,25 @@
         input.addEventListener("change", schedule);
         addons.append(row);
       }
-      contact.hidden = config.lead.enabled === false;
+      if (Number.isFinite(result.sampleKW)) {
+        byId("solar-size").textContent =
+          result.sampleKW +
+          " kW illustrative package · An installer must verify sizing and price.";
+        byId("solar-size").hidden = false;
+      }
+      if (actions) {
+        actions.hidden = false;
+        if (
+          directChat &&
+          /^https:\/\/wa\.me\/[1-9]\d{9,14}\?text=/.test(result.whatsappUrl)
+        ) {
+          directChat.href = result.whatsappUrl;
+          directChat.hidden = false;
+        } else if (!openForm)
+          failure.textContent =
+            "WhatsApp is unavailable. Please contact the business directly.";
+      }
+      contact.hidden = !!actions || config.lead.enabled === false;
       if (matchMedia("(max-width:720px)").matches) {
         byId("result-title").scrollIntoView({
           block: "start",
@@ -506,6 +539,7 @@
         "Idempotency-Key": key,
       });
       complete = true;
+      if (actions) actions.hidden = true;
       contact.hidden = true;
       byId("receipt").hidden = false;
       byId("receipt-code").textContent =

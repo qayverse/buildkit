@@ -57,51 +57,68 @@ function LeadCaptureSettings({
       </label>
       <p>
         {enabled
-          ? "After calculating, customers can send their name and contact details to your Leads inbox."
+          ? "Choose how customers can request a quote after calculating."
           : "Visitors can calculate estimates without a contact form."}
       </p>
       {enabled && (
         <>
-          <label>
-            Consent message
-            <textarea
-              disabled={disabled}
-              required
-              maxLength={300}
-              rows={3}
-              value={String(
-                value.consentText ??
-                  "I agree to be contacted regarding this estimate.",
-              )}
-              onChange={(event) =>
-                update({
-                  consentText: event.target.value,
-                  requireConsent: true,
-                })
-              }
-            />
-          </label>
-          {wedding ? (
+          {!(value.direct && channel === "whatsapp") && (
             <label>
-              Venue WhatsApp number with country code
-              <input
-                type="tel"
+              Consent message
+              <textarea
                 disabled={disabled}
-                placeholder="+92..."
-                value={String(value.whatsappNumber ?? "")}
-                onChange={(e) =>
+                required
+                maxLength={300}
+                rows={3}
+                value={String(
+                  value.consentText ??
+                    "I agree to be contacted regarding this estimate.",
+                )}
+                onChange={(event) =>
                   update({
-                    channel: e.target.value.trim() ? "both" : "inbox",
-                    whatsappNumber: e.target.value.trim() || null,
+                    consentText: event.target.value,
+                    requireConsent: true,
                   })
                 }
               />
-              <small>
-                Add a number to show “Request a quote on WhatsApp”. Leave it
-                blank to receive enquiries in Leads only. Publish the updated
-                version to apply changes.
-              </small>
             </label>
+          )}
+          {wedding ? (
+            <>
+              <Dropdown
+                label="How customers request a quote"
+                disabled={disabled}
+                value={channel}
+                options={[
+                  { value: "inbox", label: "Form only" },
+                  { value: "whatsapp", label: "WhatsApp only" },
+                  { value: "both", label: "WhatsApp and form" },
+                ]}
+                onChange={(channel) => update({ channel, direct: true })}
+              />
+              {channel !== "inbox" && (
+                <label>
+                  Business WhatsApp number with country code
+                  <input
+                    type="tel"
+                    disabled={disabled}
+                    placeholder="+92..."
+                    value={String(value.whatsappNumber ?? "")}
+                    onChange={(e) =>
+                      update({
+                        direct: true,
+                        whatsappNumber: e.target.value || null,
+                      })
+                    }
+                  />
+                  <small>
+                    WhatsApp opens a prepared message. Only submitted forms
+                    appear in Leads. Publish the updated version to apply
+                    changes.
+                  </small>
+                </label>
+              )}
+            </>
           ) : (
             <Dropdown
               label="Contact channel"
@@ -932,7 +949,9 @@ function Builder({ access }: { access: Access }) {
           />
           <LeadCaptureSettings
             wedding={
-              draft.wedding === true || detail.templateId === "event-budget"
+              draft.wedding === true ||
+              detail.templateId === "event-budget" ||
+              detail.templateId === "solar-package-demo"
             }
             workspace={path.split("/")[1]}
             value={draft.leadCapture ?? {}}
@@ -1049,6 +1068,7 @@ function Builder({ access }: { access: Access }) {
                 );
                 const value = await api<{
                   total: number;
+                  derivedValues?: { sampleKW?: number };
                   currency: string;
                   validationErrors: { message: string }[];
                   decisions: {
@@ -1069,7 +1089,11 @@ function Builder({ access }: { access: Access }) {
                           .filter((d) => d.outcomeType !== "addon")
                           .map((d) => d.label + " — " + d.explanation)
                           .join(" · ")
-                      : new Intl.NumberFormat("en-US", {
+                      : (value.derivedValues?.sampleKW
+                          ? value.derivedValues.sampleKW +
+                            " kW sample package · "
+                          : "") +
+                        new Intl.NumberFormat("en-US", {
                           style: "currency",
                           currency: value.currency,
                           minimumFractionDigits: Number(

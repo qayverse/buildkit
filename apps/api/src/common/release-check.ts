@@ -71,12 +71,28 @@ export function releaseHold(
         String(capture.whatsappNumber).replace(/[ ()-]/g, ""),
       ) ||
       !("channel" in capture) ||
-      capture.channel !== "both" ||
+      !["both", "whatsapp"].includes(String(capture.channel)) ||
       !("enabled" in capture) ||
       !capture.enabled
     )
       return "Enable enquiries and enter the venue’s WhatsApp number with country code in Appearance.";
   }
+  const lead = config?.leadCapture;
+  if (
+    lead &&
+    typeof lead === "object" &&
+    "direct" in lead &&
+    lead.direct &&
+    "enabled" in lead &&
+    lead.enabled &&
+    "channel" in lead &&
+    lead.channel !== "inbox" &&
+    (!("whatsappNumber" in lead) ||
+      !/^\+?[1-9]\d{9,14}$/.test(
+        String(lead.whatsappNumber).replace(/[ ()-]/g, ""),
+      ))
+  )
+    return "Add a WhatsApp number with country code in Appearance or select Form only.";
   const result = config?.results;
   if (
     result &&

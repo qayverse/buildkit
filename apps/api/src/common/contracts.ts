@@ -905,6 +905,7 @@ export interface AddonOfferDto {
 }
 
 export interface PublicEvaluationResponseDto {
+ whatsappUrl?:string|null;sampleKW?:number;
   slug: string;
   versionNumber: number;
   versionChecksum: string;

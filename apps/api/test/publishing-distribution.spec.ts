@@ -259,6 +259,32 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
       .expect(404);
   });
 
+  it('quotes solar packages and keeps WhatsApp-only requests out of the inbox', async () => {
+    const auth = 'Bearer ' + tokenOwner;
+    const base = '/api/v1/workspaces/' + workspaceId + '/widgets';
+    const post = (path: string) => request(app.getHttpServer()).post(path).set('Authorization', auth);
+    const create = await post(base).send({
+      source: 'template', templateId: 'solar-package-demo', slug: 'sample-solar', name: 'Solar demo',
+      config: { leadCapture: { enabled: true, direct: true, channel: 'whatsapp', whatsappNumber: '+12025550123' } },
+    }).expect(201);
+    const path = base + '/' + create.body.id;
+    const versionId = create.body.versions[0].id;
+    await post(path + '/versions/' + versionId + '/approve').expect(200);
+    const pub = await post(path + '/publish').set('If-Match', '"1"').send({ versionId }).expect(200);
+    const url = '/api/v1/public/widgets/sample-solar';
+    const inputs = { monthlyBill: 25000, backupRequired: false };
+    const result = await request(app.getHttpServer()).post(url + '/evaluate').send({ inputs }).expect(200);
+    expect(result.body.total).toBe(500000);
+    expect(result.body.sampleKW).toBe(5);
+    expect(new URL(result.body.whatsappUrl).searchParams.get('text')).toContain('500,000');
+    const backup = await request(app.getHttpServer()).post(url + '/evaluate').send({ inputs: { ...inputs, backupRequired: true } }).expect(200);
+    expect(backup.body.total).toBe(750000);
+    await request(app.getHttpServer()).post(url + '/submissions').send({
+      inputs, versionChecksum: pub.body.versionChecksum, name: 'Test User', contact: 'demo@example.com', termsAccepted: true,
+    }).expect(400);
+    await post(path + '/unpublish').set('If-Match', '"2"').expect(200);
+  });
+
   it('publishes reviewed venue rates and stores the same total as the WhatsApp enquiry', async () => {
     const auth = 'Bearer ' + tokenOwner;
     const base = '/api/v1/workspaces/' + workspaceId + '/widgets';
