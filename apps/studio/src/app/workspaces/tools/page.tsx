@@ -46,6 +46,8 @@ function ScopedTools() {
         ":" +
         params.has("library") +
         ":" +
+        params.get("start") +
+        ":" +
         (params.get("q") ?? "")
       }
     />
@@ -53,6 +55,7 @@ function ScopedTools() {
 }
 function ToolsView() {
   const router = useRouter();
+  const chooser = useRef<HTMLDialogElement>(null);
   const permissionsRef = useRef<Awaited<ReturnType<typeof loadAccess>> | null>(
     null,
   );
@@ -102,9 +105,9 @@ function ToolsView() {
     const id = new URLSearchParams(location.search).get("workspace") || "";
     const controller = new AbortController();
     const typing = query.trim() !== lastSearch.current;
-    setFiltering(true);
     const timer = setTimeout(
       async () => {
+        setFiltering(true);
         lastSearch.current = query.trim();
         if (!isId(id)) {
           setFiltering(false);
@@ -223,9 +226,40 @@ function ToolsView() {
           <p>Create, edit and manage your customer tools.</p>
         </div>
         {workspace && (
-          <Link className="library-launch" href={libraryHref}>
-            <Plus size={17} /> Open template library
-          </Link>
+          <div className="create-links">
+            <Link href={libraryHref}>Template library</Link>
+            {editable && (
+              <Button onClick={() => chooser.current?.showModal()}>
+                <Plus size={17} /> Create tool
+              </Button>
+            )}
+          </div>
+        )}
+        {workspace && editable && (
+          <Overlay
+            panel={chooser}
+            title="Create tool"
+            className="create-chooser"
+          >
+            <h2>How would you like to start?</h2>
+            <p>Your new tool stays private until you publish it.</p>
+            <Link href={libraryHref + "&start=manual"}>
+              <Plus />
+              <span>
+                <strong>Start from scratch</strong>Choose your questions, prices
+                and results.
+              </span>
+              <ArrowUpRight />
+            </Link>
+            <Link href={libraryHref}>
+              <Layers3 />
+              <span>
+                <strong>Choose a template</strong>Try a working example and
+                adjust it for your business.
+              </span>
+              <ArrowUpRight />
+            </Link>
+          </Overlay>
         )}
       </div>
       <div className="lib-filters" aria-busy={filtering}>
@@ -237,6 +271,7 @@ function ToolsView() {
             maxLength={120}
             value={query}
             onChange={(event) => {
+              setFiltering(true);
               search(event.target.value);
               paginate([""]);
             }}
@@ -466,13 +501,17 @@ function ToolsView() {
           items &&
           editable &&
           !selectingTools && (
-            <Link className="tool-create-card" href={libraryHref}>
+            <button
+              type="button"
+              className="tool-create-card"
+              onClick={() => chooser.current?.showModal()}
+            >
               <span className="tool-create-icon">
                 <Plus size={26} aria-hidden="true" />
               </span>
               <strong>Create new tool</strong>
               <span>Choose a template or start from scratch</span>
-            </Link>
+            </button>
           )}
       </div>
       <nav aria-label="Tools pagination">

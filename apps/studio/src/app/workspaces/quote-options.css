@@ -1,0 +1,137 @@
+:is(.tool-editor .preview-fields, .template-preview) .quote-options legend {
+  font-size: 14px;
+  font-weight: 650;
+  padding: 0;
+  margin-bottom: 10px;
+}
+:is(.tool-editor .preview-fields, .template-preview) .quote-options {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+:is(.tool-editor .preview-fields, .template-preview) .quote-options {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  container-type: inline-size;
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--ink);
+  padding: 14px;
+  margin: 0;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check:hover {
+  border-color: color-mix(in srgb, var(--purple) 50%, var(--border));
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check:has(:checked) {
+  border-color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 7%, var(--surface));
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check:focus-within {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check
+  input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 0;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid #838aa0;
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check
+  input[type="radio"] {
+  border-radius: 50%;
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check
+  input:checked {
+  border-color: var(--purple);
+  background: var(--purple);
+}
+:is(.tool-editor .preview-fields, .template-preview)
+  .quote-options
+  label.check
+  input:checked::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+:is(.tool-editor .preview-fields, .template-preview) .quote-option-name {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 650;
+  line-height: 1.45;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+:is(.tool-editor .preview-fields, .template-preview) .quote-option-name small {
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+:is(.tool-editor .preview-fields, .template-preview) .quote-option-price {
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  max-width: 155px;
+}
+@container (max-width:365px) {
+  :is(.tool-editor .preview-fields, .template-preview)
+    .quote-options
+    label.check {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 12px;
+  }
+  :is(.tool-editor .preview-fields, .template-preview) .quote-option-price {
+    grid-column: 2;
+    max-width: none;
+  }
+}
+@media (forced-colors: active) {
+  :is(.tool-editor .preview-fields, .template-preview)
+    .quote-options
+    label.check
+    input {
+    appearance: auto;
+  }
+}

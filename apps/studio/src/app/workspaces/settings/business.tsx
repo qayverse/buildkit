@@ -500,7 +500,12 @@ export function Business({ base, data, busy, act }: Context) {
             )}
             {binding && (
               <div className="settings-binding">
-                <h3>Tool fact bindings</h3>
+                <h3>Link business details</h3>
+                <p>
+                  Link a value here to review future changes across tools. For a
+                  one-time copy, enter the value in the tool editor instead.
+                  Review each affected draft before applying changes.
+                </p>
                 <Dropdown
                   label="Tool field"
                   value={target}

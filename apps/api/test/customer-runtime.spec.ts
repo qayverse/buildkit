@@ -177,6 +177,14 @@ describe('BE-10 Customer runtime, server recalculation, FR-19 add-ons, FR-21 i18
       })
       .expect(200);
 
+    const preview = await request(app.getHttpServer())
+      .post('/api/v1/workspaces/' + workspaceId + '/widgets/' + widgetId + '/simulate')
+      .set('Authorization', 'Bearer ' + tokenOwner)
+      .send({ inputs: { kw: 5 } })
+      .expect(200);
+    expect(preview.body.sideEffectsRecorded).toBe(false);
+    expect(preview.body.total).toBe(evalEn.body.total);
+    expect(preview.body.breakdown).toEqual(evalEn.body.breakdown);
     expect(evalEn.body.total).toBe(780000);
     expect(evalEn.body.localeContract.direction).toBe('ltr');
     expect(evalEn.body.addonOffers).toHaveLength(1);

@@ -1,8 +1,14 @@
 "use client";
+import { QuoteOptions } from "../quote-options";
+import { optionPrice } from "../../public-runtime/option-price";
+import { ManualStart } from "../builder/manual";
+import { UnitStarter } from "./unit-starter";
+import { ConnectedAssistant } from "../resources/assistant";
+import Link from "next/link";
 import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, reason } from "../../onboarding/store";
+import { api, reason, Failure } from "../../onboarding/store";
 import {
   Star,
   Search,
@@ -26,6 +32,7 @@ import "./catalogue.css";
 const icons: Record<string, LucideIcon> = {
   "product-pricing": Package,
   "printing-quote": Printer,
+  "solar-package-demo": Sun,
   "solar-estimator": Sun,
   "event-budget": CalendarDays,
   "shipping-estimate": Truck,
@@ -42,18 +49,77 @@ function TemplateIcon({ item }: { item: Template }) {
 }
 const titleCase = (s: string) =>
   s === "ecommerce" ? "E-commerce" : s.charAt(0).toUpperCase() + s.slice(1);
+const examples: Record<string, [string, string]> = {
+  "solar-package-demo": [
+    "Bill band and optional battery",
+    "Rs. 25,000 bill → 5 kW example · Rs. 500,000",
+  ],
+  "wedding-marquee": [
+    "Lahore · 150–800 guests · WhatsApp enquiry",
+    "300 Gold guests + hall and three extras = Rs. 1,065,000",
+  ],
+  "vinyl-banner": [
+    "Area rate, minimum area and finishing",
+    "2 × 1.5 m at $18/m² = $54",
+  ],
+  "buffet-trays": [
+    "Servings per tray and delivery fee",
+    "25 guests need 3 trays at $48 = $144",
+  ],
+  "gift-pack": [
+    "Box prices and wrapping per box",
+    "12 standard boxes at $18 = $216",
+  ],
+  "paint-labour": [
+    "Labour per square metre, per coat",
+    "5 × 4 m room, 3 m high, two coats = $324",
+  ],
+  "printing-quote": [
+    "Your price per copy and setup fee",
+    "100 copies × $0.20 + $10 = $30",
+  ],
+  "event-budget": [
+    "Your meal price and venue hire",
+    "200 guests × PKR 2,500 + 150,000 = 650,000",
+  ],
+  "shipping-estimate": [
+    "Your price per kilogram and handling fee",
+    "5 kg × $5 + $3 = $28",
+  ],
+  "product-pricing": [
+    "Your unit price and order fee",
+    "100 items × $20 = $2,000",
+  ],
+  "product-finder": ["Your budget threshold", "Match a customer to an option"],
+  "eligibility-check": ["Your minimum order", "Check if an order qualifies"],
+  "solar-estimator": ["A sample monthly bill", "Private example only"],
+};
 type Template = {
+  version: string;
   id: string;
   title: string;
   description: string;
   goal: string;
   industryIds: string[];
   defaultConfig?: {
+    currency?: string;
+    wedding?: boolean;
     fields?: {
       id: string;
       label: string;
       type: string;
+      chargeBy?: string;
+      required?: boolean;
+      options?: {
+        value: string;
+        label: string;
+        description?: string;
+        priceDelta?: number;
+      }[];
       defaultValue?: unknown;
+      min?: number;
+      max?: number;
+      step?: number;
     }[];
   };
 };
@@ -67,7 +133,13 @@ export function Catalogue({
   onCreated: (id: string) => void;
 }) {
   const params = useSearchParams();
+  const creating = useRef(false);
+  const requestSlug = useRef("");
+  const [manualError, manualWarn] = useState("");
   const preview = useRef<HTMLDialogElement>(null);
+  const [start, setStart] = useState<"manual" | "unit" | "assist" | "">(
+    params.get("start") === "manual" ? "manual" : "",
+  );
   const [items, set] = useState<Template[]>([]),
     [loading, setLoading] = useState(true),
     [attempt, retry] = useState(0),
@@ -83,23 +155,32 @@ export function Catalogue({
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
   useEffect(() => {
-    if (selected && !preview.current?.open) preview.current?.showModal();
+    if (!selected || preview.current?.open) return;
+    preview.current?.showModal();
+    preview.current?.querySelector("form")?.requestSubmit();
   }, [selected]);
+  const manualOpen = start === "manual";
   useEffect(() => {
+    if (manualOpen) return;
     let active = true;
-    setLoading(true);
-    warn("");
     Promise.all([
       fetch("/api/templates", { cache: "no-store" }).then(async (response) => {
         if (!response.ok) throw Error("Template service is unavailable.");
         return response.json();
       }),
-      api<{ items: Template[] }>("/" + workspace + "/templates/favorites"),
+      api<{ items: Template[] }>(
+        "/" + workspace + "/templates/favorites",
+      ).catch(() => null),
     ])
       .then(([catalogue, saved]) => {
         if (active) {
+          warn("");
           set(catalogue.items);
-          favorite(saved.items.map((item) => item.id));
+          if (saved) favorite(saved.items.map((item) => item.id));
+          else
+            warn(
+              "Saved favourites are unavailable. You can still try examples.",
+            );
         }
       })
       .catch((e) => {
@@ -111,12 +192,20 @@ export function Catalogue({
     return () => {
       active = false;
     };
-  }, [workspace, attempt]);
+  }, [workspace, attempt, manualOpen]);
   useWorkspaceRefresh(() => {
     if (!busy) retry((n) => n + 1);
   });
-  async function create(template?: Template) {
-    if (busy || !editable) return;
+  async function create(
+    template?: Template,
+    name?: string,
+    config?: Record<string, unknown>,
+  ) {
+    if (busy || !editable || creating.current) return;
+    creating.current = true;
+    manualWarn("");
+    if (config?.manual && !requestSlug.current)
+      requestSlug.current = "tool-" + crypto.randomUUID();
     wait(true);
     warn("");
     try {
@@ -126,13 +215,35 @@ export function Catalogue({
         {
           source: template ? "template" : "blank",
           templateId: template?.id,
-          name: template?.title ?? "Untitled tool",
-          slug: "tool-" + crypto.randomUUID(),
+          templateVersion: template?.version,
+          name: name ?? template?.title ?? "Untitled tool",
+          config,
+          slug: config?.manual
+            ? requestSlug.current
+            : "tool-" + crypto.randomUUID(),
         },
       );
       onCreated(created.id);
     } catch (e) {
-      warn(reason(e));
+      if (config?.manual) {
+        // A slow response can arrive after the draft has already been committed.
+        if (!(e instanceof Failure) || e.status >= 500 || e.status === 409) {
+          const recent = await api<{ items: { id: string; slug: string }[] }>(
+            "/" + workspace + "/widgets?limit=50&sort=updated_desc",
+          ).catch(() => null);
+          const found = recent?.items.find(
+            (item) => item.slug === requestSlug.current,
+          );
+          if (found) {
+            onCreated(found.id);
+            return;
+          }
+          manualWarn(
+            "We couldn't confirm the save. Your questions are still here. Check My tools or retry with the same draft.",
+          );
+        } else manualWarn(reason(e));
+      } else warn(reason(e));
+      creating.current = false;
     } finally {
       wait(false);
     }
@@ -140,15 +251,36 @@ export function Catalogue({
   const industries = Array.from(
     new Set(items.flatMap((t) => t.industryIds)),
   ).sort();
+  const searchAliases: Record<string, string> = {
+    "printing-quote": "flyers leaflets cards copies printing",
+    "event-budget": "catering dinner wedding venue marquee party guests",
+    "shipping-estimate": "delivery courier parcel freight kg",
+    "product-pricing": "bulk wholesale price per unit supplier",
+    "product-finder": "recommendation shop budget",
+    "eligibility-check": "minimum order qualify",
+  };
   const filtered = items.filter(
     (t) =>
       (goal === "All" || t.goal === goal) &&
       (industry === "All" || t.industryIds.includes(industry)) &&
       (!saved || favorites.includes(t.id)) &&
-      [t.title, t.description, t.goal, ...t.industryIds]
-        .join(" ")
+      query
+        .trim()
         .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+        .split(/\s+/)
+        .every((word) =>
+          [
+            t.title,
+            t.id,
+            t.description,
+            t.goal,
+            ...t.industryIds,
+            searchAliases[t.id],
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(word),
+        ),
   );
   const activeFilters =
     !!query || goal !== "All" || industry !== "All" || saved;
@@ -158,6 +290,20 @@ export function Catalogue({
     setIndustry("All");
     onlySaved(false);
   }
+  if (start === "manual" && editable)
+    return (
+      <ManualStart
+        busy={busy}
+        save={(name, c) => create(undefined, name, c)}
+        error={manualError}
+        cancel={() => {
+          requestSlug.current = "";
+          manualWarn("");
+          warn("");
+          setStart("");
+        }}
+      />
+    );
   return (
     <section className="template-browser">
       <div className="lib-head">
@@ -165,13 +311,58 @@ export function Catalogue({
           <small>New tool</small>
           <h1>Template library</h1>
           <p>
-            Choose a starting point, then customize your draft in the builder.
+            Try a sample with your own numbers. Nothing is saved until you
+            create a private draft.
           </p>
         </div>
-        <Button disabled={busy || !editable} onClick={() => create()}>
-          <Plus size={17} aria-hidden /> Start from scratch
-        </Button>
+        <div className="start-choices">
+          {editable && (
+            <Link href={"/onboarding?workspace=" + workspace}>
+              Guide me through setup →
+            </Link>
+          )}
+          <Button
+            disabled={busy || !editable}
+            onClick={() => {
+              warn("");
+              setStart("manual");
+            }}
+          >
+            <Plus size={17} aria-hidden /> Start from scratch
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy || !editable}
+            aria-expanded={start === "unit"}
+            onClick={() => setStart(start === "unit" ? "" : "unit")}
+          >
+            <Plus size={17} aria-hidden /> Quick unit price
+          </Button>
+        </div>
       </div>
+      {editable && (
+        <div className="lib-actions">
+          <Button
+            variant="quiet"
+            aria-expanded={start === "assist"}
+            onClick={() => setStart(start === "assist" ? "" : "assist")}
+          >
+            Describe your tool with AI
+          </Button>
+          <Button variant="quiet" disabled={busy} onClick={() => create()}>
+            Advanced blank tool
+          </Button>
+        </div>
+      )}
+      {editable && start === "unit" && (
+        <UnitStarter
+          save={(name, config) => create(undefined, name, config)}
+          busy={busy}
+        />
+      )}
+      {editable && start === "assist" && (
+        <ConnectedAssistant workspace={workspace} />
+      )}
       <div className="template-filters">
         <label className="template-search">
           <Search size={17} aria-hidden />
@@ -219,11 +410,15 @@ export function Catalogue({
       {error && !selected && (
         <div role="alert">
           {error}{" "}
-          {!items.length && (
-            <Button variant="outline" onClick={() => retry((n) => n + 1)}>
-              Retry
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              setLoading(true);
+              retry((n) => n + 1);
+            }}
+          >
+            Reload library
+          </Button>
         </div>
       )}
       {loading ? (
@@ -310,6 +505,14 @@ export function Catalogue({
                 </div>
                 <h2>{t.title}</h2>
                 <p>{t.description}</p>
+                {examples[t.id] && (
+                  <div className="starter-proof">
+                    <span>
+                      You&apos;ll need {examples[t.id][0].toLowerCase()}
+                    </span>
+                    <strong>{examples[t.id][1]}</strong>
+                  </div>
+                )}
                 <div className="template-tags">
                   {t.industryIds.map((id) => (
                     <span key={id}>{titleCase(id)}</span>
@@ -317,7 +520,6 @@ export function Catalogue({
                 </div>
                 <div className="template-actions">
                   <Button
-                    variant="outline"
                     disabled={busy}
                     onClick={async () => {
                       try {
@@ -337,7 +539,14 @@ export function Catalogue({
                           Object.fromEntries(
                             (detail.defaultConfig?.fields ?? []).map((f) => [
                               f.id,
-                              String(f.defaultValue ?? ""),
+                              detail.id === "wedding-marquee" && f.id === "date"
+                                ? new Date(Date.now() + 86400000 * 30)
+                                    .toISOString()
+                                    .slice(0, 10)
+                                : detail.id === "wedding-marquee" &&
+                                    f.id === "extras"
+                                  ? "Premium decor,Sound system,Valet parking"
+                                  : String(f.defaultValue ?? ""),
                             ]),
                           ),
                         );
@@ -352,14 +561,15 @@ export function Catalogue({
                     aria-label={"Preview " + t.title}
                   >
                     <Eye size={15} aria-hidden />
-                    {opening === t.id ? "Loading…" : "Preview"}
+                    {opening === t.id ? "Loading…" : "Try sample"}
                   </Button>
                   <Button
-                    aria-label={"Use " + t.title}
+                    variant="outline"
+                    aria-label={"Create private draft from " + t.title}
                     disabled={busy || !editable}
                     onClick={() => create(t)}
                   >
-                    Use template <ArrowRight size={15} aria-hidden />
+                    Create draft <ArrowRight size={15} aria-hidden />
                   </Button>
                 </div>
               </article>
@@ -386,7 +596,9 @@ export function Catalogue({
             </div>
             <h2>{selected.title}</h2>
             <p>
-              {selected.description} Try sample inputs without saving a draft.
+              {selected.description} Try sample inputs without saving a draft.{" "}
+              {selected.id === "wedding-marquee" &&
+                "This is an estimate. The venue confirms taxes, final charges and availability."}
             </p>
             <form
               onSubmit={async (e) => {
@@ -407,7 +619,9 @@ export function Catalogue({
                             ? Number(values[f.id])
                             : f.type === "boolean"
                               ? values[f.id] === "true"
-                              : values[f.id],
+                              : f.type === "multi_select"
+                                ? values[f.id].split(",").filter(Boolean)
+                                : values[f.id],
                         ]),
                       ),
                     }),
@@ -421,9 +635,16 @@ export function Catalogue({
                           .join(" · ")
                       : value.decisions?.length
                         ? value.decisions
-                            .map((d: { label: string }) => d.label)
+                            .map(
+                              (d: { label: string; explanation: string }) =>
+                                d.label + " — " + d.explanation,
+                            )
                             .join(" · ")
-                        : new Intl.NumberFormat("en-US", {
+                        : (value.derivedValues?.sampleKW
+                            ? value.derivedValues.sampleKW +
+                              " kW sample package · "
+                            : "") +
+                          new Intl.NumberFormat("en-US", {
                             style: "currency",
                             currency: value.currency,
                           }).format(value.total),
@@ -438,7 +659,28 @@ export function Catalogue({
               }}
             >
               {selected.defaultConfig?.fields?.map((f) =>
-                f.type === "boolean" ? (
+                f.options?.length ? (
+                  <QuoteOptions
+                    key={f.id}
+                    f={f}
+                    disabled={busy}
+                    value={values[f.id] ?? ""}
+                    wedding={selected.id === "wedding-marquee"}
+                    price={(amount) =>
+                      optionPrice(
+                        amount,
+                        selected.defaultConfig?.currency,
+                        f.chargeBy,
+                        selected.defaultConfig?.fields ?? [],
+                        selected.id === "wedding-marquee" && f.id === "menu",
+                      )
+                    }
+                    update={(v) => {
+                      show("");
+                      input({ ...values, [f.id]: v });
+                    }}
+                  />
+                ) : f.type === "boolean" ? (
                   <Dropdown
                     key={f.id}
                     label={f.label}
@@ -457,9 +699,17 @@ export function Catalogue({
                   <label key={f.id}>
                     {f.label}
                     <input
-                      type={f.type === "number" ? "number" : "text"}
+                      type={
+                        f.id === "date"
+                          ? "date"
+                          : f.type === "number"
+                            ? "number"
+                            : "text"
+                      }
                       disabled={busy}
-                      step="any"
+                      min={f.min}
+                      max={f.max}
+                      step={f.step ?? "any"}
                       required
                       value={values[f.id] ?? ""}
                       onChange={(e) => {
@@ -471,10 +721,11 @@ export function Catalogue({
                 ),
               )}
               <Button variant="outline" type="submit" disabled={busy}>
-                Test template
+                Update example
               </Button>
             </form>
             <output aria-live="polite">
+              {busy && !result && "Calculating…"}
               {result && (
                 <>
                   <small>Sample result</small>
@@ -487,7 +738,7 @@ export function Catalogue({
               disabled={busy || !editable}
               onClick={() => create(selected)}
             >
-              Use this template
+              Create private draft
             </Button>
           </section>
         )}

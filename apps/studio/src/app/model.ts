@@ -53,7 +53,7 @@ export const templates = [
   {
     title: "Solar system estimator",
     goal: "Give a quote",
-    why: "Estimate installation costs by system size.",
+    why: "Private demo using a sample bill and battery option.",
     unit: "kW",
     icon: Sun,
   },

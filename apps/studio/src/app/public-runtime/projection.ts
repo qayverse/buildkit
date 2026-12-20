@@ -52,13 +52,21 @@ export function readProjection(
           o.label.length > 120
         )
           throw Error();
-        return { value: o.value, label: o.label };
+        return {
+          value: o.value,
+          label: o.label,
+          priceDelta: finite(o.priceDelta),
+          description: text(o.description, 250),
+        };
       });
     }
     return {
       id: raw.id,
       label: raw.label,
       type: raw.type,
+      calendar:
+        raw.calendar === true || (c.wedding === true && raw.id === "date"),
+      chargeBy: c.manual ? text(raw.chargeBy, 64) : undefined,
       required: raw.required === true,
       min: finite(raw.min),
       max: finite(raw.max),
@@ -96,6 +104,7 @@ export function readProjection(
     versionChecksum: value.versionChecksum,
     isPreview: preview,
     config: {
+      wedding: c.wedding === true,
       fields,
       sections,
       currency: text(c.currency, 3),
@@ -107,6 +116,10 @@ export function readProjection(
         showPoweredBy: branding.showPoweredBy !== false,
       },
       results: {
+        kind:
+          results.kind === "recommendation" || results.kind === "eligibility"
+            ? results.kind
+            : undefined,
         headline: text(results.headline, 160),
         ctaLabel: text(results.ctaLabel, 80),
         showBreakdown: results.showBreakdown !== false,
@@ -114,6 +127,14 @@ export function readProjection(
       },
       leadCapture: {
         enabled: lead.enabled !== false,
+        direct: lead.direct === true,
+        form: lead.channel !== "whatsapp",
+        whatsapp:
+          !value.isPreview &&
+          lead.enabled !== false &&
+          (lead.channel === "both" || lead.channel === "whatsapp") &&
+          typeof lead.whatsappNumber === "string" &&
+          /^[1-9]\d{5,14}$/.test(lead.whatsappNumber.replace(/[+ ()-]/g, "")),
         consentText: text(lead.consentText),
       },
     },

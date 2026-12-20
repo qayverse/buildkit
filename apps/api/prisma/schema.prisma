@@ -393,6 +393,7 @@ model AnalyticsEvent {
 }
 
 model Lead {
+  outcome          String?
   id               String    @id @db.Uuid
   workspaceId      String    @map("workspace_id") @db.Uuid
   widgetId         String    @map("widget_id") @db.Uuid

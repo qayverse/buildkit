@@ -1,4 +1,5 @@
 "use client";
+import { submissionsPerView } from "../../../../../api/src/common/conversion";
 import { useWorkspaceRefresh } from "../refresh";
 import { useFeedback } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
@@ -20,6 +21,10 @@ import "./leads.css";
 type Tool = { id: string; name: string; status: string };
 type ToolCounts = Record<string, Record<string, number>>;
 type Lead = {
+  outcome?: string | null;
+  versionNumber?: number | null;
+  answerLabels?: Record<string, string>;
+  breakdown?: { label: string; amount: number }[];
   widgetId: string;
   id: string;
   name: string;
@@ -36,6 +41,7 @@ type Lead = {
   notes?: { id: string; body: string; createdAt: string }[];
   whatsappUrl?: string | null;
   inputs?: Record<string, unknown>;
+  displayAnswers?: Record<string, string>;
 };
 type Count = {
   _count: { _all: number };
@@ -119,7 +125,6 @@ function WorkspaceInbox({ access }: { access: Access }) {
   useEffect(() => {
     if (!isId(workspace)) return;
     const controller = new AbortController();
-    setToolError("");
     async function loadTools() {
       async function readDirectory(legacy: boolean) {
         const rows: Tool[] = [];
@@ -169,6 +174,7 @@ function WorkspaceInbox({ access }: { access: Access }) {
         if (names.has(item.name)) duplicates.add(item.name);
         names.add(item.name);
       }
+      if (!controller.signal.aborted) setToolError("");
       if (!controller.signal.aborted)
         setTools(
           rows
@@ -192,10 +198,6 @@ function WorkspaceInbox({ access }: { access: Access }) {
     });
     return () => controller.abort();
   }, [workspace, attempt]);
-  useWorkspaceRefresh(() => {
-    if (tab !== "Notifications") retryTools((n) => n + 1);
-    if (tab === "Inbox") reload((n) => n + 1);
-  });
   const toolNames = new Map(tools?.map((t) => [t.id, t.name] as const));
   const toolName = (id: string) =>
     toolNames.get(id) ?? "Tool · " + id.slice(0, 8);
@@ -226,6 +228,11 @@ function WorkspaceInbox({ access }: { access: Access }) {
     [refresh, reload] = useState(0),
     [busy, wait] = useState(false),
     [canExport, allowExport] = useState(false);
+  useWorkspaceRefresh(() => {
+    if (tab !== "Notifications") retryTools((n) => n + 1);
+    if (tab === "Inbox") reload((n) => n + 1);
+  });
+
   useEffect(() => {
     if (!isId(workspace) || tab !== "Inbox") return;
     let active = true;
@@ -520,7 +527,7 @@ function WorkspaceInbox({ access }: { access: Access }) {
                             </button>
                           </td>
                           <td>
-                            {money(lead)}
+                            {lead.outcome || money(lead)}
                             <small>{lead.receiptCode}</small>
                           </td>
                           <td>
@@ -674,6 +681,7 @@ function LeadDetails({
       <h2>{lead.name}</h2>
       <p className="lead-source-label">
         From <strong>{toolName}</strong>
+        {lead.versionNumber ? " · Version " + lead.versionNumber : ""}
       </p>
       <p>{lead.contact || "Personal information removed"}</p>
       {lead.contact &&
@@ -697,7 +705,29 @@ function LeadDetails({
             </a>
           )
         ))}
-      <strong className="crm-amount">{money(lead)}</strong>
+      <strong className="crm-amount">{lead.outcome || money(lead)}</strong>
+      <small>
+        {lead.outcome ? "Original result" : "Original quote at submission"}
+      </small>
+      {!lead.anonymizedAt &&
+        Array.isArray(lead.breakdown) &&
+        lead.breakdown.length > 0 && (
+          <details>
+            <summary>Price breakdown</summary>
+            <dl>
+              {lead.breakdown.map((item, i) =>
+                item &&
+                typeof item.label === "string" &&
+                typeof item.amount === "number" ? (
+                  <div key={i}>
+                    <dt>{item.label}</dt>
+                    <dd>{money({ ...lead, quoteTotal: item.amount })}</dd>
+                  </div>
+                ) : null,
+              )}
+            </dl>
+          </details>
+        )}
       {error && <p role="alert">{error}</p>}
       {lead.anonymizedAt && (
         <p>
@@ -768,11 +798,17 @@ function LeadDetails({
         <dl>
           {Object.entries(lead.inputs ?? {}).map(([key, value]) => (
             <div key={key}>
-              <dt>{key}</dt>
+              <dt>
+                {Object.hasOwn(lead.answerLabels ?? {}, key)
+                  ? lead.answerLabels?.[key]
+                  : key}
+              </dt>
               <dd>
-                {typeof value === "object"
-                  ? JSON.stringify(value)
-                  : String(value)}
+                {Object.hasOwn(lead.displayAnswers ?? {}, key)
+                  ? lead.displayAnswers?.[key]
+                  : typeof value === "object"
+                    ? JSON.stringify(value)
+                    : String(value)}
               </dd>
             </div>
           ))}
@@ -859,7 +895,7 @@ function Analytics({
   chooseTool: (id: string) => void;
 }) {
   const [revision, refresh] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [lastReport, finishReport] = useState("");
   useEffect(() => {
     const update = () => {
       if (document.visibilityState === "visible") refresh((n) => n + 1);
@@ -875,8 +911,6 @@ function Analytics({
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    setLoading(true);
-    warn("");
     api<Report>(
       "/" +
         workspace +
@@ -898,7 +932,8 @@ function Analytics({
         if (active) warn(message(error));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active)
+          finishReport(JSON.stringify([workspace, days, revision, toolId]));
       });
     return () => {
       active = false;
@@ -906,6 +941,8 @@ function Analytics({
     };
   }, [workspace, days, revision, toolId]);
   useWorkspaceRefresh(() => refresh((n) => n + 1));
+  const loading =
+    lastReport !== JSON.stringify([workspace, days, revision, toolId]);
   const report =
     snapshot?.toolId === toolId && snapshot.period === days
       ? snapshot
@@ -970,9 +1007,13 @@ function Analytics({
           </div>
           <p className="crm-conversion">
             {report.conversion === null
-              ? "Conversion will appear after the first recorded start."
-              : report.conversion.toFixed(1) +
-                "% start-to-submission conversion"}{" "}
+              ? "Conversion will appear after the first recorded view."
+              : report.conversion +
+                "% submissions per view (" +
+                (report.totals.submit ?? 0) +
+                " submissions / " +
+                (report.totals.view ?? 0) +
+                " views)"}{" "}
             / {report.abandoned} starts without a submission
           </p>
           {!toolId && tools && report.byTool && (
@@ -1075,7 +1116,7 @@ function ToolComparison({
               <th>Started</th>
               <th>Calculated</th>
               <th>Submitted</th>
-              <th>Start to submit</th>
+              <th>Submissions per view</th>
             </tr>
           </thead>
           <tbody>
@@ -1095,11 +1136,8 @@ function ToolComparison({
                     <strong>{row.submit ?? 0}</strong>
                   </td>
                   <td>
-                    {row.start
-                      ? Math.min(
-                          100,
-                          (100 * (row.submit ?? 0)) / row.start,
-                        ).toFixed(1) + "%"
+                    {row.view
+                      ? submissionsPerView(row.submit ?? 0, row.view) + "%"
                       : "—"}
                   </td>
                 </tr>
@@ -1145,7 +1183,7 @@ function Breakdown({
 }
 function Notifications({ workspace }: { workspace: string }) {
   const [historyError, setHistoryError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [settled, finishLoading] = useState("");
   const [preference, setPreference] = useState<{
       canViewDeliveries?: boolean;
       deliveryMode?: string;
@@ -1164,10 +1202,10 @@ function Notifications({ workspace }: { workspace: string }) {
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
     [refresh, reload] = useState(0);
+  const loading = settled !== workspace + ":" + refresh;
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setHistoryError("");
+
     api<{
       deliveryMode?: string;
       enabled: boolean;
@@ -1176,6 +1214,7 @@ function Notifications({ workspace }: { workspace: string }) {
     }>("/" + workspace + "/notifications/preferences")
       .then(async (settings) => {
         if (!active) return;
+        setHistoryError("");
         setPreference(settings);
         warn("");
         if (!settings.canViewDeliveries) return;
@@ -1192,7 +1231,7 @@ function Notifications({ workspace }: { workspace: string }) {
         if (active) warn(message(error));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) finishLoading(workspace + ":" + refresh);
       });
     return () => {
       active = false;

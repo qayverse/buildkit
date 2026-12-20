@@ -30,15 +30,16 @@ import "./dashboard.css";
 import type { Access } from "./access";
 const tabs = ["Overview", "Analytics", "Activity", "Plan & usage"];
 function useData<T>(path: string, enabled = true, refreshKey = 0) {
-  const [state, set] = useState<{ path: string; data?: T; error?: unknown }>();
+  const [state, set] = useState<{
+    path: string;
+    data?: T;
+    error?: unknown;
+    version?: number;
+    refreshKey?: number;
+  }>();
   const [version, refresh] = useState(0);
   useEffect(() => {
     if (!enabled) return;
-    set((previous) =>
-      previous?.path === path && previous.error
-        ? { path, data: previous.data }
-        : previous,
-    );
     const controller = new AbortController();
     api<T>(path, "GET", undefined, undefined, controller.signal)
       .then((data) => {
@@ -49,6 +50,8 @@ function useData<T>(path: string, enabled = true, refreshKey = 0) {
           set((previous) => ({
             path,
             error,
+            version,
+            refreshKey,
             data:
               previous?.path === path &&
               !(
@@ -61,7 +64,11 @@ function useData<T>(path: string, enabled = true, refreshKey = 0) {
       });
     return () => controller.abort();
   }, [path, version, enabled, refreshKey]);
-  const failed = state?.path === path && state.error !== undefined;
+  const failed =
+    state?.path === path &&
+    state.error !== undefined &&
+    state.version === version &&
+    state.refreshKey === refreshKey;
   return {
     refreshFailed: failed && state?.data !== undefined,
     data: state?.path === path ? state.data : undefined,
@@ -172,13 +179,15 @@ export function Dashboard({
   const menu = useRef<HTMLDialogElement>(null);
   const setup = `/onboarding?workspace=${workspace}`;
   const pending = sessions.find((s) => s.status === "in_progress");
-  const next = access.businessReady
-    ? `/workspaces/tools?workspace=${workspace}&library=1`
-    : pending
-      ? `${setup}&session=${pending.id}`
-      : setup;
+  const library = `/workspaces/tools?workspace=${workspace}&library=1`;
   const toolsHref = `/workspaces/tools?workspace=${workspace}`;
   const overviewData = overview.data;
+  const next =
+    overviewData?.counts.totalWidgets === 0
+      ? pending
+        ? setup + "&session=" + pending.id
+        : setup
+      : library + "&start=manual";
   const tools = overviewData?.recentTools ?? [];
   const nextStep = overviewData?.gettingStarted.steps.find(
     (step) => !step.completed,
@@ -190,7 +199,7 @@ export function Dashboard({
       access.editTools &&
       (id === "choose_template" || (id === "save_draft" && !tools.length))
     )
-      return next;
+      return library;
     return toolsHref;
   }
   const navigation = {
@@ -234,7 +243,7 @@ export function Dashboard({
               <div>
                 <h1>Welcome back!</h1>
                 <p>Here&apos;s how your tools are performing in {name}.</p>
-                {access.editTools && (
+                {access.editTools && overviewData && (
                   <Link className="primary" href={next}>
                     <Plus /> Create tool
                   </Link>
@@ -253,11 +262,7 @@ export function Dashboard({
               {access.editTools && (
                 <Link className="primary" href={next}>
                   <Plus />
-                  {access.businessReady
-                    ? "Create tool"
-                    : pending
-                      ? "Resume setup"
-                      : "Set up workspace"}
+                  Create tool
                 </Link>
               )}
             </div>
@@ -265,7 +270,7 @@ export function Dashboard({
           {setupError && (
             <p role="alert">Setup history unavailable. {setupError}</p>
           )}
-          {access.editTools && access.businessReady && pending && (
+          {access.editTools && pending && (
             <p>
               Unfinished setup saved.{" "}
               <Link href={`${setup}&session=${pending.id}`}>Resume setup</Link>
@@ -322,7 +327,7 @@ export function Dashboard({
                           "users",
                         ],
                         [
-                          "Conversion rate",
+                          "Submissions per view",
                           overviewData.metrics.conversionRate.currentPercent ===
                           null
                             ? "—"

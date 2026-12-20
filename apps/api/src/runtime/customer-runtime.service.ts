@@ -9,7 +9,6 @@ import {
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import {
-  type AddonOfferDto,
   type CustomerReceiptDto,
   type PublicEvaluateInput,
   type PublicEvaluationResponseDto,
@@ -17,11 +16,8 @@ import {
   type WidgetLocale,
 } from "../common/contracts";
 import { PrismaService } from "../prisma/prisma.service";
-import { addMoney, roundDecimal } from "../rules/decimal";
-import {
-  evaluateWidgetRules,
-  type RulesWidgetConfig,
-} from "../rules/rules-engine";
+import { evaluateWithAddons } from "./evaluate-with-addons";
+export { evaluateWithAddons } from "./evaluate-with-addons";
 import { getLocaleContract } from "./locale-contract";
 
 function toRecord(value: unknown): Record<string, unknown> {
@@ -41,60 +37,6 @@ function toBreakdown(value: unknown): { label: string; amount: number }[] {
   return Array.isArray(value)
     ? (value as { label: string; amount: number }[])
     : [];
-}
-
-export function evaluateWithAddons(params: {
-  config: Record<string, unknown>;
-  inputs: Record<string, unknown>;
-  acceptedAddonIds: string[];
-  declinedAddonIds: string[];
-}) {
-  const rulesConfig = params.config as unknown as RulesWidgetConfig;
-  const baseEval = evaluateWidgetRules(rulesConfig, params.inputs);
-  const decimals = rulesConfig.pricing?.decimals ?? 2;
-  const rounding = rulesConfig.pricing?.roundingMode ?? "half_up";
-
-  const acceptedSet = new Set(params.acceptedAddonIds);
-  const declinedSet = new Set(params.declinedAddonIds);
-
-  // Separate FR-19 add-on rules from base total so add-ons are only charged if accepted and not declined
-  let adjustedTotal = baseEval.total;
-  const adjustedBreakdown = [...baseEval.breakdown];
-  const addonOffers: AddonOfferDto[] = [];
-
-  for (const d of baseEval.decisions) {
-    if (d.outcomeType !== "addon") continue;
-    const accepted = acceptedSet.has(d.id) && !declinedSet.has(d.id);
-    const declined = declinedSet.has(d.id);
-
-    // evaluateWidgetRules already added d.priceDelta when condition matched; remove if not accepted
-    if (!accepted && d.priceDelta !== 0) {
-      adjustedTotal = roundDecimal(
-        addMoney(adjustedTotal, -d.priceDelta, decimals),
-        decimals,
-        rounding,
-      );
-      const idx = adjustedBreakdown.findIndex((b) => b.label === d.label);
-      if (idx >= 0) adjustedBreakdown.splice(idx, 1);
-    }
-
-    addonOffers.push({
-      id: d.id,
-      label: d.label,
-      explanation: d.explanation,
-      priceDelta: d.priceDelta,
-      accepted,
-      declined,
-    });
-  }
-
-  return {
-    ...baseEval,
-    subtotal: adjustedTotal,
-    total: adjustedTotal,
-    breakdown: adjustedBreakdown,
-    addonOffers,
-  };
 }
 
 @Injectable()
@@ -179,7 +121,64 @@ export class CustomerRuntimeService {
       }
     }
 
+    const lead = toRecord(config.leadCapture);
+    const sampleKW =
+      widget.templateId === "solar-package-demo"
+        ? Number(evaluated.derivedValues.sampleKW)
+        : undefined;
+    const direct =
+      lead.direct === true &&
+      lead.enabled !== false &&
+      ["whatsapp", "both"].includes(String(lead.channel)) &&
+      !evaluated.validationErrors.length;
+    const phone = String(lead.whatsappNumber ?? "").replace(/[^0-9]/g, "");
+    const summary =
+      direct && Array.isArray(config.fields)
+        ? config.fields.flatMap((field) => {
+            const answer = input.inputs[field.id] ?? field.defaultValue;
+            if (
+              answer == null ||
+              (field.type === "text" && field.id !== "date" && !field.calendar)
+            )
+              return [];
+            const display = (v: unknown) =>
+              field.options?.find(
+                (o: { value: string; label: string }) => o.value === v,
+              )?.label ?? String(v);
+            return [
+              field.label +
+                ": " +
+                (typeof answer === "boolean"
+                  ? answer
+                    ? "Yes"
+                    : "No"
+                  : Array.isArray(answer)
+                    ? answer.map(display).join(", ") || "None"
+                    : display(answer)),
+            ];
+          })
+        : [];
+    const message = [
+      (evaluated.outcome?"Hello, I have a question about ":"Hello, please quote for ") + widget.name,
+      ...summary,
+      sampleKW ? "Illustrative package: " + sampleKW + " kW" : "",
+      evaluated.outcome ??
+        "Estimated total: " +
+          evaluated.currency +
+          " " +
+          evaluated.total.toLocaleString("en-US"),
+      evaluated.outcome?"Please let me know the next steps.":config.wedding
+        ? "Please confirm availability, taxes and final charges."
+        : "Please confirm the final price.",
+    ]
+      .filter(Boolean)
+      .join("\n");
     return {
+      sampleKW,
+      whatsappUrl:
+        direct && /^[1-9]\d{9,14}$/.test(phone)
+          ? "https://wa.me/" + phone + "?text=" + encodeURIComponent(message)
+          : null,
       slug: widget.slug,
       versionNumber: version.versionNumber,
       versionChecksum: version.checksum,
@@ -205,8 +204,12 @@ export class CustomerRuntimeService {
     currency: string;
     receiptCode: string;
     customerName: string;
+    inputs: Record<string, unknown>;
+    note?: string | null;
+    phone: string;
   }): string | null {
     const leadCapture = toRecord(params.config.leadCapture);
+    if (toRecord(params.config.results).kind) return null;
     const channel = leadCapture.channel;
     const rawNumber =
       typeof leadCapture.whatsappNumber === "string"
@@ -217,7 +220,43 @@ export class CustomerRuntimeService {
       return null;
     }
 
-    const text = `Hi, I just generated a quote on ${params.widgetName} (${params.receiptCode}).\nName: ${params.customerName}\nEstimated Total: ${params.currency} ${params.total}`;
+    if (params.config.wedding) {
+      const v = params.inputs;
+      const menu = Array.isArray(params.config.fields)
+        ? params.config.fields.find((f) => f.id === "menu")
+        : undefined;
+      const rate = menu?.options?.find(
+        (o: { value: string }) => o.value === v.menu,
+      )?.priceDelta;
+      const message = [
+        "Assalamualaikum, please confirm availability at " + params.widgetName,
+        "Event: " + v.event,
+        "Date: " + v.date,
+        "Time: " + v.slot,
+        "Guests: " + v.guests,
+        "Menu: " + v.menu + " · Rs. " + rate + " per guest",
+        "Add-ons: " +
+          (Array.isArray(v.extras) && v.extras.length
+            ? v.extras.join(", ")
+            : "None"),
+        "Estimated total: Rs. " + params.total.toLocaleString("en-US"),
+        "Name: " + params.customerName,
+        "WhatsApp: " + params.phone,
+        params.note || "",
+        "Reference: " + params.receiptCode,
+        "Please confirm taxes and the final quote.",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      return (
+        "https://wa.me/" + rawNumber + "?text=" + encodeURIComponent(message)
+      );
+    }
+    const guestLine =
+      typeof params.inputs.guests === "number"
+        ? "Guests: " + params.inputs.guests + "\n"
+        : "";
+    const text = `Hi, I just generated a quote on ${params.widgetName} (${params.receiptCode}).\nName: ${params.customerName}\n${guestLine}Estimated Total: ${params.currency} ${params.total}`;
     return `https://wa.me/${rawNumber}?text=${encodeURIComponent(text)}`;
   }
 
@@ -276,6 +315,7 @@ export class CustomerRuntimeService {
           versionChecksum: existing.versionChecksum ?? version.checksum,
           currency: existing.currency,
           total: existing.quoteTotal,
+          outcome: existing.outcome,
           breakdown: toBreakdown(existing.breakdown),
           acceptedAddonIds: toStringArray(existing.acceptedAddonIds),
           declinedAddonIds: toStringArray(existing.declinedAddonIds),
@@ -289,12 +329,19 @@ export class CustomerRuntimeService {
             currency: existing.currency,
             receiptCode,
             customerName: existing.name,
+            inputs: toRecord(existing.inputs),
+            note: existing.notes,
+            phone: existing.contact,
           }),
         };
       }
     }
 
-    if (toRecord(config.leadCapture).enabled === false) {
+    if (
+      toRecord(config.leadCapture).enabled === false ||
+      (toRecord(config.leadCapture).direct &&
+        toRecord(config.leadCapture).channel === "whatsapp")
+    ) {
       throw new BadRequestException({
         code: "LEAD_CAPTURE_DISABLED",
         message: "This tool is not accepting inquiries.",
@@ -309,6 +356,13 @@ export class CustomerRuntimeService {
       declinedAddonIds: input.declinedAddonIds,
     });
 
+    if (
+      config.wedding &&
+      !/^\+?[0-9]{10,15}$/.test(input.contact.replace(/[ ()-]/g, ""))
+    )
+      throw new BadRequestException(
+        "Enter a WhatsApp number with country code.",
+      );
     if (evaluated.validationErrors.length > 0) {
       throw new BadRequestException({
         code: "INVALID_WIDGET_INPUTS",
@@ -317,6 +371,16 @@ export class CustomerRuntimeService {
       });
     }
 
+    const accepted = evaluated.addonOffers
+      .filter((o) => o.accepted)
+      .map((o) => o.id);
+    const declined = evaluated.addonOffers
+      .filter((o) => o.declined)
+      .map((o) => o.id);
+    if (input.acceptedAddonIds.some((id) => !accepted.includes(id)))
+      throw new BadRequestException(
+        "An extra is no longer available. Recalculate before submitting.",
+      );
     const submissionId = randomUUID();
     const receiptCode = `BK-${randomBytes(4).toString("hex").toUpperCase()}`;
     const consentedAt = new Date();
@@ -335,13 +399,12 @@ export class CustomerRuntimeService {
           status: "new",
           inputs: input.inputs as Prisma.InputJsonValue,
           quoteTotal: evaluated.total,
+          outcome: evaluated.outcome,
           currency: evaluated.currency,
           locale: localeContract.locale,
           breakdown: evaluated.breakdown as unknown as Prisma.InputJsonValue,
-          acceptedAddonIds:
-            input.acceptedAddonIds as unknown as Prisma.InputJsonValue,
-          declinedAddonIds:
-            input.declinedAddonIds as unknown as Prisma.InputJsonValue,
+          acceptedAddonIds: accepted as Prisma.InputJsonValue,
+          declinedAddonIds: declined as Prisma.InputJsonValue,
           consentVersion: input.consentVersion,
           consentedAt,
           receiptCode,
@@ -385,14 +448,15 @@ export class CustomerRuntimeService {
       submissionId,
       receiptCode,
       idempotentReplay: false,
+      outcome: evaluated.outcome,
       widgetSlug: widget.slug,
       versionNumber: version.versionNumber,
       versionChecksum: version.checksum,
       currency: evaluated.currency,
       total: evaluated.total,
       breakdown: evaluated.breakdown,
-      acceptedAddonIds: input.acceptedAddonIds,
-      declinedAddonIds: input.declinedAddonIds,
+      acceptedAddonIds: accepted,
+      declinedAddonIds: declined,
       consentVersion: input.consentVersion,
       consentedAt: consentedAt.toISOString(),
       localeContract,
@@ -403,6 +467,9 @@ export class CustomerRuntimeService {
         currency: evaluated.currency,
         receiptCode,
         customerName: input.name,
+        inputs: input.inputs,
+        note: input.notes,
+        phone: input.contact,
       }),
     };
   }

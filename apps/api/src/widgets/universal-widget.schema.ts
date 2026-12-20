@@ -1,3 +1,5 @@
+import { validManual } from "../runtime/manual";
+import { evaluateWithAddons } from "../runtime/evaluate-with-addons";
 import { z } from "zod";
 import { RulesEngineError } from "../rules/expression";
 import {
@@ -10,6 +12,7 @@ export const WidgetFieldOptionSchema = z
   .object({
     value: z.string().trim().min(1).max(80),
     label: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(250).optional(),
     priceDelta: z.number().finite().optional(),
   })
   .strict();
@@ -31,6 +34,9 @@ export const WidgetFieldSchema = z
     min: z.number().finite().optional(),
     max: z.number().finite().optional(),
     step: z.number().positive().optional(),
+    calendar: z.literal(true).optional(),
+    rate: z.number().min(0).max(1e8).multipleOf(0.01).optional(),
+    chargeBy: z.string().max(64).optional(),
     unit: z.string().trim().max(32).optional(),
     defaultValue: z
       .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
@@ -78,6 +84,7 @@ export const WidgetPricingSchema = z
 
 export const WidgetResultsSchema = z
   .object({
+    kind: z.enum(["recommendation", "eligibility"]).optional(),
     headline: z.string().trim().min(1).max(160).default("Estimated quote"),
     showBreakdown: z.boolean().default(true),
     showRange: z.boolean().default(false),
@@ -103,6 +110,7 @@ export const WidgetBrandingSchema = z
 export const WidgetLeadCaptureSchema = z
   .object({
     enabled: z.boolean().default(true),
+    direct: z.boolean().optional(),
     channel: z.enum(["inbox", "whatsapp", "both"]).default("inbox"),
     whatsappNumber: z.string().trim().min(6).max(24).nullable().optional(),
     requireConsent: z.boolean().default(true),
@@ -163,8 +171,39 @@ export const DecisionRuleSchema = z
   })
   .strict();
 
-export const UniversalWidgetConfigSchema = z
+const answer = z
   .object({
+    label: z.string().trim().min(1).max(160),
+    explanation: z.string().trim().min(1).max(400),
+  })
+  .strict();
+const configSchema = z
+  .object({
+    manual: z
+      .object({
+        feeLabel: z.string().trim().min(1).max(80),
+        decision: z
+          .object({
+            field: z.string().max(64),
+            minimum: z.number().positive().max(1e6),
+            tiers: z
+              .array(
+                answer.extend({
+                  minimum: z.number().positive().max(1e6),
+                  eligible: z.boolean(),
+                }),
+              )
+              .max(8)
+              .optional(),
+            above: answer,
+            below: answer,
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
+    wedding: z.literal(true).optional(),
     schemaVersion: z.literal("1.0").default("1.0"),
     currency: z
       .string()
@@ -207,7 +246,11 @@ export const UniversalWidgetConfigSchema = z
   })
   .strict();
 
-export type UniversalWidgetConfig = z.infer<typeof UniversalWidgetConfigSchema>;
+export type UniversalWidgetConfig = z.infer<typeof configSchema>;
+export const UniversalWidgetConfigSchema = configSchema.refine(
+  validManual,
+  "Review your questions, rates and result settings.",
+);
 
 export function getUniversalWidgetJsonSchema(): Record<string, unknown> {
   return z.toJSONSchema(UniversalWidgetConfigSchema) as Record<string, unknown>;
@@ -215,15 +258,20 @@ export function getUniversalWidgetJsonSchema(): Record<string, unknown> {
 
 export type SampleSimulationResult = RulesEvaluationResult;
 
-export function evaluateSampleWidget(
-  rawConfig: Record<string, unknown>,
-  inputs: Record<string, unknown>,
-): SampleSimulationResult {
-  const candidate = Object.fromEntries(
-    Object.entries(rawConfig).filter(
+export function customerConfig(raw: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(raw).filter(
       ([key]) => !["onboardingAnswers", "whatsappNumber"].includes(key),
     ),
   );
+}
+
+export function evaluateSampleWidget(
+  rawConfig: Record<string, unknown>,
+  inputs: Record<string, unknown>,
+  acceptedAddonIds: string[] = [],
+): SampleSimulationResult {
+  const candidate = customerConfig(rawConfig);
   const parsed = UniversalWidgetConfigSchema.safeParse(candidate);
   if (!parsed.success)
     throw new RulesEngineError(
@@ -232,5 +280,17 @@ export function evaluateSampleWidget(
     );
   const config: UniversalWidgetConfig = parsed.data;
 
+  if (
+    config.manual ||
+    config.wedding ||
+    config.results?.kind ||
+    config.decisionRules?.some((rule) => rule.outcomeType === "addon")
+  )
+    return evaluateWithAddons({
+      config,
+      inputs,
+      acceptedAddonIds,
+      declinedAddonIds: [],
+    });
   return evaluateWidgetRules(config as unknown as RulesWidgetConfig, inputs);
 }

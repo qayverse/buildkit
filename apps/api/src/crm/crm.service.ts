@@ -1,3 +1,4 @@
+import { reportingStart, submissionsPerView } from "../common/conversion";
 import { eventDimensions } from "../common/widget-analytics";
 import {
   BadRequestException,
@@ -85,7 +86,7 @@ export class CrmService {
     });
     const phone = lead.contact.replace(/[\s()-]/g, "");
     const whatsappUrl =
-      /^\+?[1-9]\d{6,14}$/.test(phone) && !lead.anonymizedAt
+      /^\+?[1-9]\d{6,14}$/.test(phone) && !lead.anonymizedAt && !lead.outcome
         ? "https://wa.me/" +
           phone.replace(/^\+/, "") +
           "?text=" +
@@ -99,7 +100,69 @@ export class CrmService {
               ").",
           )
         : null;
-    return { ...lead, customerNote: lead.notes, notes, whatsappUrl };
+    const snapshot =
+      lead.versionId && !lead.anonymizedAt
+        ? await this.prisma.widgetVersion.findFirst({
+            where: {
+              workspaceId: tenant.workspaceId,
+              widgetId: lead.widgetId,
+              id: lead.versionId,
+            },
+            select: { versionNumber: true, config: true },
+          })
+        : null;
+    const config = snapshot?.config;
+    const fields =
+      config && typeof config === "object" && !Array.isArray(config)
+        ? config.fields
+        : null;
+    const displayAnswers: Record<string, string> = Object.create(null);
+    const answers = lead.inputs;
+    const answerLabels: Record<string, string> = Object.create(null);
+    if (Array.isArray(fields))
+      for (const field of fields) {
+        if (
+          field &&
+          typeof field === "object" &&
+          !Array.isArray(field) &&
+          typeof field.id === "string" &&
+          typeof field.label === "string"
+        ) {
+          answerLabels[field.id] = field.label;
+          if (
+            !Array.isArray(field.options) ||
+            !answers ||
+            typeof answers !== "object" ||
+            Array.isArray(answers) ||
+            !Object.hasOwn(answers, field.id)
+          )
+            continue;
+          const labels = new Map<string, string>();
+          for (const item of field.options)
+            if (
+              item &&
+              typeof item === "object" &&
+              !Array.isArray(item) &&
+              typeof item.value === "string" &&
+              typeof item.label === "string"
+            )
+              labels.set(item.value, item.label);
+          const value = answers[field.id];
+          displayAnswers[field.id] =
+            (Array.isArray(value) ? value : [value])
+              .map((answer) => labels.get(String(answer)) ?? String(answer))
+              .join(", ") || "None";
+        }
+      }
+    return {
+      ...lead,
+      versionNumber: snapshot?.versionNumber ?? null,
+      answerLabels,
+      displayAnswers,
+      customerNote: lead.notes,
+      notes,
+      whatsappUrl,
+    };
   }
   async update(
     tenant: TenantContext,
@@ -284,18 +347,24 @@ export class CrmService {
         "Follow-up",
         "Tool",
         "Tool ID",
+        "Outcome",
+        "Price breakdown",
+        "Accepted extras",
       ],
       ...leads.map((lead) => [
         lead.receiptCode,
         lead.name,
         lead.contact,
         lead.status,
-        lead.quoteTotal,
-        lead.currency,
+        lead.outcome ? "" : lead.quoteTotal,
+        lead.outcome ? "" : lead.currency,
         lead.createdAt.toISOString(),
         lead.followUpAt?.toISOString() ?? "",
         names.get(lead.widgetId) ?? "Unavailable",
         lead.widgetId,
+        lead.outcome ?? "",
+        JSON.stringify(lead.breakdown),
+        JSON.stringify(lead.acceptedAddonIds),
       ]),
     ]
       .map((row) => row.map(csvCell).join(","))
@@ -328,9 +397,7 @@ export class CrmService {
     tenant: TenantContext,
     query: z.infer<typeof AnalyticsQuery>,
   ) {
-    const from = new Date();
-    from.setUTCHours(0, 0, 0, 0);
-    from.setUTCDate(from.getUTCDate() - query.days + 1);
+    const from = reportingStart(query.days);
     const where = {
       workspaceId: tenant.workspaceId,
       createdAt: { gte: from },
@@ -376,7 +443,7 @@ export class CrmService {
       days: query.days,
       totals: counts,
       byTool,
-      conversion: starts ? Math.min(100, (submits / starts) * 100) : null,
+      conversion: submissionsPerView(submits, counts.view ?? 0),
       abandoned: Math.max(0, starts - submits),
       sources,
       devices,

@@ -149,6 +149,10 @@ describe("BE-08 AI authoring, document ingestion, and FR-20 rate-card diff", () 
       })
       .expect(200);
 
+    expect(editRes.body.proposedConfig.leadCapture).toEqual(
+      genRes.body.draftConfig.leadCapture,
+    );
+    expect(editRes.body.sourceRevision).toBe(widgetRes.body.revision);
     expect(editRes.body.requiresReview).toBe(true);
     expect(editRes.body.autoPublished).toBe(false);
     expect(editRes.body.proposedConfig.locale).toBe("ur");

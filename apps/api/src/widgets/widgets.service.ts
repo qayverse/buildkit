@@ -1,3 +1,4 @@
+import { customerConfig } from "../widgets/universal-widget.schema";
 import { buildDistribution, toOriginList } from "../publishing/distribution";
 import {
   assertTemplateAvailable,
@@ -115,7 +116,7 @@ export class WidgetsService {
       templateId: row.templateId,
       templateVersion: row.templateVersion,
       status: row.status,
-      config: toRecord(row.config),
+      config: customerConfig(toRecord(row.config)),
       revision: row.revision,
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -214,6 +215,12 @@ export class WidgetsService {
           message: "Selected template does not exist",
         });
       }
+      if (input.templateVersion && input.templateVersion !== template.version)
+        throw new BadRequestException({
+          code: "TEMPLATE_CHANGED",
+          message:
+            "This example has changed. Reopen the library and review the new sample.",
+        });
       templateId = template.id;
       templateVersion = template.version;
       baseConfig = {
@@ -329,7 +336,7 @@ export class WidgetsService {
         versionNumber: v.versionNumber,
         status: v.status,
         checksum: v.checksum,
-        config: toRecord(v.config),
+        config: customerConfig(toRecord(v.config)),
         createdByUserId: v.createdByUserId,
         createdAt: v.createdAt.toISOString(),
       })),
@@ -780,7 +787,7 @@ export class WidgetsService {
         versionNumber: created.versionNumber,
         status: created.status,
         checksum: created.checksum,
-        config: toRecord(created.config),
+        config: customerConfig(toRecord(created.config)),
         createdByUserId: created.createdByUserId,
         createdAt: created.createdAt.toISOString(),
       };
@@ -871,7 +878,7 @@ export class WidgetsService {
 
     // Strictly side-effect-free: no writes to leads, analytics_events, workspace_events, or billing.
     try {
-      return evaluateSampleWidget(config, input.inputs);
+      return evaluateSampleWidget(config, input.inputs, input.acceptedAddonIds);
     } catch (err) {
       if (err instanceof RulesEngineError) {
         throw new BadRequestException({

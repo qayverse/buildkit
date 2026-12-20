@@ -103,6 +103,40 @@
     }
     return result;
   }
+  if (config.wedding) {
+    const date = form.querySelector('[data-field="date"]');
+    date.type = "date";
+    date.min = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Karachi",
+    }).format(new Date());
+    const format = (value) =>
+      "Rs. " +
+      Number(value).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+    const menu = form.querySelector('[data-row="menu"]');
+    const subtitle = document.createElement("output");
+    subtitle.className = "menu-price";
+    menu.append(subtitle);
+    const refresh = () => {
+      const { menu, guests } = values();
+      const rate = config.wedding.menu.find(
+        (o) => o.value === menu,
+      )?.priceDelta;
+      subtitle.textContent =
+        rate && Number.isInteger(guests) && guests >= 150 && guests <= 800
+          ? "Menu only · " +
+            guests +
+            " × " +
+            format(rate) +
+            " = " +
+            format(guests * rate)
+          : "Enter 150 to 800 guests to compare menus.";
+    };
+    refresh();
+    form.addEventListener("input", refresh);
+    byId("contact-value").type = "tel";
+    byId("contact-value").pattern = "[+]?[0-9 ]{10,20}";
+    byId("whatsapp").textContent = "Open WhatsApp to ask about availability";
+  }
   const params = new URLSearchParams(location.search);
   const source =
     window.self !== window.top ||
@@ -212,7 +246,23 @@
       );
     });
   }
+  const actions = byId("quote-actions"),
+    directChat = byId("direct-wa"),
+    openForm = byId("open-form");
+  openForm?.addEventListener("click", () => {
+    contact.hidden = !contact.hidden;
+    openForm.setAttribute("aria-expanded", String(!contact.hidden));
+    if (!contact.hidden) byId("name").focus();
+  });
   function reset() {
+    if (actions) actions.hidden = true;
+    if (openForm) openForm.setAttribute("aria-expanded", "false");
+    if (directChat) {
+      directChat.hidden = true;
+      directChat.removeAttribute("href");
+    }
+    byId("solar-size").hidden = true;
+    if (config.wedding) byId("per-guest").textContent = "";
     current = undefined;
     contact.hidden = true;
     byId("total").textContent = "";
@@ -225,8 +275,7 @@
   // A preselected option is not consent until the visitor confirms it.
   let analyticsAllowed;
   function track(eventType) {
-    if (config.preview || !analyticsAllowed || tracked.has(eventType))
-      return;
+    if (config.preview || !analyticsAllowed || tracked.has(eventType)) return;
     tracked.add(eventType);
     void api("/events", {
       eventId: crypto.randomUUID(),
@@ -328,11 +377,21 @@
           style: "currency",
           currency: result.currency,
         }).format(value);
-      byId("total").textContent = money(result.total);
-      if (config.results.showRange && result.rangeMin !== null)
+      byId("total").textContent = config.results.kind
+        ? ""
+        : money(result.total);
+      if (config.wedding)
+        byId("per-guest").textContent =
+          money(result.total / values().guests) +
+          " per guest, including selected extras";
+      if (
+        !config.results.kind &&
+        config.results.showRange &&
+        result.rangeMin !== null
+      )
         byId("range").textContent =
           money(result.rangeMin) + " – " + money(result.rangeMax);
-      if (config.results.showBreakdown !== false)
+      if (!config.results.kind && config.results.showBreakdown !== false)
         for (const item of result.breakdown) {
           const row = document.createElement("li");
           const label = document.createElement("span"),
@@ -372,7 +431,25 @@
         input.addEventListener("change", schedule);
         addons.append(row);
       }
-      contact.hidden = config.lead.enabled === false;
+      if (Number.isFinite(result.sampleKW)) {
+        byId("solar-size").textContent =
+          result.sampleKW +
+          " kW illustrative package · An installer must verify sizing and price.";
+        byId("solar-size").hidden = false;
+      }
+      if (actions) {
+        actions.hidden = false;
+        if (
+          directChat &&
+          /^https:\/\/wa\.me\/[1-9]\d{9,14}\?text=/.test(result.whatsappUrl)
+        ) {
+          directChat.href = result.whatsappUrl;
+          directChat.hidden = false;
+        } else if (!openForm)
+          failure.textContent =
+            "WhatsApp is unavailable. Please contact the business directly.";
+      }
+      contact.hidden = !!actions || config.lead.enabled === false;
       if (matchMedia("(max-width:720px)").matches) {
         byId("result-title").scrollIntoView({
           block: "start",
@@ -392,11 +469,28 @@
     event.preventDefault();
     if (!current || submitting || complete || !contact.reportValidity()) return;
     failure.textContent = "";
+    const viaWhatsApp = event.submitter?.id === "request-whatsapp";
+    let chat = null;
+    if (viaWhatsApp) {
+      try {
+        chat = window.open("about:blank", "_blank");
+        if (chat) {
+          chat.opener = null;
+          chat.document.title = "Preparing your quote";
+          chat.document.body.textContent =
+            "Saving your enquiry before opening WhatsApp…";
+        }
+      } catch {
+        chat?.close();
+        chat = null;
+      }
+    }
     pending ||= {
       ...current,
       recordAnalytics: undefined,
       firstEstimateAttempt: undefined,
       context: dimensions(),
+      notes: byId("event-note")?.value.trim() || undefined,
       name: byId("name").value.trim(),
       contact: byId("contact-value").value.trim(),
       termsAccepted: true,
@@ -421,27 +515,48 @@
         "Idempotency-Key": key,
       });
       complete = true;
+      if (actions) actions.hidden = true;
       contact.hidden = true;
       byId("receipt").hidden = false;
-      byId("receipt-code").textContent = "Reference: " + result.receiptCode;
+      byId("receipt-code").textContent =
+        "Reference: " +
+        result.receiptCode +
+        (result.outcome ? " · " + result.outcome : "");
       feedback.textContent =
         result.localeContract.receiptConfirmed || text().received;
       form.querySelectorAll("input,select,button").forEach((input) => {
         input.disabled = true;
       });
-      if (result.whatsappUrl) {
-        const url = new URL(result.whatsappUrl);
-        if (url.protocol === "https:" && url.hostname === "wa.me") {
-          byId("whatsapp").href = url.href;
-          byId("whatsapp").hidden = false;
+      if (
+        result.whatsappUrl &&
+        /^https:\/\/wa\.me\/[1-9]\d{5,14}\?text=/.test(result.whatsappUrl)
+      ) {
+        byId("whatsapp").href = result.whatsappUrl;
+        byId("whatsapp").hidden = false;
+        if (viaWhatsApp) {
+          feedback.textContent =
+            "Enquiry saved. If WhatsApp didn’t open, use the link above.";
+          if (chat && !chat.closed) {
+            try {
+              chat.location.replace(result.whatsappUrl);
+              chat = null;
+            } catch {
+              chat.close();
+            }
+          }
         }
-      }
+      } else if (viaWhatsApp)
+        feedback.textContent =
+          "Enquiry saved. WhatsApp is unavailable. Keep your reference for follow-up.";
     } catch (error) {
       feedback.textContent = "";
       failure.textContent = error.message || text().failed;
-      contact.querySelector("button").disabled = false;
+      contact
+        .querySelectorAll("button")
+        .forEach((button) => (button.disabled = false));
       if (!pending) key = crypto.randomUUID();
     } finally {
+      chat?.close();
       submitting = false;
     }
   });

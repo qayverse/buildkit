@@ -1,8 +1,15 @@
 "use client";
+import { ConnectedAssistant } from "../resources/assistant";
+import { QuoteOptions } from "../quote-options";
+import { optionPrice } from "../../public-runtime/option-price";
+import { ManualEditor, manualProblem } from "./manual";
+import { PriceEditor, simplePrice } from "./price-editor";
+import type { Config, Field } from "./page-types";
 import { useUnsavedDraft } from "./unsaved";
 import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useFeedback, useNotice } from "../../feedback";
 import { WorkspaceAccess, type Access } from "../access";
 import { BrandSettings, DeviceSwitch } from "./appearance";
@@ -23,23 +30,15 @@ import { api, isId, reason, Failure } from "../../onboarding/store";
 import "../../library/library.css";
 import "../../builder/studio.css";
 
-type Field = {
-  id: string;
-  label: string;
-  type: string;
-  required?: boolean;
-  defaultValue?: string | number | boolean | string[];
-  min?: number;
-  max?: number;
-  options?: { value: string; label: string; priceDelta?: number }[];
-};
 function LeadCaptureSettings({
   workspace,
+  wedding,
   value,
   disabled,
   onChange,
 }: {
   workspace: string;
+  wedding?: boolean;
   value: Record<string, unknown>;
   disabled: boolean;
   onChange: (next: Record<string, unknown>) => void;
@@ -47,7 +46,11 @@ function LeadCaptureSettings({
   const enabled = value.enabled !== false;
   const channel = String(value.channel ?? "inbox");
   const update = (patch: Record<string, unknown>) =>
-    onChange({ ...value, ...patch });
+    onChange({
+      ...value,
+      ...patch,
+      ...(patch.channel === "inbox" ? { whatsappNumber: null } : {}),
+    });
   return (
     <section className="lead-settings">
       <h3>Lead capture</h3>
@@ -62,49 +65,90 @@ function LeadCaptureSettings({
       </label>
       <p>
         {enabled
-          ? "After calculating, customers can send their name and contact details to your Leads inbox."
+          ? "Choose how customers can request a quote after calculating."
           : "Visitors can calculate estimates without a contact form."}
       </p>
       {enabled && (
         <>
-          <label>
-            Consent message
-            <textarea
-              disabled={disabled}
-              required
-              maxLength={300}
-              rows={3}
-              value={String(
-                value.consentText ??
-                  "I agree to be contacted regarding this estimate.",
+          {!(value.direct && channel === "whatsapp") && (
+            <label>
+              Consent message
+              <textarea
+                disabled={disabled}
+                required
+                maxLength={300}
+                rows={3}
+                value={String(
+                  value.consentText ??
+                    "I agree to be contacted regarding this estimate.",
+                )}
+                onChange={(event) =>
+                  update({
+                    consentText: event.target.value,
+                    requireConsent: true,
+                  })
+                }
+              />
+            </label>
+          )}
+          {wedding ? (
+            <>
+              <Dropdown
+                label="How customers request a quote"
+                disabled={disabled}
+                value={channel}
+                options={[
+                  { value: "inbox", label: "Form only" },
+                  { value: "whatsapp", label: "WhatsApp only" },
+                  { value: "both", label: "WhatsApp and form" },
+                ]}
+                onChange={(channel) => update({ channel, direct: true })}
+              />
+              {channel !== "inbox" && (
+                <label>
+                  Business WhatsApp number with country code
+                  <input
+                    type="tel"
+                    maxLength={24}
+                    disabled={disabled}
+                    placeholder="+92..."
+                    value={String(value.whatsappNumber ?? "")}
+                    onChange={(e) =>
+                      update({
+                        direct: true,
+                        whatsappNumber: e.target.value || null,
+                      })
+                    }
+                  />
+                  <small>
+                    WhatsApp opens a prepared message. Only submitted forms
+                    appear in Leads. Publish the updated version to apply
+                    changes.
+                  </small>
+                </label>
               )}
-              onChange={(event) =>
-                update({
-                  consentText: event.target.value,
-                  requireConsent: true,
-                })
-              }
+            </>
+          ) : (
+            <Dropdown
+              label="Contact channel"
+              disabled={disabled}
+              options={[
+                { value: "inbox", label: "Leads inbox" },
+                {
+                  value: "whatsapp",
+                  label: "WhatsApp · Coming soon",
+                  disabled: true,
+                },
+                {
+                  value: "both",
+                  label: "Inbox + WhatsApp · Coming soon",
+                  disabled: true,
+                },
+              ]}
+              value={channel}
+              onChange={(channel) => update({ channel })}
             />
-          </label>
-          <Dropdown
-            label="Contact channel"
-            disabled={disabled}
-            options={[
-              { value: "inbox", label: "Leads inbox" },
-              {
-                value: "whatsapp",
-                label: "WhatsApp · Coming soon",
-                disabled: true,
-              },
-              {
-                value: "both",
-                label: "Inbox + WhatsApp · Coming soon",
-                disabled: true,
-              },
-            ]}
-            value={channel}
-            onChange={(channel) => update({ channel })}
-          />
+          )}
           <p>
             Get Slack alerts for new inquiries across this workspace.{" "}
             <Link
@@ -125,21 +169,13 @@ function LeadCaptureSettings({
     </section>
   );
 }
-type Config = Record<string, unknown> & {
-  fields: Field[];
-  currency?: string;
-  pricing?: Record<string, unknown>;
-  sections?: { id: string; title: string; fieldIds: string[] }[];
-  branding?: Record<string, unknown>;
-  results?: Record<string, unknown>;
-  leadCapture?: Record<string, unknown>;
-};
 type Detail = {
+  templateId?: string;
   id: string;
   name: string;
   revision: number;
   config: Config;
-  versions: { id: string; versionNumber: number }[];
+  versions: { id: string; versionNumber: number; config: Config }[];
 };
 export default function ConnectedBuilder() {
   return (
@@ -147,6 +183,7 @@ export default function ConnectedBuilder() {
   );
 }
 function Builder({ access }: { access: Access }) {
+  const router = useRouter();
   const [attempt, retry] = useState(0);
   const [path, setPath] = useState("");
   const [detail, setDetail] = useState<Detail>();
@@ -156,8 +193,14 @@ function Builder({ access }: { access: Access }) {
   const [busy, wait] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [selected, select] = useState("");
-  const [tab, setTab] = useState("Fields");
+  const [section, setTab] = useState("");
+  const simple = !!draft && !draft.manual && simplePrice(draft);
+  const tab =
+    section === "Prices" && !simple
+      ? "Fields"
+      : section || (simple ? "Prices" : "Fields");
   const [canRemove, setCanRemove] = useState<boolean>();
+  const [extras, chooseExtras] = useState<string[]>([]);
   const [simulating, setSimulating] = useState(false);
   const [device, setDevice] = useState("Desktop");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -172,6 +215,7 @@ function Builder({ access }: { access: Access }) {
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const discarding = useRef(false);
+  const [confirming, setConfirming] = useState(false);
   async function load(target = path) {
     try {
       const value = await api<Detail>(target);
@@ -180,6 +224,9 @@ function Builder({ access }: { access: Access }) {
       setDraft(value.config);
       setSaved(JSON.stringify(value.config));
       setConflict(false);
+      show("");
+      setValues({});
+      setPreviewError("");
       warn("");
       remember([]);
       forward([]);
@@ -207,6 +254,8 @@ function Builder({ access }: { access: Access }) {
           setDetail(value);
           select(value.config.fields[0]?.id ?? "");
           setDraft(value.config);
+          show("");
+          setValues({});
           setSaved(JSON.stringify(value.config));
         }
       })
@@ -244,6 +293,14 @@ function Builder({ access }: { access: Access }) {
       });
     return () => controller.abort();
   }, [path, tab, canRemove]);
+  const issue = draft ? manualProblem(draft) : "";
+  const invalidPrice =
+    !!issue ||
+    (simple &&
+      [draft?.pricing?.unitRate, draft?.pricing?.baseFee].some(
+        (rate) =>
+          typeof rate !== "number" || !Number.isFinite(rate) || rate < 0,
+      ));
   const dirty = !!draft && JSON.stringify(draft) !== saved;
   useWorkspaceRefresh(() => {
     if (busy || inFlight.current || dirty) {
@@ -258,6 +315,7 @@ function Builder({ access }: { access: Access }) {
     const config = draft;
     if (
       !dirty ||
+      invalidPrice ||
       busy ||
       !access.editTools ||
       !config ||
@@ -288,7 +346,8 @@ function Builder({ access }: { access: Access }) {
       });
       revision.current = value.revision;
       setDetail(value);
-      setSaved(JSON.stringify(config));
+      setDraft(value.config);
+      setSaved(JSON.stringify(value.config));
       tell("All changes saved");
     } catch (e) {
       if (e instanceof Failure) {
@@ -314,6 +373,7 @@ function Builder({ access }: { access: Access }) {
     )
       return;
     discarding.current = true;
+    setConfirming(true);
     wait(true);
     try {
       if (
@@ -345,6 +405,7 @@ function Builder({ access }: { access: Access }) {
       tell("Unsaved changes discarded.");
     } finally {
       discarding.current = false;
+      setConfirming(false);
       wait(false);
     }
   }
@@ -352,6 +413,7 @@ function Builder({ access }: { access: Access }) {
     if (!access.editTools || !draft) return;
     remember([...past.slice(-39), draft]);
     forward([]);
+    if (next.manual && next.fields !== draft.fields) setValues({});
     setDraft(next);
     tell("");
     warn("");
@@ -402,6 +464,79 @@ function Builder({ access }: { access: Access }) {
         <Link href="/workspaces">Workspaces</Link>
       </main>
     );
+  function updateRate(config: Config, id: string, value: string) {
+    const derivedVariables = config.derivedVariables?.map((v) =>
+      v.id === id ? { ...v, formula: value } : v,
+    );
+    const amount = (key: string) =>
+      Number(derivedVariables?.find((v) => v.id === key)?.formula);
+    const fields = config.fields.map((f) => {
+      const linked =
+        f.id + "Fee" === id ||
+        (f.id === "lights" && id === "lightingFee") ||
+        (id === "arrayFee" && f.id === "extra");
+      const materials =
+        f.id === "supplies" &&
+        ["attendanceRate", "withMaterialsRate"].includes(id);
+      if (!linked && !materials) return f;
+      const delta = materials
+        ? amount("withMaterialsRate") - amount("attendanceRate")
+        : Number(value);
+      return {
+        ...f,
+        label: f.label.replace(
+          / \([+-](?:Rs\. |\$)[^)]*\)$/,
+          () =>
+            " (" +
+            (delta < 0 ? "-" : "+") +
+            (config.currency === "PKR" ? "Rs. " : "$") +
+            Math.abs(delta).toLocaleString("en-US", {
+              maximumFractionDigits: 2,
+            }) +
+            (materials ? " per person" : "") +
+            ")",
+        ),
+      };
+    });
+    edit({ ...config, fields, derivedVariables });
+  }
+  const currentVersion = detail.versions.find(
+    (v) => JSON.stringify(v.config) === JSON.stringify(detail.config),
+  );
+  async function review(tool: Detail) {
+    if (dirty || busy || conflict || inFlight.current) return;
+    inFlight.current = true;
+    wait(true);
+    try {
+      const version =
+        currentVersion ??
+        (await api<Detail["versions"][number]>(
+          path + "/checkpoints",
+          "POST",
+          {},
+        ));
+      if (JSON.stringify(version.config) !== JSON.stringify(tool.config)) {
+        setConflict(true);
+        warn(
+          "This draft changed before review. Load the latest saved version and check the prices.",
+        );
+        return;
+      }
+      router.push(
+        "/publishing?workspace=" +
+          path.split("/")[1] +
+          "&tool=" +
+          tool.id +
+          "&review=" +
+          version.id,
+      );
+    } catch (e) {
+      warn(reason(e));
+    } finally {
+      inFlight.current = false;
+      wait(false);
+    }
+  }
   const field = draft.fields.find((f) => f.id === selected);
   return (
     <main className="lib tool-editor">
@@ -415,25 +550,25 @@ function Builder({ access }: { access: Access }) {
           </p>
         </div>
         <div className="lib-actions">
-          <Link
-            href={
-              "/publishing?workspace=" +
-              path.split("/")[1] +
-              "&tool=" +
-              detail.id
+          <Button
+            variant="outline"
+            disabled={
+              dirty ||
+              busy ||
+              conflict ||
+              (!currentVersion && !access.editTools)
             }
-            aria-disabled={dirty || busy}
             title={
               dirty
-                ? "Save or discard your changes before publishing."
+                ? "Save or discard your changes before reviewing."
                 : undefined
             }
-            onClick={(event) => {
-              if (dirty || busy) event.preventDefault();
-            }}
+            onClick={() => review(detail)}
           >
-            Review &amp; publish
-          </Link>
+            {currentVersion
+              ? "Review version " + currentVersion.versionNumber
+              : "Save version & review"}
+          </Button>
           {access.editTools && (
             <Button
               variant="outline"
@@ -449,7 +584,7 @@ function Builder({ access }: { access: Access }) {
             <Button
               className="draft-save"
               aria-busy={!!saving}
-              disabled={busy || !dirty || conflict}
+              disabled={busy || !dirty || conflict || invalidPrice}
               onClick={() => save()}
             >
               {saving ? (
@@ -471,13 +606,6 @@ function Builder({ access }: { access: Access }) {
               )}
             </Button>
           )}
-          <Button
-            variant="outline"
-            disabled={!access.editTools || busy || dirty || conflict}
-            onClick={() => checkpoint()}
-          >
-            Save version
-          </Button>
         </div>
       </div>
       {!access.editTools && (
@@ -486,9 +614,15 @@ function Builder({ access }: { access: Access }) {
           and try the live preview.
         </p>
       )}
+      {invalidPrice && (
+        <p role="alert">
+          {issue ||
+            "Enter a price and fixed fee of zero or more before saving."}
+        </p>
+      )}
       <p role="status">
         <span className={"bk-badge " + (dirty ? "draft" : "published")}>
-          {discarding.current
+          {confirming
             ? "Unsaved changes"
             : busy
               ? "Saving…"
@@ -525,17 +659,17 @@ function Builder({ access }: { access: Access }) {
           label="Editor section"
           value={tab}
           options={[
+            ...(simple ? ["Prices"] : []),
             "Fields",
             "Appearance",
-            "Rules",
+            ...(draft.manual ? [] : ["Rules"]),
+            ...(access.editTools ? ["AI assistant"] : []),
             "Versions",
             "Live preview",
           ]}
           onChange={setTab}
         />
-        <button type="button" className="editor-soon" disabled>
-          AI assistant <small>Coming soon</small>
-        </button>
+
         {tab === "Live preview" && (
           <DeviceSwitch device={device} change={setDevice} />
         )}
@@ -544,6 +678,9 @@ function Builder({ access }: { access: Access }) {
           disabled={!access.editTools || !past.length || busy || conflict}
           onClick={() => {
             forward([draft, ...future].slice(0, 40));
+            show("");
+            setValues({});
+            setPreviewError("");
             setDraft(past[past.length - 1]);
             remember(past.slice(0, -1));
             warn("");
@@ -556,6 +693,9 @@ function Builder({ access }: { access: Access }) {
           disabled={!access.editTools || !future.length || busy || conflict}
           onClick={() => {
             remember([...past, draft]);
+            show("");
+            setValues({});
+            setPreviewError("");
             setDraft(future[0]);
             forward(future.slice(1));
             warn("");
@@ -564,7 +704,160 @@ function Builder({ access }: { access: Access }) {
           <Redo2 size={16} /> Redo
         </Button>
       </div>
-      {tab === "Fields" && (
+      {tab === "AI assistant" &&
+        access.editTools &&
+        (dirty || busy || conflict || simulating ? (
+          <section className="panel lib-card">
+            <h2>Review your draft first</h2>
+            <p>
+              Finish saving or discard pending changes so the assistant works
+              from your latest saved version.
+            </p>
+          </section>
+        ) : (
+          <ConnectedAssistant
+            key={detail.id + ":" + detail.revision}
+            workspace={path.split("/")[1]}
+            tool={detail.id}
+            revision={detail.revision}
+            original={draft}
+            onApplied={(next) => {
+              edit(next);
+              setValues({});
+              chooseExtras([]);
+              setTab("Live preview");
+              tell(
+                "Previewing suggested changes. Save changes to keep them or discard to restore the original.",
+              );
+            }}
+          />
+        ))}
+      {tab === "Prices" && simple && (
+        <PriceEditor
+          draft={draft}
+          path={path}
+          disabled={!access.editTools || busy || conflict}
+          edit={edit}
+          customize={() => {
+            select(draft.fields[0].id);
+            setTab("Fields");
+          }}
+        />
+      )}
+      {tab === "Fields" &&
+        draft.derivedVariables?.some((v) =>
+          /^\d*(?:\.\d*)?$/.test(v.formula),
+        ) && (
+          <section className="panel lib-card">
+            <h2>Rates and limits · {draft.currency}</h2>
+            <p>
+              Replace the sample values, then check a typical order in Live
+              preview.
+            </p>
+            <fieldset
+              className="venue-rates"
+              disabled={!access.editTools || busy || conflict}
+            >
+              {draft.derivedVariables.map((v) =>
+                !/^\d*(?:\.\d*)?$/.test(v.formula) ? null : (
+                  <label key={v.id}>
+                    {v.id
+                      .replace(/([A-Z])/g, " $1")
+                      .replace(/^./, (x) => x.toUpperCase())}
+                    <input
+                      type="number"
+                      min="0"
+                      max="100000000"
+                      step="0.01"
+                      value={v.formula}
+                      onChange={(e) => updateRate(draft, v.id, e.target.value)}
+                    />
+                  </label>
+                ),
+              )}
+            </fieldset>
+          </section>
+        )}
+      {draft.wedding === true && tab === "Fields" && (
+        <section className="panel lib-card">
+          <h2>Venue rates · PKR</h2>
+          <p>
+            Replace the sample rates and enter your WhatsApp number under
+            Appearance before publishing.
+          </p>
+          <Link href={"/workspaces/resources?workspace=" + path.split("/")[1]}>
+            Upload a menu or rate card
+          </Link>
+          <a href="/noor-marquee-rates.csv" download>
+            Download sample menu (CSV)
+          </a>
+          <fieldset
+            disabled={busy || !access.editTools}
+            className="venue-rates"
+          >
+            <label>
+              Hall hire
+              <input
+                type="number"
+                min="0"
+                value={Number(draft.pricing?.baseFee ?? 0)}
+                onChange={(e) =>
+                  edit({
+                    ...draft,
+                    pricing: {
+                      ...draft.pricing,
+                      baseFee: Number(e.target.value),
+                    },
+                  })
+                }
+              />
+            </label>
+            {draft.fields
+              .filter((f) => ["menu", "extras"].includes(f.id))
+              .map((f) =>
+                f.options?.map((o) => (
+                  <label key={o.value}>
+                    {o.label}
+                    {f.id === "menu" ? " per guest" : ""}
+                    <input
+                      type="number"
+                      min="0"
+                      value={o.priceDelta ?? 0}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          fields: draft.fields.map((x) =>
+                            x === f
+                              ? {
+                                  ...x,
+                                  options: x.options?.map((y) =>
+                                    y === o
+                                      ? {
+                                          ...y,
+                                          priceDelta: Number(e.target.value),
+                                        }
+                                      : y,
+                                  ),
+                                }
+                              : x,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                )),
+              )}
+          </fieldset>
+        </section>
+      )}
+      {tab === "Fields" && draft.manual && (
+        <ManualEditor
+          draft={draft}
+          edit={edit}
+          disabled={busy || conflict || !access.editTools}
+        />
+      )}
+      {tab === "Fields" && !draft.manual && (
         <div className="lib-grid lib-builder-grid">
           <section className="panel lib-card">
             <h2>Questions</h2>
@@ -758,17 +1051,21 @@ function Builder({ access }: { access: Access }) {
       {tab === "Appearance" && (
         <section className="panel lib-card">
           <h2>Appearance</h2>
-          <label>
-            Currency
-            <input
-              disabled={!access.editTools}
-              maxLength={3}
-              value={draft.currency ?? "USD"}
-              onChange={(e) =>
-                edit({ ...draft, currency: e.target.value.toUpperCase() })
-              }
-            />
-          </label>
+          {!draft.manual && (
+            <>
+              <label>
+                Currency
+                <input
+                  disabled={!access.editTools}
+                  maxLength={3}
+                  value={draft.currency ?? "USD"}
+                  onChange={(e) =>
+                    edit({ ...draft, currency: e.target.value.toUpperCase() })
+                  }
+                />
+              </label>
+            </>
+          )}{" "}
           <BrandSettings
             disabled={!access.editTools}
             branding={draft.branding ?? {}}
@@ -776,16 +1073,24 @@ function Builder({ access }: { access: Access }) {
             workspace={path.split("/")[1]}
             change={(branding) => edit({ ...draft, branding })}
           />
-          <SchemaSection
-            disabled={!access.editTools}
-            label="Result content"
-            name="results"
-            value={draft.results ?? {}}
-            change={(results) =>
-              edit({ ...draft, results: results as Config["results"] })
-            }
-          />
+          {!draft.manual && (
+            <SchemaSection
+              disabled={!access.editTools}
+              label="Result content"
+              name="results"
+              value={draft.results ?? {}}
+              change={(results) =>
+                edit({ ...draft, results: results as Config["results"] })
+              }
+            />
+          )}
           <LeadCaptureSettings
+            wedding={
+              !!draft.manual ||
+              draft.wedding === true ||
+              detail.templateId === "event-budget" ||
+              detail.templateId === "solar-package-demo"
+            }
             workspace={path.split("/")[1]}
             value={draft.leadCapture ?? {}}
             disabled={!access.editTools}
@@ -795,7 +1100,13 @@ function Builder({ access }: { access: Access }) {
       )}
       {tab === "Rules" && (
         <section className="panel lib-card">
-          <h2>Pricing & rules</h2>
+          <h2>Advanced rules</h2>
+          {simple && (
+            <p>
+              For a price per unit and fixed fee, use Prices. Changing how the
+              total is calculated can move this tool to advanced editing.
+            </p>
+          )}
           <p>
             Changes are validated by the server before saving. Test boundary
             values in Live preview.
@@ -824,6 +1135,13 @@ function Builder({ access }: { access: Access }) {
       {tab === "Versions" && (
         <section className="panel lib-card">
           <h2>Saved versions</h2>
+          <Button
+            variant="outline"
+            disabled={!access.editTools || busy || dirty || conflict}
+            onClick={() => checkpoint()}
+          >
+            Save version
+          </Button>
           {!detail.versions.length && (
             <p>Save a version to create your first restore point.</p>
           )}
@@ -869,38 +1187,61 @@ function Builder({ access }: { access: Access }) {
               warn("");
               try {
                 if (simulating) return;
+                if (issue) {
+                  setPreviewError(issue);
+                  return;
+                }
                 setPreviewError("");
                 setSimulating(true);
                 show("");
                 const inputs = Object.fromEntries(
-                  draft.fields.map((f) => [
-                    f.id,
-                    ["number", "range"].includes(f.type)
-                      ? Number(values[f.id] ?? f.defaultValue ?? 0)
-                      : f.type === "boolean"
-                        ? (values[f.id] ?? String(f.defaultValue)) === "true"
-                        : f.type === "multi_select"
-                          ? (values[f.id] ?? String(f.defaultValue ?? ""))
-                              .split(",")
-                              .filter(Boolean)
-                          : (values[f.id] ?? f.defaultValue ?? ""),
-                  ]),
+                  draft.fields
+                    .filter(
+                      (f) =>
+                        !draft.manual || f.type !== "number" || !!values[f.id],
+                    )
+                    .map((f) => [
+                      f.id,
+                      ["number", "range"].includes(f.type)
+                        ? Number(values[f.id] ?? f.defaultValue ?? 0)
+                        : f.type === "boolean"
+                          ? (values[f.id] ?? String(f.defaultValue)) === "true"
+                          : f.type === "multi_select"
+                            ? (values[f.id] ?? String(f.defaultValue ?? ""))
+                                .split(",")
+                                .filter(Boolean)
+                            : (values[f.id] ?? f.defaultValue ?? ""),
+                    ]),
                 );
                 const value = await api<{
                   total: number;
+                  breakdown?: { label: string; amount: number }[];
+                  derivedValues?: { sampleKW?: number };
                   currency: string;
                   validationErrors: { message: string }[];
-                  decisions: { label: string }[];
+                  decisions: {
+                    label: string;
+                    outcomeType: string;
+                    explanation: string;
+                  }[];
                 }>(path + "/simulate", "POST", {
                   inputs,
                   configOverride: draft,
+                  acceptedAddonIds: extras,
                 });
                 show(
                   value.validationErrors.length
                     ? value.validationErrors.map((e) => e.message).join(" · ")
-                    : value.decisions.length
-                      ? value.decisions.map((d) => d.label).join(" · ")
-                      : new Intl.NumberFormat("en-US", {
+                    : value.decisions.some((d) => d.outcomeType !== "addon")
+                      ? value.decisions
+                          .filter((d) => d.outcomeType !== "addon")
+                          .map((d) => d.label + " — " + d.explanation)
+                          .join(" · ")
+                      : (value.derivedValues?.sampleKW
+                          ? value.derivedValues.sampleKW +
+                            " kW sample package · "
+                          : "") +
+                        new Intl.NumberFormat("en-US", {
                           style: "currency",
                           currency: value.currency,
                           minimumFractionDigits: Number(
@@ -909,7 +1250,20 @@ function Builder({ access }: { access: Access }) {
                           maximumFractionDigits: Number(
                             draft.pricing?.decimals ?? 2,
                           ),
-                        }).format(value.total),
+                        }).format(value.total) +
+                        (draft.manual &&
+                        draft.results?.showBreakdown &&
+                        value.breakdown?.length
+                          ? " · " +
+                            value.breakdown
+                              .map(
+                                (line) =>
+                                  line.label +
+                                  " = " +
+                                  line.amount.toLocaleString("en-US"),
+                              )
+                              .join(" · ")
+                          : ""),
                 );
               } catch (e) {
                 setPreviewError(reason(e));
@@ -938,60 +1292,50 @@ function Builder({ access }: { access: Access }) {
                       {f.label}
                     </label>
                   );
+                const price = (amount?: number) =>
+                  optionPrice(
+                    amount,
+                    draft.currency,
+                    f.chargeBy,
+                    draft.fields,
+                    draft.wedding === true && f.id === "menu",
+                  );
                 if (f.type === "select" && f.options?.length)
                   return (
-                    <label key={f.id}>
-                      {f.label}
-                      <select
-                        required={f.required}
-                        value={value}
-                        onChange={(e) => update(e.target.value)}
-                      >
-                        <option value="">Choose an option</option>
-                        {f.options.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <Dropdown
+                      key={f.id}
+                      label={f.label + (f.required ? " *" : "")}
+                      required={f.required}
+                      value={value}
+                      disabled={simulating}
+                      onChange={update}
+                      options={[
+                        ...(!f.required
+                          ? [{ value: "", label: "No selection" }]
+                          : []),
+                        ...f.options.map((o) => ({
+                          value: o.value,
+                          label: [o.label, price(o.priceDelta)]
+                            .filter(Boolean)
+                            .join(" · "),
+                        })),
+                      ]}
+                    />
                   );
                 if (
                   (f.type === "radio" || f.type === "multi_select") &&
                   f.options?.length
                 ) {
-                  const multi = f.type === "multi_select";
-                  const chosen = value.split(",").filter(Boolean);
                   return (
-                    <fieldset key={f.id}>
-                      <legend>{f.label}</legend>
-                      {f.options.map((o) => (
-                        <label key={o.value} className="check">
-                          <input
-                            type={multi ? "checkbox" : "radio"}
-                            name={f.id}
-                            required={!multi && f.required}
-                            checked={
-                              multi
-                                ? chosen.includes(o.value)
-                                : value === o.value
-                            }
-                            onChange={(e) =>
-                              update(
-                                !multi
-                                  ? o.value
-                                  : e.target.checked
-                                    ? [...chosen, o.value].join(",")
-                                    : chosen
-                                        .filter((v) => v !== o.value)
-                                        .join(","),
-                              )
-                            }
-                          />
-                          {o.label}
-                        </label>
-                      ))}
-                    </fieldset>
+                    <QuoteOptions
+                      key={f.id}
+                      f={f}
+                      value={value}
+                      update={update}
+                      disabled={simulating}
+                      price={price}
+                      wedding={draft.wedding === true}
+                    />
                   );
                 }
                 return (
@@ -1000,7 +1344,11 @@ function Builder({ access }: { access: Access }) {
                     <input
                       required={f.required}
                       type={
-                        ["number", "range"].includes(f.type) ? "number" : "text"
+                        f.calendar || (draft.wedding && f.id === "date")
+                          ? "date"
+                          : ["number", "range"].includes(f.type)
+                            ? "number"
+                            : "text"
                       }
                       min={f.min}
                       max={f.max}
@@ -1012,6 +1360,28 @@ function Builder({ access }: { access: Access }) {
                 );
               })}
             </fieldset>
+            {Array.isArray(draft.decisionRules) &&
+              draft.decisionRules
+                .filter((r) => r.outcomeType === "addon")
+                .map((r) => (
+                  <label key={r.id}>
+                    <input
+                      type="checkbox"
+                      disabled={simulating}
+                      checked={extras.includes(r.id)}
+                      onChange={(e) => {
+                        show("");
+                        chooseExtras(
+                          e.target.checked
+                            ? [...extras, r.id]
+                            : extras.filter((id) => id !== r.id),
+                        );
+                      }}
+                    />
+                    Include {r.label} when available · {draft.currency}{" "}
+                    {r.priceDelta ?? 0}
+                  </label>
+                ))}
             {previewError && <p role="alert">{previewError}</p>}
             <button
               type="submit"
@@ -1024,7 +1394,11 @@ function Builder({ access }: { access: Access }) {
                 color: "white",
               }}
             >
-              {simulating ? "Calculating…" : "Calculate estimate"}
+              {simulating
+                ? "Calculating…"
+                : draft.results?.kind
+                  ? "Show my result"
+                  : "Calculate estimate"}
             </button>
           </form>
           {result && (

@@ -252,6 +252,9 @@ describe.skipIf(process.env.FOUNDATION_DB_TESTS !== "true")(
         .expect(200);
       expect(detail.body.whatsappUrl).toMatch(/^https:\/\/wa.me\/923001234567/);
       expect(detail.body.customerNote).toBe("Please call");
+      expect(detail.body.versionNumber).toBe(1);
+      expect(detail.body.answerLabels.quantity).toBe("Quantity (copies)");
+      expect(detail.body.quoteTotal).toBe(30);
       await request(app.getHttpServer())
         .patch(path() + "/leads/" + lead)
         .set("Authorization", auth())

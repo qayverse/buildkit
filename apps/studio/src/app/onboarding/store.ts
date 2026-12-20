@@ -161,7 +161,16 @@ export async function persist(
   if (!workspace || !isId(workspace)) throw new Failure(401);
   const path = "/" + workspace + "/discovery-sessions";
   const answers: Record<string, unknown> = {
-    studio: s,
+    studio: {
+      ...s,
+      ...(ids[s.template]
+        ? {
+            templateId: ids[s.template],
+            templateVersion:
+              ids[s.template] === "solar-estimator" ? "1.0.0" : "1.1.0",
+          }
+        : {}),
+    },
     industryId: s.industry || null,
     goal: s.goal || null,
     pricingModel: priced(s)

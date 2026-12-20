@@ -458,3 +458,22 @@
   vertical-align: middle;
   white-space: nowrap;
 }
+
+.review-summary {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.review-summary p {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.review-summary [role="status"] {
+  color: var(--warning);
+  font-weight: 600;
+}

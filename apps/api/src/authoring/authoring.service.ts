@@ -1,3 +1,8 @@
+import {
+  customerConfig,
+  WidgetLeadCaptureSchema,
+} from "../widgets/universal-widget.schema";
+import { proposalExample } from "./proposal-example";
 import { aiMetering } from "./ai-metering";
 import { EntitlementsService } from "../billing/entitlements.service";
 import {
@@ -208,6 +213,7 @@ export class AuthoringService {
     );
 
     return {
+      example: proposalExample(generated.draftConfig),
       clarificationQuestions: generated.clarificationQuestions,
       recommendedTitle: generated.recommendedTitle,
       recommendedSlug: generated.recommendedSlug,
@@ -237,6 +243,7 @@ export class AuthoringService {
       });
     }
 
+    const current = customerConfig(toRecord(widget.config));
     const creditsUsed = 1;
     const {
       limit,
@@ -245,23 +252,27 @@ export class AuthoringService {
     } = await this.withAiCredit(tenant, "propose_edit", () =>
       this.aiAdapter.proposeEdit(
         {
-          currentConfig: toRecord(widget.config),
+          currentConfig: { ...current, leadCapture: undefined },
+          answers: input.answers,
           instruction: input.instruction,
         },
         signal,
       ),
     );
 
+    const reviewed = {
+      ...proposed.proposedConfig,
+      leadCapture: current.leadCapture ?? WidgetLeadCaptureSchema.parse({}),
+    };
     return {
+      example: proposalExample(reviewed),
+      clarificationQuestions: proposed.clarificationQuestions ?? [],
       widgetId: widget.id,
       sourceRevision: widget.revision,
       requiresReview: true,
       autoPublished: false,
       diffSummary: proposed.diffSummary,
-      proposedConfig: proposed.proposedConfig as unknown as Record<
-        string,
-        unknown
-      >,
+      proposedConfig: reviewed,
       creditsUsed,
       remainingCredits:
         limit === null ? null : Math.max(0, limit - (used + creditsUsed)),

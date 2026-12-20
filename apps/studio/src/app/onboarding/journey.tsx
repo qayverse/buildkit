@@ -673,14 +673,18 @@ function SetupJourney({
                   These are your real business rates. Customers see an estimate
                   from them, never your costs.
                 </p>
-                {money && <RateCard s={s} edit={edit} busy={read} />}
+                {money && s.template !== 6 && (
+                  <RateCard s={s} edit={edit} busy={read} />
+                )}
                 <Field
                   label={
                     money
                       ? "Rate per " +
                         (t.unit === "kg"
                           ? "kilogram"
-                          : t.unit.replace(/s$/, "")) +
+                          : t.unit === "copies"
+                            ? "copy"
+                            : t.unit.replace(/s$/, "")) +
                         " (" +
                         s.currency +
                         ")"
@@ -691,7 +695,9 @@ function SetupJourney({
                   hint={
                     money
                       ? "What you charge for each " +
-                        t.unit.replace(/s$/, "") +
+                        (t.unit === "copies"
+                          ? "copy"
+                          : t.unit.replace(/s$/, "")) +
                         ". Example: 2.50 means " +
                         s.currency +
                         " 2.50 per " +
@@ -703,20 +709,52 @@ function SetupJourney({
                   maxLength={9}
                   inputMode="decimal"
                   value={s.rate}
-                  onChange={(e) => edit({ rate: e.target.value })}
+                  onChange={(e) =>
+                    edit({ rate: e.target.value, solarPricing: "" })
+                  }
                 />
                 {money && (
                   <Field
-                    label={"Fixed handling fee (" + s.currency + ")"}
-                    hint="Added once to every estimate. Enter 0 if you do not charge one."
+                    label={
+                      (s.template === 6
+                        ? "Optional battery price ("
+                        : "Fixed handling fee (") +
+                      s.currency +
+                      ")"
+                    }
+                    hint={
+                      s.template === 6
+                        ? "Only included when the customer selects backup."
+                        : "Added once to every estimate. Enter 0 if you do not charge one."
+                    }
                     placeholder="5.00"
                     inputMode="decimal"
                     maxLength={9}
                     value={s.fee}
-                    onChange={(e) => edit({ fee: e.target.value })}
+                    onChange={(e) =>
+                      edit({ fee: e.target.value, solarPricing: "" })
+                    }
                   />
                 )}
-                {money && (
+                {s.template === 6 && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={s.solarPricing === "bill-and-backup"}
+                      onChange={(e) =>
+                        edit({
+                          solarPricing: e.target.checked
+                            ? "bill-and-backup"
+                            : "",
+                        })
+                      }
+                    />
+                    I checked both prices. This private demo uses a monthly bill
+                    and optional backup. It cannot determine installation size
+                    or be published.
+                  </label>
+                )}
+                {money && s.template !== 6 && (
                   <section
                     className="bk-card ob-preview"
                     aria-label="Live calculation preview"
@@ -732,9 +770,25 @@ function SetupJourney({
                       onChange={(e) => setExampleQty(e.target.value)}
                     />
                     {(() => {
-                      const q = Number(exampleQty) || 0,
+                      const q = Number(exampleQty),
                         r = Number(s.rate) || 0,
                         f = Number(s.fee) || 0;
+                      if (
+                        !s.rate ||
+                        !s.fee ||
+                        !Number.isFinite(q) ||
+                        q < (s.template === 1 ? 10 : 1) ||
+                        !Number.isFinite(r) ||
+                        r <= 0 ||
+                        !Number.isFinite(f) ||
+                        f < 0
+                      )
+                        return (
+                          <p role="status">
+                            Enter valid rates and at least{" "}
+                            {s.template === 1 ? 10 : 1} {t.unit}.
+                          </p>
+                        );
                       return (
                         <dl className="ob-breakdown">
                           <div>
@@ -798,7 +852,10 @@ function SetupJourney({
                     ["Template", t.title],
                     [
                       "Rates",
-                      s.rate + (money ? " per unit + " + s.fee + " fixed" : ""),
+                      s.template === 6
+                        ? s.rate + " per kW, " + s.fee + " for backup"
+                        : s.rate +
+                          (money ? " per unit + " + s.fee + " fixed" : ""),
                     ],
                     ...(s.source
                       ? [["Rate card", s.source + " · " + s.rows[s.row]?.[0]]]

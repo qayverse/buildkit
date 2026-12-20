@@ -1,0 +1,99 @@
+.assisted-editor.lib-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: clamp(18px, 3vw, 32px);
+  min-width: 0;
+}
+.assisted-editor.lib-card > :is(h2, p, label, small, details) {
+  margin: 0;
+}
+.assisted-editor > small:first-child {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--purple);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.assisted-editor textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  padding: 14px;
+  margin-top: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font: inherit;
+  line-height: 1.55;
+}
+.assisted-editor > details {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.assisted-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.assisted-editor label:has(input[type="checkbox"]),
+.assisted-editor label:has(input[type="radio"]) {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  line-height: 1.6;
+}
+.assisted-editor :is(input[type="checkbox"], input[type="radio"]) {
+  flex: none;
+  margin-top: 3px;
+}
+.assisted-editor .drop {
+  width: min(100%, 320px);
+}
+.assisted-editor dd {
+  margin: 4px 0 14px;
+  overflow-wrap: anywhere;
+}
+.assisted-editor dt {
+  font-weight: 650;
+}
+.assisted-editor fieldset {
+  min-width: 0;
+}
+
+.assistant-examples {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.assistant-examples button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--purple);
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.assistant-examples button:hover {
+  background: var(--soft);
+  border-color: var(--purple);
+}
+.assisted-editor > small:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-examples button,
+  .resources .rate-picker {
+    transition:
+      background 0.16s,
+      border-color 0.16s;
+  }
+}

@@ -1298,6 +1298,15 @@ export class InMemoryPrismaService {
     },
   };
 
+  readonly leadNotes: { workspaceId: string; leadId: string; body: string; createdAt: Date }[] = [];
+  readonly leadNote = {
+    findMany: async ({ where, take }: { where: { workspaceId: string; leadId: string }; take: number }) =>
+      this.leadNotes
+        .filter((row) => row.workspaceId === where.workspaceId && row.leadId === where.leadId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, take),
+  };
+
   readonly lead = {
     create: async (args: {
       data: {

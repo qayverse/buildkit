@@ -1,3 +1,5 @@
+import { releaseHold } from "../common/release-check";
+import { customerConfig } from "../widgets/universal-widget.schema";
 import { buildDistribution, toOriginList } from "./distribution";
 import { evaluateWithAddons } from "../runtime/customer-runtime.service";
 import { getLocaleContract } from "../runtime/locale-contract";
@@ -109,7 +111,12 @@ export class PublishingService {
       });
     }
 
-    const config = toRecord(version.config);
+    const config = customerConfig(toRecord(version.config));
+    if (widget.publishedVersionId !== version.id) {
+      const message = releaseHold(widget.templateId, toRecord(version.config));
+      if (message)
+        throw new BadRequestException({ code: "PRIVATE_EXAMPLE", message });
+    }
     this.assertVersionValidForPublish(config);
 
     const now = new Date();
@@ -145,7 +152,7 @@ export class PublishingService {
       versionNumber: row.versionNumber,
       status: row.status,
       checksum: row.checksum,
-      config: toRecord(row.config),
+      config: customerConfig(toRecord(row.config)),
       createdByUserId: row.createdByUserId,
       createdAt: row.createdAt.toISOString(),
     };
@@ -189,6 +196,11 @@ export class PublishingService {
       });
     }
 
+    if (widget.publishedVersionId !== version.id) {
+      const message = releaseHold(widget.templateId, toRecord(version.config));
+      if (message)
+        throw new BadRequestException({ code: "PRIVATE_EXAMPLE", message });
+    }
     if (widget.status === "archived") {
       throw new ConflictException("Restore the tool before publishing.");
     }
@@ -482,7 +494,7 @@ export class PublishingService {
     }
 
     const access = await this.entitlements.read(widget.workspaceId);
-    const publicConfig = { ...toRecord(version.config) };
+    const publicConfig = customerConfig(toRecord(version.config));
     if (!access.limits.brandingRemoval)
       publicConfig.branding = {
         ...toRecord(publicConfig.branding),
@@ -585,7 +597,7 @@ export class PublishingService {
       versionNumber: version.versionNumber,
       versionChecksum: version.checksum,
       isPreview: true,
-      config: toRecord(version.config),
+      config: customerConfig(toRecord(version.config)),
     };
   }
 
@@ -660,7 +672,7 @@ export class PublishingService {
       acceptedByEmail: null,
       acceptedAt: null,
       expiresAt: created.expiresAt.toISOString(),
-      config: toRecord(version.config),
+      config: customerConfig(toRecord(version.config)),
       token: rawToken,
       approvalUrl: `${base}/approve/${rawToken}`,
     };
@@ -744,7 +756,7 @@ export class PublishingService {
       acceptedByEmail: req.acceptedByEmail,
       acceptedAt: req.acceptedAt ? req.acceptedAt.toISOString() : null,
       expiresAt: req.expiresAt.toISOString(),
-      config: toRecord(version.config),
+      config: customerConfig(toRecord(version.config)),
     };
   }
 

@@ -406,11 +406,8 @@ export class DiscoveryService {
       input.widgetName,
       input.whatsappNumber,
     );
-    const widgetConfig: Record<string, unknown> = {
-      ...canonicalConfig,
-      onboardingAnswers: sessionAnswers,
-      ...(input.whatsappNumber ? { whatsappNumber: input.whatsappNumber } : {}),
-    };
+    // Setup answers live on the discovery session, never in the customer snapshot.
+    const widgetConfig = canonicalConfig;
 
     await this.prisma.$transaction(async (tx) => {
       const profileUpdate = await tx.businessProfile.updateMany({

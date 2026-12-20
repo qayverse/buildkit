@@ -154,6 +154,15 @@ describe("BE-04 Dashboard summaries, activity, usage, and search", () => {
       });
     }
 
+    await prisma.analyticsEvent.create({
+      data: {
+        id: crypto.randomUUID(),
+        workspaceId: workspaceAId,
+        widgetId,
+        eventType: "submit",
+        createdAt: new Date(now - dayMs),
+      },
+    });
     await prisma.lead.create({
       data: {
         id: "00000000-0000-4000-8000-000000000031",
@@ -241,7 +250,18 @@ describe("BE-04 Dashboard summaries, activity, usage, and search", () => {
       .expect(200);
 
     expect(searchSolar.body.tools).toHaveLength(1);
-    expect(searchSolar.body.templates).toHaveLength(1);
+    expect(
+      searchSolar.body.templates
+        .map((template: { id: string }) => template.id)
+        .sort(),
+    ).toEqual([
+      "panel-cleaning",
+      "service-routing",
+      "solar-estimator",
+      "solar-installation",
+      "solar-package-demo",
+      "survey-ready",
+    ]);
 
     const searchLead = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/search?q=bilal`)

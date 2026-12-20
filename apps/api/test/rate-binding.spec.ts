@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { parseCsvRateCard } from "../src/authoring/document-parser";
+import { findSystemTemplate } from "../src/discovery/template-catalogue";
 import { describe, expect, it } from "vitest";
 import { bindReviewedRates } from "../src/authoring/rate-binding";
 import {
@@ -25,6 +28,29 @@ const perUnit = UniversalWidgetConfigSchema.parse({
   },
 });
 describe("explicit reviewed rate binding", () => {
+  it("copies a confirmed menu rate without changing the saved sample", () => {
+    const config = {
+      ...findSystemTemplate("wedding-marquee")!.defaultConfig,
+      currency: "PKR",
+    };
+    const csv = readFileSync("../studio/public/noor-marquee-rates.csv", "utf8");
+    const parsed = parseCsvRateCard(
+      csv.replace("Gold,guest,2650", "Gold,guest,2700"),
+    );
+    expect(parsed.rates).toHaveLength(8);
+    const next = bindReviewedRates(config, parsed.rates);
+    const inputs = {
+      guests: 300,
+      menu: "Gold",
+      extras: [],
+      event: "Walima",
+      slot: "Day",
+      date: "2099-02-14",
+    };
+    expect(evaluateSampleWidget(next, inputs).total).toBe(960000);
+    expect(evaluateSampleWidget(config, inputs).total).toBe(945000);
+    expect(() => bindReviewedRates(config, [rate("unknown", 2700)])).toThrow();
+  });
   it("updates the calculated per-unit total while preserving the base fee and source config", () => {
     const next = bindReviewedRates(perUnit, [rate("Guest", 30)]);
     expect(evaluateSampleWidget(next, { guests: 2 }).total).toBe(110);

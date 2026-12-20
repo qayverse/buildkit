@@ -51,6 +51,24 @@ export function bindReviewedRates(
     return fail(
       "Formula and tiered pricing require manual review in the builder.",
     );
+  if (
+    config.wedding &&
+    rates.some(
+      (r) =>
+        !config.fields
+          .filter((f) => ["menu", "extras"].includes(f.id))
+          .some((f) =>
+            f.options?.some(
+              (o) =>
+                normalized(o.value) === normalized(r.label) ||
+                normalized(o.value) === normalized(r.id),
+            ),
+          ),
+    )
+  )
+    return fail(
+      "Match each row to a menu or extra. Set hall hire in the builder.",
+    );
   const used = new Set<string>();
   const fields = config.fields.map((field) => ({
     ...field,

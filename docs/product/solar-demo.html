@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>BuildKit · Solar quote demo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #101514;
+      color: #eff6f2;
+      font: 16px/1.5 system-ui;
+      margin: 0;
+    }
+    main {
+      max-width: 960px;
+      margin: auto;
+      padding: 4vw;
+    }
+    header,
+    section {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    header {
+      padding-bottom: 32px;
+    }
+    b {
+      color: #72efb3;
+    }
+    small,
+    p {
+      color: #b1c2ba;
+    }
+    article,
+    aside {
+      background: #1b2220;
+      border: 1px solid #35423e;
+      border-radius: 22px;
+      padding: clamp(18px, 3vw, 32px);
+    }
+    aside {
+      align-self: start;
+      background: #151c19;
+    }
+    h1 {
+      line-height: 1.1;
+      letter-spacing: -1.4px;
+      margin: 12px 0;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    label {
+      display: grid;
+      gap: 7px;
+      margin: 18px 0;
+      font-weight: 500;
+      font-size: 14px;
+    }
+    input,
+    select,
+    button,
+    a {
+      font: inherit;
+      color: inherit;
+      background: #101513;
+      border: 1px solid #41554d;
+      border-radius: 12px;
+      padding: 13px;
+      width: 100%;
+      min-width: 0;
+    }
+    button,
+    a {
+      font-weight: 650;
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    a,
+    form button {
+      background: #7af2ba;
+      color: #092017;
+    }
+    button:hover,
+    a:hover {
+      filter: brightness(1.15);
+    }
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #72efb3;
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 22px;
+    }
+    .price {
+      background: #0d1914;
+      border: 1px solid #345546;
+      padding: 20px;
+      border-radius: 14px;
+      margin: 22px 0;
+    }
+    .price strong {
+      font-size: clamp(22px, 4vw, 36px);
+      letter-spacing: -1px;
+    }
+    output {
+      display: block;
+      color: #72efb3;
+      font-weight: 650;
+    }
+    pre {
+      white-space: pre-wrap;
+      font: 14px/1.6 system-ui;
+    }
+    summary {
+      cursor: pointer;
+      margin: 18px 0;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #38413c;
+      margin: 24px 0;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 690px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      header {
+        padding: 16px 0;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong>◈ &nbsp; BuildKit</strong
+      ><small>Interactive demo · Local only</small>
+    </header>
+    <div class="grid">
+      <article>
+        <b>☀ &nbsp; SOLAR ENERGY</b>
+        <h1>Solar System Calculator</h1>
+        <p>Explore a sample package using your monthly bill.</p>
+        <label
+          >Monthly electricity bill (PKR)<input
+            id="bill"
+            type="number"
+            min="1"
+            max="500000"
+            value="25000"
+            required
+        /></label>
+        <label class="check"
+          ><input id="battery" type="checkbox" />Include battery backup</label
+        >
+        <div class="price" aria-live="polite">
+          <output id="kw"></output><small>Illustrative estimate</small
+          ><br /><strong id="price"></strong>
+        </div>
+        <small
+          >An installer must confirm system size and price. This demo uses
+          fictional rates.</small
+        >
+        <div id="actions">
+          <a id="chat" target="_blank" rel="noopener noreferrer"
+            >Request a quote on WhatsApp ↗</a
+          ><button id="toggle" aria-expanded="false" aria-controls="form">
+            Request in Form
+          </button>
+          <form id="form" hidden>
+            <label
+              >Name<input
+                id="customer"
+                required
+                maxlength="80"
+                placeholder="Use a sample name" /></label
+            ><label
+              >Email or phone<input
+                required
+                placeholder="Use sample details" /></label
+            ><button>Simulate request</button>
+          </form>
+          <output id="status"></output>
+          <details id="summary">
+            <summary>Preview WhatsApp message</summary>
+            <pre id="message"></pre>
+          </details>
+        </div>
+      </article>
+      <aside>
+        <h2>Business settings</h2>
+        <p>
+          Try all three contact options. Changes apply instantly to this
+          preview.
+        </p>
+        <label
+          >Quote requests<select id="mode">
+            <option value="both">WhatsApp and form</option>
+            <option value="whatsapp">WhatsApp only</option>
+            <option value="form">Form only</option>
+          </select></label
+        >
+        <label id="phoneLabel"
+          >Business WhatsApp number<input
+            id="phone"
+            type="tel"
+            placeholder="+92…"
+            autocomplete="off"
+        /></label>
+        <small id="hint"
+          >Enter your own number with country code to open WhatsApp. You decide
+          whether to send.</small
+        >
+        <hr />
+        <h2>Demo rate card</h2>
+        <label
+          >Price per kW (PKR)<input
+            id="rate"
+            type="number"
+            min="1"
+            value="100000"
+            required /></label
+        ><label
+          >Battery package (PKR)<input
+            id="fee"
+            type="number"
+            min="0"
+            value="250000"
+            required /></label
+        ><small
+          >One sample kW for every Rs. 5,000 of monthly billing, rounded up.
+          Form submissions stay on this page. Nothing is stored.</small
+        >
+      </aside>
+    </div>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      cash = (n) => "Rs. " + n.toLocaleString("en-US");
+    function update() {
+      const bill = +el("bill").value,
+        kw = Math.ceil(bill / 5000),
+        battery = el("battery").checked,
+        price =
+          kw * Number(el("rate").value) +
+          (battery ? Number(el("fee").value) : 0),
+        mode = el("mode").value,
+        number = el("phone").value.replace(/[ ()+-]/g, ""),
+        valid = /^[1-9]\d{9,14}$/.test(number),
+        ok = ["bill", "rate", "fee"].every((id) => el(id).checkValidity());
+      el("kw").textContent = ok
+        ? kw + " kW sample package"
+        : "Check your bill and rates";
+      el("price").textContent = ok ? cash(price) : "—";
+      el("actions").hidden = !ok;
+      el("status").textContent = "";
+      el("chat").hidden =
+        el("summary").hidden =
+        el("phoneLabel").hidden =
+        el("hint").hidden =
+          mode === "form";
+      el("toggle").hidden = mode === "whatsapp";
+      if (mode === "whatsapp") {
+        el("form").hidden = true;
+        el("toggle").setAttribute("aria-expanded", "false");
+      }
+      const message = [
+        "Hello, please quote for a solar package.",
+        "Monthly bill: " + cash(bill),
+        "Battery backup: " + (battery ? "Yes" : "No"),
+        "Illustrative package: " + kw + " kW",
+        "Estimated total: " + cash(price),
+        "Please confirm sizing and final charges.",
+      ].join("\n");
+      el("message").textContent = message;
+      el("chat").href = valid
+        ? "https://wa.me/" + number + "?text=" + encodeURIComponent(message)
+        : "#phone";
+      el("chat").target = valid ? "_blank" : "_self";
+    }
+    el("toggle").onclick = () => {
+      el("form").hidden = !el("form").hidden;
+      el("toggle").setAttribute("aria-expanded", String(!el("form").hidden));
+      if (!el("form").hidden) el("customer").focus();
+    };
+    el("form").onsubmit = (e) => {
+      e.preventDefault();
+      el("status").textContent =
+        "Demo request prepared for " +
+        el("price").textContent +
+        ". Nothing was sent.";
+    };
+    document.addEventListener("input", update);
+    update();
+  </script>
+</html>
