@@ -280,3 +280,33 @@
     padding-inline: 8px;
   }
 }
+
+.start-choices {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.start-choices a {
+  color: var(--purple);
+  font-weight: 600;
+}
+.starter-proof {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--muted);
+}
+.starter-proof strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.template-actions {
+  flex-wrap: wrap;
+}
+.template-actions .bk-button {
+  min-width: fit-content;
+}

@@ -172,11 +172,7 @@ export function Dashboard({
   const menu = useRef<HTMLDialogElement>(null);
   const setup = `/onboarding?workspace=${workspace}`;
   const pending = sessions.find((s) => s.status === "in_progress");
-  const next = access.businessReady
-    ? `/workspaces/tools?workspace=${workspace}&library=1`
-    : pending
-      ? `${setup}&session=${pending.id}`
-      : setup;
+  const next = `/workspaces/tools?workspace=${workspace}&library=1`;
   const toolsHref = `/workspaces/tools?workspace=${workspace}`;
   const overviewData = overview.data;
   const tools = overviewData?.recentTools ?? [];
@@ -253,11 +249,7 @@ export function Dashboard({
               {access.editTools && (
                 <Link className="primary" href={next}>
                   <Plus />
-                  {access.businessReady
-                    ? "Create tool"
-                    : pending
-                      ? "Resume setup"
-                      : "Set up workspace"}
+                  Create tool
                 </Link>
               )}
             </div>
@@ -265,7 +257,7 @@ export function Dashboard({
           {setupError && (
             <p role="alert">Setup history unavailable. {setupError}</p>
           )}
-          {access.editTools && access.businessReady && pending && (
+          {access.editTools && pending && (
             <p>
               Unfinished setup saved.{" "}
               <Link href={`${setup}&session=${pending.id}`}>Resume setup</Link>

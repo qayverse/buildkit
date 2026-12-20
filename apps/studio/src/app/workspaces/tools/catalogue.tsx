@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useWorkspaceRefresh } from "../refresh";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -42,6 +43,27 @@ function TemplateIcon({ item }: { item: Template }) {
 }
 const titleCase = (s: string) =>
   s === "ecommerce" ? "E-commerce" : s.charAt(0).toUpperCase() + s.slice(1);
+const examples: Record<string, [string, string]> = {
+  "printing-quote": [
+    "Your price per copy and setup fee",
+    "100 copies × $0.20 + $10 = $30",
+  ],
+  "event-budget": [
+    "Your meal price and venue hire",
+    "200 guests × PKR 2,500 + 150,000 = 650,000",
+  ],
+  "shipping-estimate": [
+    "Your price per kilogram and handling fee",
+    "5 kg × $5 + $3 = $28",
+  ],
+  "product-pricing": [
+    "Your unit price and order fee",
+    "100 items × $20 = $2,000",
+  ],
+  "product-finder": ["A budget threshold", "Private example only"],
+  "eligibility-check": ["A minimum order", "Private example only"],
+  "solar-estimator": ["A sample monthly bill", "Private example only"],
+};
 type Template = {
   id: string;
   title: string;
@@ -67,6 +89,7 @@ export function Catalogue({
   onCreated: (id: string) => void;
 }) {
   const params = useSearchParams();
+  const creating = useRef(false);
   const preview = useRef<HTMLDialogElement>(null);
   const [items, set] = useState<Template[]>([]),
     [loading, setLoading] = useState(true),
@@ -83,7 +106,9 @@ export function Catalogue({
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
   useEffect(() => {
-    if (selected && !preview.current?.open) preview.current?.showModal();
+    if (!selected || preview.current?.open) return;
+    preview.current?.showModal();
+    preview.current?.querySelector("form")?.requestSubmit();
   }, [selected]);
   useEffect(() => {
     let active = true;
@@ -94,12 +119,18 @@ export function Catalogue({
         if (!response.ok) throw Error("Template service is unavailable.");
         return response.json();
       }),
-      api<{ items: Template[] }>("/" + workspace + "/templates/favorites"),
+      api<{ items: Template[] }>(
+        "/" + workspace + "/templates/favorites",
+      ).catch(() => null),
     ])
       .then(([catalogue, saved]) => {
         if (active) {
           set(catalogue.items);
-          favorite(saved.items.map((item) => item.id));
+          if (saved) favorite(saved.items.map((item) => item.id));
+          else
+            warn(
+              "Saved favourites are unavailable. You can still try examples.",
+            );
         }
       })
       .catch((e) => {
@@ -116,7 +147,8 @@ export function Catalogue({
     if (!busy) retry((n) => n + 1);
   });
   async function create(template?: Template) {
-    if (busy || !editable) return;
+    if (busy || !editable || creating.current) return;
+    creating.current = true;
     wait(true);
     warn("");
     try {
@@ -132,6 +164,7 @@ export function Catalogue({
       );
       onCreated(created.id);
     } catch (e) {
+      creating.current = false;
       warn(reason(e));
     } finally {
       wait(false);
@@ -145,7 +178,15 @@ export function Catalogue({
       (goal === "All" || t.goal === goal) &&
       (industry === "All" || t.industryIds.includes(industry)) &&
       (!saved || favorites.includes(t.id)) &&
-      [t.title, t.description, t.goal, ...t.industryIds]
+      [
+        t.title,
+        t.description,
+        t.goal,
+        t.id === "printing-quote"
+          ? "flyers leaflets cards copies printing"
+          : "",
+        ...t.industryIds,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -165,12 +206,20 @@ export function Catalogue({
           <small>New tool</small>
           <h1>Template library</h1>
           <p>
-            Choose a starting point, then customize your draft in the builder.
+            Try a sample with your own numbers. Nothing is saved until you
+            create a private draft.
           </p>
         </div>
-        <Button disabled={busy || !editable} onClick={() => create()}>
-          <Plus size={17} aria-hidden /> Start from scratch
-        </Button>
+        <div className="start-choices">
+          {editable && (
+            <Link href={"/onboarding?workspace=" + workspace}>
+              Guide me through setup →
+            </Link>
+          )}
+          <Button disabled={busy || !editable} onClick={() => create()}>
+            <Plus size={17} aria-hidden /> Start from scratch
+          </Button>
+        </div>
       </div>
       <div className="template-filters">
         <label className="template-search">
@@ -310,6 +359,14 @@ export function Catalogue({
                 </div>
                 <h2>{t.title}</h2>
                 <p>{t.description}</p>
+                {examples[t.id] && (
+                  <div className="starter-proof">
+                    <span>
+                      You&apos;ll need {examples[t.id][0].toLowerCase()}
+                    </span>
+                    <strong>{examples[t.id][1]}</strong>
+                  </div>
+                )}
                 <div className="template-tags">
                   {t.industryIds.map((id) => (
                     <span key={id}>{titleCase(id)}</span>
@@ -317,7 +374,6 @@ export function Catalogue({
                 </div>
                 <div className="template-actions">
                   <Button
-                    variant="outline"
                     disabled={busy}
                     onClick={async () => {
                       try {
@@ -352,14 +408,15 @@ export function Catalogue({
                     aria-label={"Preview " + t.title}
                   >
                     <Eye size={15} aria-hidden />
-                    {opening === t.id ? "Loading…" : "Preview"}
+                    {opening === t.id ? "Loading…" : "Try sample"}
                   </Button>
                   <Button
-                    aria-label={"Use " + t.title}
+                    variant="outline"
+                    aria-label={"Create private draft from " + t.title}
                     disabled={busy || !editable}
                     onClick={() => create(t)}
                   >
-                    Use template <ArrowRight size={15} aria-hidden />
+                    Create draft <ArrowRight size={15} aria-hidden />
                   </Button>
                 </div>
               </article>
@@ -471,10 +528,11 @@ export function Catalogue({
                 ),
               )}
               <Button variant="outline" type="submit" disabled={busy}>
-                Test template
+                Update example
               </Button>
             </form>
             <output aria-live="polite">
+              {busy && !result && !creating.current && "Calculating…"}
               {result && (
                 <>
                   <small>Sample result</small>
@@ -487,7 +545,7 @@ export function Catalogue({
               disabled={busy || !editable}
               onClick={() => create(selected)}
             >
-              Use this template
+              Create private draft
             </Button>
           </section>
         )}
