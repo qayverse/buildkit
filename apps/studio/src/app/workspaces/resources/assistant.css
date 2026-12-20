@@ -62,3 +62,38 @@
 .assisted-editor fieldset {
   min-width: 0;
 }
+
+.assistant-examples {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.assistant-examples button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--purple);
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.assistant-examples button:hover {
+  background: var(--soft);
+  border-color: var(--purple);
+}
+.assisted-editor > small:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-examples button,
+  .resources .rate-picker {
+    transition:
+      background 0.16s,
+      border-color 0.16s;
+  }
+}

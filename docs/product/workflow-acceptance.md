@@ -41,6 +41,14 @@ In Business resources, download the sample CSV, upload it, review the single row
 
 For an example without a provider, open Describe a tool → Set up prices yourself. Enter a unit price of 0.20, a one-time fee of 10 and try 101 units. Discount after the first 100 to 0.15. Expect 25.15 for the entire order at the lower rate or 30.15 for just the extra units. Choose one before saving.
 
+## Business resources review
+
+- Try a single CSV by dropping it or using Choose file with the keyboard. Multiple files, empty files and unsupported types should explain how to retry. Confirm the new rates before using them.
+- Try Printing, Catering or Cleaning. The button fills the description and moves focus to it. Replace the example rates. No proposal should run or use credits on selection.
+- Check at 375, 768, 1024 and 1440 pixels in both themes. Check the focus outline, table headings and alert text.
+
+Mobbin was unavailable. Design references were the [Carbon uploader](https://carbondesignsystem.com/components/file-uploader/usage/) for the drop area and file status and the [GOV.UK file upload](https://design-system.service.gov.uk/components/file-upload/) for the labelled file picker and error guidance.
+
 ## Release checks still needed
 
 Repeat with a read-only account and a second workspace. Verify creation and publishing are denied without permission, and another workspace cannot open private drafts. Test simultaneous edits, quota exhaustion, interrupted saves and double clicks. Check keyboard focus, long translated labels, mobile widths and high contrast. Time a first-time business owner from creation through private review. Real publishing, external messaging and the ten-minute usability goal require separate confirmation.

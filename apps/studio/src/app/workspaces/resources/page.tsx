@@ -1,5 +1,12 @@
 "use client";
-import { FileSpreadsheet, FolderOpen, UploadCloud } from "lucide-react";
+import {
+  FileSpreadsheet,
+  FolderOpen,
+  UploadCloud,
+  Download,
+  ShieldCheck,
+  Layers3,
+} from "lucide-react";
 import { useWorkspaceRefresh } from "../refresh";
 import { Dropdown } from "../../dropdown";
 import { useNotice } from "../../feedback";
@@ -50,6 +57,7 @@ export default function ConnectedResources() {
   );
 }
 function ConnectedResourcesContent({ access }: { access: Access }) {
+  const [dragging, drag] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [attempt, retry] = useState(0);
   const [workspace, setWorkspace] = useState(""),
@@ -294,18 +302,82 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
       wait(false);
     }
   }
+  const canUpload =
+    access.editTools &&
+    !!workspace &&
+    !busy &&
+    !["queued", "processing"].includes(jobStatus ?? "");
   return (
     <main className="lib resources">
-      <div className="lib-head">
+      <header className="rates-banner">
         <div>
-          <small>Business resources</small>
+          <small>
+            <Layers3 size={15} aria-hidden /> Business resources
+          </small>
           <h1>Prices and rate cards</h1>
           <p>
-            Import your price list, check each rate and choose which draft to
-            update. Live prices stay the same until you publish.
+            Import a price list, review the rates and choose which tool to
+            update.
           </p>
+          <span>
+            <ShieldCheck size={16} aria-hidden /> Live prices stay the same
+            until you publish.
+          </span>
         </div>
-      </div>
+        <svg
+          className="rates-art"
+          aria-hidden="true"
+          viewBox="0 0 400 200"
+          fill="none"
+        >
+          <defs>
+            <linearGradient id="sheet" x2="1" y2="1">
+              <stop stopColor="#e9faff" />
+              <stop offset="1" stopColor="#927fff" />
+            </linearGradient>
+            <pattern
+              id="matrix"
+              width="28"
+              height="16"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d="M0 8 14 0 28 8 14 16Z"
+                stroke="#d0cbff"
+                strokeWidth=".5"
+                opacity=".3"
+              />
+            </pattern>
+          </defs>
+          <rect width="400" height="200" fill="url(#matrix)" />
+          {[68, 43, 18].map((y, i) => (
+            <g key={y} transform={"translate(90 " + y + ")"}>
+              <path
+                d="M4 62Q-4 56 4 51L101 2Q110 -2 119 2L216 51Q224 56 216 62L119 111Q110 115 101 111Z"
+                fill={i === 2 ? "url(#sheet)" : i ? "#7961fa" : "#4736bb"}
+                stroke={i === 2 ? "white" : "#b6aaff"}
+                strokeWidth="1.6"
+              />
+            </g>
+          ))}
+          <g transform="matrix(1 .51 -1 .51 195 36)" fill="#5141bb">
+            <rect width="94" height="12" rx="4" />
+            {[25, 45, 65].map((y) => (
+              <g key={y}>
+                <rect y={y} width="55" height="7" rx="3" opacity=".6" />
+                <rect x="66" y={y} width="28" height="7" rx="3" />
+              </g>
+            ))}
+          </g>
+          <path
+            d="M55 95V44h70m140 117h72V87"
+            stroke="#b6b4ff"
+            strokeDasharray="4 5"
+          />
+          <circle cx="55" cy="95" r="4" fill="#82f6df" />
+          <circle cx="337" cy="87" r="4" fill="#acffef" />
+        </svg>
+      </header>
       {error && (
         <p role="alert">
           {error}{" "}
@@ -323,10 +395,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
           <h2>
             <FileSpreadsheet aria-hidden /> Import a rate card
           </h2>
-          <p>
-            Use a CSV, Excel workbook or PDF with selectable text. Include an
-            item name, unit and price in each row.
-          </p>
+          <p>Include an item, unit and price on each row.</p>
           {replace && (
             <p>
               Adding a version to{" "}
@@ -336,14 +405,48 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
               </Button>
             </p>
           )}
-          <label className="rate-picker">
-            <UploadCloud aria-hidden /> Choose rate card
+          <label
+            className="rate-picker"
+            data-dragging={dragging}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = canUpload ? "copy" : "none";
+              drag(canUpload);
+            }}
+            onDragLeave={(e) => {
+              if (!(
+                e.relatedTarget instanceof Node &&
+                e.currentTarget.contains(e.relatedTarget)
+              ))
+                drag(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              drag(false);
+              if (!canUpload) return;
+              if (e.dataTransfer.files.length !== 1) {
+                warn("Drop one price list at a time.");
+                return;
+              }
+              void start(e.dataTransfer.files[0]);
+            }}
+          >
+            <UploadCloud size={28} aria-hidden />
+            <strong>
+              {dragging
+                ? "Release to import"
+                : busy
+                  ? "Working on your file…"
+                  : "Drop a price list here"}
+            </strong>
+            <span>CSV, XLSX or text-based PDF · Up to 10 MB</span>
+            <b>Choose file</b>
             <input
               ref={fileInput}
               aria-label="Choose rate card"
               type="file"
               accept=".csv,.pdf,.xlsx"
-              disabled={!access.editTools || !workspace || busy}
+              disabled={!canUpload}
               onChange={(e) => {
                 const file = e.currentTarget.files?.[0];
                 e.currentTarget.value = "";
@@ -352,9 +455,9 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
             />
           </label>
           <div className="rate-help">
-            <span>Up to 10 MB · 500 rates</span>
+            <span>Up to 500 rates per file</span>
             <a href="/sample-rates.csv" download>
-              Download sample CSV
+              <Download size={15} aria-hidden /> Download sample CSV
             </a>
           </div>
           {busy && (
@@ -375,7 +478,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
                   ? "Waiting to extract"
                   : job.status === "processing"
                     ? "Extracting rates"
-                    : job.status}
+                    : job.status.replaceAll("_", " ")}
               </p>
               {job.errorMessage && <p>{job.errorMessage}</p>}
               {["failed", "pending_upload"].includes(job.status) && (
@@ -413,7 +516,7 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
                     }
                   }}
                 >
-                  Cancel document job
+                  Cancel import
                 </Button>
               )}
             </>
@@ -429,16 +532,30 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
             <div className="rate-empty">
               <strong>No rate cards yet</strong>
               <p>
-                After you review and confirm your first file, you can compare
-                versions here.
+                Confirmed prices appear here. You can compare versions whenever
+                your rates change.
               </p>
-              <div>
-                <span>Example item</span>
-                <span>Unit</span>
-                <span>Rate</span>
-                <strong>Flyer</strong>
-                <strong>Copy</strong>
-                <strong>0.20</strong>
+              <div className="rate-sample">
+                <span>
+                  <FileSpreadsheet size={16} aria-hidden />
+                  Sample price list
+                </span>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Unit</th>
+                      <th>Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Flyer</td>
+                      <td>Copy</td>
+                      <td>0.20</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           )}

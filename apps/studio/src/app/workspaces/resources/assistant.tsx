@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
+import { Sparkles } from "lucide-react";
 import type { Config } from "../builder/page-types";
 import "./assistant.css";
 import { UnitStarter } from "../tools/unit-starter";
@@ -37,6 +38,7 @@ export function ConnectedAssistant({
   original?: Config;
   onApplied?: (config: Config) => void;
 }) {
+  const promptInput = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState(""),
     [currency, setCurrency] = useState("USD"),
     [answers, answer] = useState<Record<string, string>>({}),
@@ -225,15 +227,20 @@ export function ConnectedAssistant({
   }
   return (
     <section className="panel lib-card assisted-editor">
-      <small>AI assistant</small>
+      <small>
+        <Sparkles size={16} aria-hidden /> AI assistant
+      </small>
       <h2>{tool ? "Propose a change" : "Describe a tool"}</h2>
       <p>
-        Describe confirmed business facts and prices. Review every generated
-        rule before saving a private draft.
+        {tool
+          ? "Describe the change you want to try. Review it in Live preview before saving."
+          : "Tell us what you sell and how you charge. Try an example, then replace the sample prices with your own."}
       </p>
       <label>
         {tool ? "Change instructions" : "Describe your tool"}
         <textarea
+          ref={promptInput}
+          aria-label={tool ? "Change instructions" : "Describe your tool"}
           rows={3}
           disabled={busy}
           placeholder={
@@ -253,6 +260,38 @@ export function ConnectedAssistant({
           }}
         />
       </label>
+      {!tool && !created && !prompt && (
+        <div className="assistant-examples">
+          <span>Try an example</span>
+          {[
+            [
+              "Printing",
+              "Quote a print run at 0.20 per copy plus a 10 setup fee per order.",
+            ],
+            [
+              "Catering",
+              "Ask for the guest count. Charge 25 per guest and 150 for delivery.",
+            ],
+            [
+              "Cleaning",
+              "Estimate cleaning at 32 per hour with a minimum of 2 hours.",
+            ],
+          ].map(([name, text]) => (
+            <button
+              type="button"
+              key={name}
+              disabled={busy}
+              onClick={() => {
+                setPrompt(text);
+                promptInput.current?.focus();
+                consentToCredit(false);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       {!tool && !created && (
         <details>
           <summary>Set up prices yourself · No AI credits</summary>

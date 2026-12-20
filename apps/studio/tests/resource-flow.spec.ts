@@ -34,6 +34,21 @@ test("review a rate file and keep the assistant usable on small screens", async 
     .first()
     .click();
   await expect(page.getByText("No rate cards yet")).toBeVisible();
+  const zone = page.locator(".rate-picker");
+  const files = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["hello"], "invalid.txt"));
+    return transfer;
+  });
+  await zone.dispatchEvent("drop", { dataTransfer: files });
+  await expect(
+    page.getByText("Choose a CSV, XLSX or text PDF file."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Catering", exact: true }).click();
+  await expect(
+    page.getByLabel("Describe your tool", { exact: true }),
+  ).toHaveValue(/guest count/);
+  await expect(page.getByLabel(/Use one AI credit/)).not.toBeChecked();
   const picker = page.getByLabel("Choose rate card", { exact: true });
   await picker.setInputFiles({
     name: "empty.csv",
@@ -50,8 +65,13 @@ test("review a rate file and keep the assistant usable on small screens", async 
   await expect(
     page.getByRole("button", { name: "Generate proposal" }),
   ).toBeDisabled();
-  await page.setViewportSize({ width: 375, height: 812 });
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(375);
+  await page.evaluate(
+    () => (document.documentElement.dataset.appearance = "dark"),
+  );
+  for (const width of [1440, 1024, 768, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
 });
