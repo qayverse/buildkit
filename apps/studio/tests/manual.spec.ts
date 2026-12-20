@@ -63,14 +63,24 @@ test("build, reopen and test a custom venue without a template", async ({
   await page.goto(
     (process.env.MANUAL_STUDIO_ORIGIN ?? baseURL ?? "http://127.0.0.1:3000") +
       "/workspaces/tools?workspace=" +
-      workspace +
-      "&library=1",
+      workspace,
   );
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 15000 });
   const fill = (name: string, value: string) =>
     page.getByLabel(name, { exact: true }).fill(value, { timeout: 8000 });
-  await click("Start from scratch");
+  await click("Create tool");
+  const chooser = page.getByRole("dialog", { name: "Create tool" });
+  await expect(
+    chooser.getByRole("link", { name: /Choose a template/ }),
+  ).toHaveAttribute("href", /library=1$/);
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: /Create new tool/ })
+    .click({ timeout: 5000 });
+  await chooser.getByRole("link", { name: /Start from scratch/ }).click();
+  await page.waitForURL("**&start=manual");
+
   await fill("Tool name", "Venue");
   await expect(
     page.getByRole("button", { name: "Create private draft" }),
@@ -129,6 +139,10 @@ test("build, reopen and test a custom venue without a template", async ({
     .getByText("Live preview", { exact: true })
     .first()
     .click({ timeout: 5000 });
+  await expect(
+    page.getByText("Rs. 2,650 per guest", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("+ Rs. 75,000", { exact: true })).toBeVisible();
   await fill("Guests", "300");
   await page.getByLabel("Gold").check();
   await page.getByLabel("Decor").check();
@@ -165,6 +179,9 @@ test("build, reopen and test a custom venue without a template", async ({
     return route.fulfill({ status: 204 });
   });
   await page.goto("https://manual.test");
+  await expect(
+    page.getByText("Rs. 2,650 per guest", { exact: true }),
+  ).toBeVisible();
   await page.locator("input[type=number]").fill("300");
   await page.getByLabel("Gold").check();
   await page.getByLabel("Decor").check();

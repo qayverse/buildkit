@@ -241,7 +241,11 @@ describe("BE-04 Dashboard summaries, activity, usage, and search", () => {
       .expect(200);
 
     expect(searchSolar.body.tools).toHaveLength(1);
-    expect(searchSolar.body.templates).toHaveLength(1);
+    expect(
+      searchSolar.body.templates
+        .map((template: { id: string }) => template.id)
+        .sort(),
+    ).toEqual(["solar-estimator", "solar-package-demo"]);
 
     const searchLead = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceAId}/search?q=bilal`)

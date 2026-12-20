@@ -81,6 +81,14 @@ test("mobile wedding quote uses the published menu and fits the viewport", async
   });
   await page.goto("https://venue.test/");
   expect(problems).toEqual([]);
+  await expect(
+    page.getByText("Rs. 2,650 per guest", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("+ Rs. 25,000", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-field="date"]')).toHaveAttribute(
+    "type",
+    "date",
+  );
   await page.locator('[data-field="date"]').fill("2099-02-14");
   await expect(page.locator(".menu-price")).toContainText("795,000");
   await page.locator('[value="Classic"]').focus();

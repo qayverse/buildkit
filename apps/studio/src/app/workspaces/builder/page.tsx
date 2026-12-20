@@ -1,4 +1,6 @@
 "use client";
+import { QuoteOptions } from "../quote-options";
+import { optionPrice } from "../../public-runtime/option-price";
 import { ManualEditor, manualProblem } from "./manual";
 import { PriceEditor, simplePrice } from "./price-editor";
 import type { Config, Field } from "./page-types";
@@ -1190,63 +1192,50 @@ function Builder({ access }: { access: Access }) {
                       {f.label}
                     </label>
                   );
+                const price = (amount?: number) =>
+                  optionPrice(
+                    amount,
+                    draft.currency,
+                    f.chargeBy,
+                    draft.fields,
+                    draft.wedding === true && f.id === "menu",
+                  );
                 if (f.type === "select" && f.options?.length)
                   return (
-                    <label key={f.id}>
-                      {f.label}
-                      <select
-                        required={f.required}
-                        value={value}
-                        onChange={(e) => update(e.target.value)}
-                      >
-                        <option value="">Choose an option</option>
-                        {f.options.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <Dropdown
+                      key={f.id}
+                      label={f.label + (f.required ? " *" : "")}
+                      required={f.required}
+                      value={value}
+                      disabled={simulating}
+                      onChange={update}
+                      options={[
+                        ...(!f.required
+                          ? [{ value: "", label: "No selection" }]
+                          : []),
+                        ...f.options.map((o) => ({
+                          value: o.value,
+                          label: [o.label, price(o.priceDelta)]
+                            .filter(Boolean)
+                            .join(" · "),
+                        })),
+                      ]}
+                    />
                   );
                 if (
                   (f.type === "radio" || f.type === "multi_select") &&
                   f.options?.length
                 ) {
-                  const multi = f.type === "multi_select";
-                  const chosen = value.split(",").filter(Boolean);
                   return (
-                    <fieldset key={f.id}>
-                      <legend>{f.label}</legend>
-                      {f.options.map((o) => (
-                        <label key={o.value} className="check">
-                          <input
-                            type={multi ? "checkbox" : "radio"}
-                            name={f.id}
-                            required={!multi && f.required}
-                            checked={
-                              multi
-                                ? chosen.includes(o.value)
-                                : value === o.value
-                            }
-                            onChange={(e) =>
-                              update(
-                                !multi
-                                  ? o.value
-                                  : e.target.checked
-                                    ? [...chosen, o.value].join(",")
-                                    : chosen
-                                        .filter((v) => v !== o.value)
-                                        .join(","),
-                              )
-                            }
-                          />
-                          {o.label}
-                          {draft.wedding === true && o.priceDelta
-                            ? " · Rs. " + o.priceDelta.toLocaleString("en-US")
-                            : ""}
-                        </label>
-                      ))}
-                    </fieldset>
+                    <QuoteOptions
+                      key={f.id}
+                      f={f}
+                      value={value}
+                      update={update}
+                      disabled={simulating}
+                      price={price}
+                      wedding={draft.wedding === true}
+                    />
                   );
                 }
                 return (

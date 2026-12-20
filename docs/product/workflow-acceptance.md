@@ -1,0 +1,28 @@
+# BuildKit workflow review
+
+Use a local test workspace with editing access. For publishing, use a disposable tool and a workspace with publish access and available capacity. No public release is needed to try a draft.
+
+## First walkthrough
+
+1. From Overview, choose Create tool. With zero tools, expect guided setup or resume. With existing tools, expect the scratch builder. On My tools, try the header and bottom card separately. Both offer Start from scratch and Choose a template. Escape should close the dialog without creating anything.
+2. Start from scratch. Name a quote, choose PKR, add a Guests number and a Menu choice. Set the Gold option to 2,650 for each guest. Add a separate optional Sound system for 25,000 once. With 300 guests the total before any hall fee is 795,000, or 820,000 with sound. Change the quantity and verify sound is charged once. Save, reopen, and compare. Try a missing required answer and a quantity outside your limits.
+3. Choose a template instead. Try Wedding Marquee with a future date and 300 guests. Check Classic 1,850, Gold 2,650 and Premium 3,900 per guest. For Gold with hall 150,000, decor 75,000, sound 25,000 and valet 20,000 expect Rs. 1,065,000. Remove valet and calculate again for Rs. 1,045,000. Check the same inputs in Live preview on mobile and desktop. A preview should never add a lead.
+4. In a private draft, change a price. Save changes, then Save version & review or Review version. Check the private review link first. To release a test tool, approve the reviewed version, publish, then reopen Share & embed from My tools. Check the link in a signed-out window. Embedding requires an allowed website address. A later draft edit must leave public prices unchanged until approved and published again.
+5. With form requests enabled, submit a test inquiry on the published tool. Filter Leads by that tool and check the receipt and quote. For WhatsApp, inspect the prepared message without sending it. Opening WhatsApp alone is not a form submission.
+
+## Audit coverage and remaining checks
+
+| Finding | What to verify | Scope |
+| --- | --- | --- |
+| Creation routes disagree | Compare Printing with 100 copies, 0.20 each and 10 setup across guided and library creation. Expect 30. Change the rate to 0.24 and recalculate for 34. | Original template parity tests cover a subset of journeys. |
+| Solar becomes quantity pricing | Look for bill and backup questions. Try the solar package demo with 25,000 and no battery for 5 kW and Rs. 500,000. | The original estimator is for private review. Use the package demo for publication. |
+| Budget treated as a price | Try Product finder with 99 and 100. Expect Essential then Premium. | Check the recommendation rather than a quoted budget. |
+| Preview differs from live | Repeat step 3 against the same saved version and compare line items. | Automated examples do not certify every published configuration. |
+| Complex calculator setup | Use step 2 without editing formulas. | Manual decision tools support a single cutoff. |
+| AI editing | Try Describe your tool with AI when configured. | Draft creation only. Existing-tool AI editing and full follow-up guidance remain incomplete. |
+| Conversion rates | Compare leads per view with submissions per start using the same dates. | Different denominators remain. Do not expect identical percentages. |
+| Library descriptions | Compare sample results with listed examples before using a template. | 13 catalogue entries including variants. The 28 proposed use cases are not all available. |
+
+## Release checks still needed
+
+Repeat with a read-only account and a second workspace. Verify creation and publishing are denied without permission, and another workspace cannot open private drafts. Test simultaneous edits, quota exhaustion, interrupted saves and double clicks. Check keyboard focus, long translated labels, mobile widths and high contrast. Time a first-time business owner from creation through private review. Real publishing, external messaging and the ten-minute usability goal require separate confirmation.

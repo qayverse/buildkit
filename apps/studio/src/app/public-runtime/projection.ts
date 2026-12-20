@@ -55,12 +55,8 @@ export function readProjection(
         return {
           value: o.value,
           label: o.label,
-          ...(c.wedding === true
-            ? {
-                priceDelta: finite(o.priceDelta),
-                description: text(o.description, 250),
-              }
-            : {}),
+          priceDelta: finite(o.priceDelta),
+          description: text(o.description, 250),
         };
       });
     }
@@ -68,7 +64,9 @@ export function readProjection(
       id: raw.id,
       label: raw.label,
       type: raw.type,
-      calendar: raw.calendar === true,
+      calendar:
+        raw.calendar === true || (c.wedding === true && raw.id === "date"),
+      chargeBy: c.manual ? text(raw.chargeBy, 64) : undefined,
       required: raw.required === true,
       min: finite(raw.min),
       max: finite(raw.max),

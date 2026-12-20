@@ -10,7 +10,12 @@ export type Field = {
   calendar?: true;
   min?: number;
   max?: number;
-  options?: { value: string; label: string; priceDelta?: number }[];
+  options?: {
+    value: string;
+    label: string;
+    description?: string;
+    priceDelta?: number;
+  }[];
 };
 export type Config = Record<string, unknown> & {
   fields: Field[];

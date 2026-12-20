@@ -1,4 +1,6 @@
 "use client";
+import { QuoteOptions } from "../quote-options";
+import { optionPrice } from "../../public-runtime/option-price";
 import { ManualStart } from "../builder/manual";
 import { UnitStarter } from "./unit-starter";
 import { ConnectedAssistant } from "../resources/assistant";
@@ -100,11 +102,20 @@ type Template = {
   goal: string;
   industryIds: string[];
   defaultConfig?: {
+    currency?: string;
+    wedding?: boolean;
     fields?: {
       id: string;
       label: string;
       type: string;
-      options?: { value: string; label: string; priceDelta?: number }[];
+      chargeBy?: string;
+      required?: boolean;
+      options?: {
+        value: string;
+        label: string;
+        description?: string;
+        priceDelta?: number;
+      }[];
       defaultValue?: unknown;
       min?: number;
       max?: number;
@@ -126,7 +137,9 @@ export function Catalogue({
   const requestSlug = useRef("");
   const [manualError, manualWarn] = useState("");
   const preview = useRef<HTMLDialogElement>(null);
-  const [start, setStart] = useState<"manual" | "unit" | "assist" | "">("");
+  const [start, setStart] = useState<"manual" | "unit" | "assist" | "">(
+    params.get("start") === "manual" ? "manual" : "",
+  );
   const [items, set] = useState<Template[]>([]),
     [loading, setLoading] = useState(true),
     [attempt, retry] = useState(0),
@@ -146,7 +159,9 @@ export function Catalogue({
     preview.current?.showModal();
     preview.current?.querySelector("form")?.requestSubmit();
   }, [selected]);
+  const manualOpen = start === "manual";
   useEffect(() => {
+    if (manualOpen) return;
     let active = true;
     Promise.all([
       fetch("/api/templates", { cache: "no-store" }).then(async (response) => {
@@ -177,7 +192,7 @@ export function Catalogue({
     return () => {
       active = false;
     };
-  }, [workspace, attempt]);
+  }, [workspace, attempt, manualOpen]);
   useWorkspaceRefresh(() => {
     if (!busy) retry((n) => n + 1);
   });
@@ -645,35 +660,26 @@ export function Catalogue({
             >
               {selected.defaultConfig?.fields?.map((f) =>
                 f.options?.length ? (
-                  <label key={f.id}>
-                    {f.label}
-                    <select
-                      disabled={busy}
-                      multiple={f.type === "multi_select"}
-                      value={
-                        f.type === "multi_select"
-                          ? values[f.id].split(",")
-                          : values[f.id]
-                      }
-                      onChange={(e) => {
-                        show("");
-                        input({
-                          ...values,
-                          [f.id]: Array.from(
-                            e.target.selectedOptions,
-                            (o) => o.value,
-                          ).join(","),
-                        });
-                      }}
-                    >
-                      {f.options.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                          {o.priceDelta ? " · Rs. " + o.priceDelta : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <QuoteOptions
+                    key={f.id}
+                    f={f}
+                    disabled={busy}
+                    value={values[f.id] ?? ""}
+                    wedding={selected.id === "wedding-marquee"}
+                    price={(amount) =>
+                      optionPrice(
+                        amount,
+                        selected.defaultConfig?.currency,
+                        f.chargeBy,
+                        selected.defaultConfig?.fields ?? [],
+                        selected.id === "wedding-marquee" && f.id === "menu",
+                      )
+                    }
+                    update={(v) => {
+                      show("");
+                      input({ ...values, [f.id]: v });
+                    }}
+                  />
                 ) : f.type === "boolean" ? (
                   <Dropdown
                     key={f.id}

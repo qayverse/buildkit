@@ -131,30 +131,6 @@
             format(guests * rate)
           : "Enter 150 to 800 guests to compare menus.";
     };
-    for (const key of ["menu", "extras"]) {
-      const row = form.querySelector('[data-row="' + key + '"]');
-      row.classList.add("event-options");
-      for (const choice of row.querySelectorAll("input")) {
-        const option = config.wedding[key].find(
-          (o) => o.value === choice.value,
-        );
-        const label = choice.closest("label");
-        const body = document.createElement("span");
-        const price = document.createElement("strong");
-        price.textContent =
-          option.label +
-          " · " +
-          format(option.priceDelta) +
-          (key === "menu" ? " per guest" : "");
-        body.append(price);
-        if (key === "menu") {
-          const dishes = document.createElement("small");
-          dishes.textContent = option.description || "";
-          body.append(dishes);
-        }
-        label.replaceChildren(choice, body);
-      }
-    }
     refresh();
     form.addEventListener("input", refresh);
     byId("contact-value").type = "tel";
