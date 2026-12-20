@@ -52,6 +52,31 @@ test("build, reopen and test a custom venue without a template", async ({
           versions: [],
         },
       });
+    if (p.endsWith("/ai/propose-edit") && config) {
+      const data = r.request().postDataJSON();
+      const answered = data.answers?.amount === "160000";
+      return r.fulfill({
+        json: {
+          sourceRevision: 1,
+          clarificationQuestions: answered
+            ? []
+            : [
+                {
+                  prompt: "New venue fee",
+                  type: "number",
+                  id: "amount",
+                  required: true,
+                },
+              ],
+          diffSummary: ["Update the base fee"],
+          proposedConfig: {
+            ...config,
+            pricing: { ...config.pricing, baseFee: 160000 },
+          },
+          example: { answers: ["Guests = 300"], result: "PKR 1030000" },
+        },
+      });
+    }
     if (p.endsWith("/simulate")) {
       const body = r.request().postDataJSON();
       return r.fulfill({
@@ -74,6 +99,20 @@ test("build, reopen and test a custom venue without a template", async ({
   await expect(
     chooser.getByRole("link", { name: /Choose a template/ }),
   ).toHaveAttribute("href", /library=1$/);
+  await chooser.getByRole("link", { name: /Choose a template/ }).click();
+  await click("Describe your tool with AI");
+  await page.getByText(/Set up prices yourself/).click();
+  await page.getByLabel("Price per item").fill("0.20");
+  await fill("One-time fee", "10");
+  await page.getByLabel(/Offer a lower price/).check();
+  await fill("Lower unit price", "0.15");
+  await fill("Try a quantity", "101");
+  await expect(page.getByText(/Discount all units/)).toContainText("25.15");
+  await expect(page.getByText(/Discount only the extra/)).toContainText(
+    "30.15",
+  );
+  await page.goBack();
+  await click("Create tool");
   await page.keyboard.press("Escape");
   await page
     .getByRole("button", { name: /Create new tool/ })
@@ -148,6 +187,26 @@ test("build, reopen and test a custom venue without a template", async ({
   await page.getByLabel("Decor").check();
   await click("Calculate estimate");
   await expect(page.locator("output")).toContainText("1,020,000");
+  await page.getByText("AI assistant", { exact: true }).first().click();
+  await fill("Change instructions", "Update the venue fee");
+  await page.getByLabel(/Use one AI credit/).check();
+  await click("Generate proposal");
+  await expect(page.getByText("Try changes in Live preview")).toHaveCount(0);
+  await fill("New venue fee", "160000");
+  await page.getByLabel(/Use one AI credit/).check();
+  await click("Refine proposal");
+  await expect(page.getByText(/Example result/)).toContainText("1030000");
+  await page.getByLabel(/I reviewed the proposed/).check();
+  await click("Try changes in Live preview");
+  await fill("Guests", "300");
+  await page.getByLabel("Gold").check();
+  await page.getByLabel("Decor").check();
+  await click("Calculate estimate");
+  await expect(page.locator("output")).toContainText("1,030,000");
+  await click("Undo");
+  await expect(
+    page.getByRole("button", { name: "Discard changes" }),
+  ).toBeDisabled();
   if (!config) throw Error("Draft was not created");
   const html = renderWidget(
     readProjection({

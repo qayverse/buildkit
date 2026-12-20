@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { addMoney, multiplyMoney } from "../../../../../api/src/rules/decimal";
 import { Button } from "../../controls";
 
 export function UnitStarter({
@@ -13,20 +14,48 @@ export function UnitStarter({
     [fee, setFee] = useState("0"),
     [currency, setCurrency] = useState("USD"),
     [sample, setSample] = useState("10");
+  const [discount, changeDiscount] = useState(false);
+  const [threshold, setThreshold] = useState("100");
+  const [lower, setLower] = useState("");
+  const [mode, setMode] = useState("");
   const count = !["hours", "kilograms", "metres"].includes(unit);
   const valid =
     !!price &&
     !!fee &&
     +price >= 0 &&
     +fee >= 0 &&
+    [price, fee, sample].every(
+      (v) => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= 1000000,
+    ) &&
+    (!discount ||
+      (Number.isInteger(+threshold) &&
+        +threshold > 0 &&
+        +threshold < 1000000 &&
+        /^\d+(\.\d{1,2})?$/.test(lower) &&
+        +lower < +price)) &&
     +sample > 0 &&
     (!count || Number.isInteger(+sample));
+  const estimate = (all: boolean) => {
+    const quantity = +sample;
+    if (!discount || quantity <= +threshold)
+      return addMoney(multiplyMoney(quantity, +price), +fee);
+    return addMoney(
+      +fee,
+      all
+        ? multiplyMoney(quantity, +lower)
+        : addMoney(
+            multiplyMoney(+threshold, +price),
+            multiplyMoney(quantity - +threshold, +lower),
+          ),
+    );
+  };
+  const canSave = valid && (!discount || !!mode);
   return (
     <form
       className="panel lib-card unit-starter"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!valid || busy) return;
+        if (!canSave || busy) return;
         const name = String(new FormData(e.currentTarget).get("title")).trim();
         if (name)
           save(name, {
@@ -40,7 +69,8 @@ export function UnitStarter({
                 required: true,
                 min: count ? 1 : 0.01,
                 step: count ? 1 : 0.01,
-                defaultValue: 1,
+                defaultValue: +sample,
+                max: 1000000,
               },
             ],
             validationRules: count
@@ -54,7 +84,16 @@ export function UnitStarter({
                 ]
               : [],
             pricing: {
-              mode: "per_unit",
+              mode: discount ? "tiered" : "per_unit",
+              ...(discount
+                ? {
+                    tierMode: mode,
+                    tiers: [
+                      { upTo: +threshold, unitRate: +price },
+                      { upTo: null, unitRate: +lower },
+                    ],
+                  }
+                : {}),
               unitFieldId: "quantity",
               unitRate: +price,
               baseFee: +fee,
@@ -124,6 +163,71 @@ export function UnitStarter({
         />
       </label>
       <label>
+        <input
+          type="checkbox"
+          checked={discount}
+          onChange={(e) => {
+            changeDiscount(e.target.checked);
+            setMode("");
+          }}
+        />{" "}
+        Offer a lower price for larger orders
+      </label>
+      {discount && (
+        <fieldset>
+          <legend>How should the discount work?</legend>
+          <label>
+            First units at the regular price
+            <input
+              required
+              type="number"
+              min={1}
+              max={999999}
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+            />
+          </label>
+          <label>
+            Lower unit price
+            <input
+              required
+              type="number"
+              min={0}
+              step="0.01"
+              value={lower}
+              onChange={(e) => setLower(e.target.value)}
+            />
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="discount"
+              required
+              checked={mode === "flat"}
+              onChange={() => setMode("flat")}
+            />{" "}
+            Discount all units above the order threshold{" "}
+            {valid && " · " + currency + " " + estimate(true).toFixed(2)}
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="discount"
+              required
+              checked={mode === "progressive"}
+              onChange={() => setMode("progressive")}
+            />{" "}
+            Discount only the extra units{" "}
+            {valid && " · " + currency + " " + estimate(false).toFixed(2)}
+          </label>
+          {valid && +sample <= +threshold && (
+            <small>
+              Try a quantity above {threshold} to compare both totals.
+            </small>
+          )}
+        </fieldset>
+      )}
+      <label>
         Try a quantity
         <input
           required
@@ -135,19 +239,17 @@ export function UnitStarter({
         />
       </label>
       <output aria-live="polite">
-        {valid
+        {canSave
           ? sample +
-            " × " +
-            price +
-            " + " +
-            fee +
-            " ≈ " +
+            " " +
+            unit +
+            " including the one-time fee · " +
             currency +
             " " +
-            (+sample * +price + +fee).toFixed(2)
-          : "Enter your prices and a valid quantity."}
+            estimate(mode === "flat").toFixed(2)
+          : "Check the prices, quantity and discount choice."}
       </output>
-      <Button type="submit" disabled={busy || !valid}>
+      <Button type="submit" disabled={busy || !canSave}>
         Create private draft
       </Button>
     </form>

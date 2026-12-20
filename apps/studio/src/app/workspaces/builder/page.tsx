@@ -1,4 +1,5 @@
 "use client";
+import { ConnectedAssistant } from "../resources/assistant";
 import { QuoteOptions } from "../quote-options";
 import { optionPrice } from "../../public-runtime/option-price";
 import { ManualEditor, manualProblem } from "./manual";
@@ -662,6 +663,7 @@ function Builder({ access }: { access: Access }) {
             "Fields",
             "Appearance",
             ...(draft.manual ? [] : ["Rules"]),
+            ...(access.editTools ? ["AI assistant"] : []),
             "Versions",
             "Live preview",
           ]}
@@ -702,6 +704,34 @@ function Builder({ access }: { access: Access }) {
           <Redo2 size={16} /> Redo
         </Button>
       </div>
+      {tab === "AI assistant" &&
+        access.editTools &&
+        (dirty || busy || conflict || simulating ? (
+          <section className="panel lib-card">
+            <h2>Review your draft first</h2>
+            <p>
+              Finish saving or discard pending changes so the assistant works
+              from your latest saved version.
+            </p>
+          </section>
+        ) : (
+          <ConnectedAssistant
+            key={detail.id + ":" + detail.revision}
+            workspace={path.split("/")[1]}
+            tool={detail.id}
+            revision={detail.revision}
+            original={draft}
+            onApplied={(next) => {
+              edit(next);
+              setValues({});
+              chooseExtras([]);
+              setTab("Live preview");
+              tell(
+                "Previewing suggested changes. Save changes to keep them or discard to restore the original.",
+              );
+            }}
+          />
+        ))}
       {tab === "Prices" && simple && (
         <PriceEditor
           draft={draft}

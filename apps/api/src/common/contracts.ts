@@ -580,6 +580,7 @@ export const GenerateDraftSchema = z
 export type GenerateDraftInput = z.infer<typeof GenerateDraftSchema>;
 
 export interface GenerateDraftResponseDto {
+  example?: { answers: string[]; result: string } | null;
   clarificationQuestions: AdaptiveQuestionDto[];
   recommendedTitle: string;
   recommendedSlug: string;
@@ -592,11 +593,17 @@ export const ProposeEditSchema = z
   .object({
     widgetId: UuidSchema,
     instruction: z.string().trim().min(3).max(1000),
+    answers: z
+      .record(z.string().max(64), z.string().max(400))
+      .refine((v) => Object.keys(v).length <= 16)
+      .optional(),
   })
   .strict();
 export type ProposeEditInput = z.infer<typeof ProposeEditSchema>;
 
 export interface ProposeEditResponseDto {
+  example?: { answers: string[]; result: string } | null;
+  clarificationQuestions?: AdaptiveQuestionDto[];
   widgetId: string;
   sourceRevision: number;
   requiresReview: true;
@@ -905,7 +912,8 @@ export interface AddonOfferDto {
 }
 
 export interface PublicEvaluationResponseDto {
- whatsappUrl?:string|null;sampleKW?:number;
+  whatsappUrl?: string | null;
+  sampleKW?: number;
   slug: string;
   versionNumber: number;
   versionChecksum: string;
