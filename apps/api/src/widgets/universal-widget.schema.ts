@@ -1,3 +1,4 @@
+import {evaluateWithAddons} from "../runtime/evaluate-with-addons";
 import { z } from "zod";
 import { RulesEngineError } from "../rules/expression";
 import {
@@ -236,5 +237,6 @@ export function evaluateSampleWidget(
     );
   const config: UniversalWidgetConfig = parsed.data;
 
+  if(config.decisionRules?.some(rule=>rule.outcomeType==="addon")) return evaluateWithAddons({config,inputs,acceptedAddonIds:[],declinedAddonIds:[]});
   return evaluateWidgetRules(config as unknown as RulesWidgetConfig, inputs);
 }
