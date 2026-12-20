@@ -162,6 +162,7 @@ function Builder({ access }: { access: Access }) {
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const discarding = useRef(false);
+  const [confirming, setConfirming] = useState(false);
   async function load(target = path) {
     try {
       const value = await api<Detail>(target);
@@ -311,6 +312,7 @@ function Builder({ access }: { access: Access }) {
     )
       return;
     discarding.current = true;
+    setConfirming(true);
     wait(true);
     try {
       if (
@@ -342,6 +344,7 @@ function Builder({ access }: { access: Access }) {
       tell("Unsaved changes discarded.");
     } finally {
       discarding.current = false;
+      setConfirming(false);
       wait(false);
     }
   }
@@ -520,7 +523,7 @@ function Builder({ access }: { access: Access }) {
       )}
       <p role="status">
         <span className={"bk-badge " + (dirty ? "draft" : "published")}>
-          {discarding.current
+          {confirming
             ? "Unsaved changes"
             : busy
               ? "Saving…"

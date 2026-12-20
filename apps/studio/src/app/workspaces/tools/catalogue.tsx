@@ -116,8 +116,6 @@ export function Catalogue({
   }, [selected]);
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    warn("");
     Promise.all([
       fetch("/api/templates", { cache: "no-store" }).then(async (response) => {
         if (!response.ok) throw Error("Template service is unavailable.");
@@ -129,6 +127,7 @@ export function Catalogue({
     ])
       .then(([catalogue, saved]) => {
         if (active) {
+          warn("");
           set(catalogue.items);
           if (saved) favorite(saved.items.map((item) => item.id));
           else
@@ -273,7 +272,13 @@ export function Catalogue({
       {error && !selected && (
         <div role="alert">
           {error}{" "}
-          <Button variant="outline" onClick={() => retry((n) => n + 1)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setLoading(true);
+              retry((n) => n + 1);
+            }}
+          >
             Reload library
           </Button>
         </div>

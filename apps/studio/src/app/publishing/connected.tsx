@@ -2,7 +2,7 @@
 import { releaseHold } from "../../../../api/src/common/release-check";
 import { useWorkspaceRefresh } from "../workspaces/refresh";
 import { useNotice } from "../feedback";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { WorkspaceAccess, type Access } from "../workspaces/access";
 import { Button, Loader, FetchError, Overlay } from "../controls";
@@ -113,25 +113,28 @@ function Publishing({ access }: { access: Access }) {
   const [quotaError, setQuotaError] = useState("");
   const [denied, setDenied] = useState<"capacity" | "branding" | "plan">();
   const usageRequest = useRef<AbortController | null>(null);
-  function refreshUsage(workspace: string) {
-    if (!access.publishTools) return;
-    usageRequest.current?.abort();
-    const request = new AbortController();
-    usageRequest.current = request;
-    setQuotaError("");
-    setUsage(undefined);
-    void readUsage(workspace, access.manageBilling, request.signal)
-      .then((value) => {
-        if (request.signal.aborted) return;
-        setUsage(value);
-        if (value.published) setDenied(undefined);
-        else setQuotaError("Publishing limits are unavailable.");
-      })
-      .catch(() => {
-        if (!request.signal.aborted)
-          setQuotaError("Could not check publishing limits.");
-      });
-  }
+  const refreshUsage = useCallback(
+    (workspace: string) => {
+      if (!access.publishTools) return;
+      usageRequest.current?.abort();
+      const request = new AbortController();
+      usageRequest.current = request;
+      setQuotaError("");
+      setUsage(undefined);
+      void readUsage(workspace, access.manageBilling, request.signal)
+        .then((value) => {
+          if (request.signal.aborted) return;
+          setUsage(value);
+          if (value.published) setDenied(undefined);
+          else setQuotaError("Publishing limits are unavailable.");
+        })
+        .catch(() => {
+          if (!request.signal.aborted)
+            setQuotaError("Could not check publishing limits.");
+        });
+    },
+    [access.publishTools, access.manageBilling],
+  );
   const [reviewId, setReviewId] = useState("");
   const [attempt, retry] = useState(0);
   const [path, setPath] = useState(""),
@@ -216,7 +219,7 @@ function Publishing({ access }: { access: Access }) {
       request.abort();
       usageRequest.current?.abort();
     };
-  }, [attempt]);
+  }, [attempt, refreshUsage]);
   async function load() {
     const value = await api<Detail>(path);
     setDetail(value);

@@ -122,7 +122,6 @@ function WorkspaceInbox({ access }: { access: Access }) {
   useEffect(() => {
     if (!isId(workspace)) return;
     const controller = new AbortController();
-    setToolError("");
     async function loadTools() {
       async function readDirectory(legacy: boolean) {
         const rows: Tool[] = [];
@@ -172,6 +171,7 @@ function WorkspaceInbox({ access }: { access: Access }) {
         if (names.has(item.name)) duplicates.add(item.name);
         names.add(item.name);
       }
+      if (!controller.signal.aborted) setToolError("");
       if (!controller.signal.aborted)
         setTools(
           rows
@@ -195,10 +195,6 @@ function WorkspaceInbox({ access }: { access: Access }) {
     });
     return () => controller.abort();
   }, [workspace, attempt]);
-  useWorkspaceRefresh(() => {
-    if (tab !== "Notifications") retryTools((n) => n + 1);
-    if (tab === "Inbox") reload((n) => n + 1);
-  });
   const toolNames = new Map(tools?.map((t) => [t.id, t.name] as const));
   const toolName = (id: string) =>
     toolNames.get(id) ?? "Tool · " + id.slice(0, 8);
@@ -229,6 +225,11 @@ function WorkspaceInbox({ access }: { access: Access }) {
     [refresh, reload] = useState(0),
     [busy, wait] = useState(false),
     [canExport, allowExport] = useState(false);
+  useWorkspaceRefresh(() => {
+    if (tab !== "Notifications") retryTools((n) => n + 1);
+    if (tab === "Inbox") reload((n) => n + 1);
+  });
+
   useEffect(() => {
     if (!isId(workspace) || tab !== "Inbox") return;
     let active = true;
@@ -887,7 +888,7 @@ function Analytics({
   chooseTool: (id: string) => void;
 }) {
   const [revision, refresh] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [lastReport, finishReport] = useState("");
   useEffect(() => {
     const update = () => {
       if (document.visibilityState === "visible") refresh((n) => n + 1);
@@ -903,8 +904,6 @@ function Analytics({
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    setLoading(true);
-    warn("");
     api<Report>(
       "/" +
         workspace +
@@ -926,7 +925,8 @@ function Analytics({
         if (active) warn(message(error));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active)
+          finishReport(JSON.stringify([workspace, days, revision, toolId]));
       });
     return () => {
       active = false;
@@ -934,6 +934,8 @@ function Analytics({
     };
   }, [workspace, days, revision, toolId]);
   useWorkspaceRefresh(() => refresh((n) => n + 1));
+  const loading =
+    lastReport !== JSON.stringify([workspace, days, revision, toolId]);
   const report =
     snapshot?.toolId === toolId && snapshot.period === days
       ? snapshot
@@ -1173,7 +1175,7 @@ function Breakdown({
 }
 function Notifications({ workspace }: { workspace: string }) {
   const [historyError, setHistoryError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [settled, finishLoading] = useState("");
   const [preference, setPreference] = useState<{
       canViewDeliveries?: boolean;
       deliveryMode?: string;
@@ -1192,10 +1194,10 @@ function Notifications({ workspace }: { workspace: string }) {
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
     [refresh, reload] = useState(0);
+  const loading = settled !== workspace + ":" + refresh;
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setHistoryError("");
+
     api<{
       deliveryMode?: string;
       enabled: boolean;
@@ -1204,6 +1206,7 @@ function Notifications({ workspace }: { workspace: string }) {
     }>("/" + workspace + "/notifications/preferences")
       .then(async (settings) => {
         if (!active) return;
+        setHistoryError("");
         setPreference(settings);
         warn("");
         if (!settings.canViewDeliveries) return;
@@ -1220,7 +1223,7 @@ function Notifications({ workspace }: { workspace: string }) {
         if (active) warn(message(error));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) finishLoading(workspace + ":" + refresh);
       });
     return () => {
       active = false;
