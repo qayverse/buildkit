@@ -554,11 +554,11 @@ function ConnectedResourcesContent({ access }: { access: Access }) {
           <div className="panel lib-card">
             <h3>Apply to a tool draft (optional)</h3>
             <p>
-              Keep these rates in your library, or apply them to a selected
-              tool. Exact option labels are matched; a single rate can update
-              per-unit pricing. Formula, tiered and ambiguous mappings need
-              manual review. A new saved version requires approval before
-              publishing.
+              Choose one row for a price per unit. For menus, match every row to
+              a different option by name, such as Gold or Premium decor. Enter
+              hall hire separately in the builder. Check units and currency
+              first. Rates are copied once without conversion. The live version
+              stays unchanged until approval and publication.
             </p>
             <Button
               variant="outline"

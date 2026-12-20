@@ -775,11 +775,14 @@ function Publishing({ access }: { access: Access }) {
           </label>
           <small>
             Use one address per line, such as https://www.example.com. Leave
-            blank for link sharing only.
+            blank for link sharing only. If the embed does not appear, check the
+            exact website address including www. You can still share the public
+            link.
           </small>
           {!validOrigins && (
             <p role="alert">
-              Use up to 20 exact origins without a trailing slash or path.
+              Enter up to 20 HTTPS website addresses. Remove any page path or
+              trailing slash.
             </p>
           )}
           <div className="lib-actions">
