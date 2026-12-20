@@ -183,12 +183,7 @@ export function Dashboard({
   const library = `/workspaces/tools?workspace=${workspace}&library=1`;
   const toolsHref = `/workspaces/tools?workspace=${workspace}`;
   const overviewData = overview.data;
-  const next =
-    overviewData?.counts.totalWidgets === 0
-      ? pending
-        ? setup + "&session=" + pending.id
-        : setup
-      : library + "&start=manual";
+  const createToolHref = library + "&start=manual";
   const tools = overviewData?.recentTools ?? [];
   const nextStep = overviewData?.gettingStarted.steps.find(
     (step) => !step.completed,
@@ -246,7 +241,7 @@ export function Dashboard({
                 <h1>Welcome back!</h1>
                 <p>Here&apos;s how your tools are performing in {name}.</p>
                 {access.editTools && overviewData && (
-                  <Link className="primary" href={next}>
+                  <Link className="primary" href={createToolHref}>
                     <Plus /> Create tool
                   </Link>
                 )}
@@ -262,7 +257,7 @@ export function Dashboard({
                 <p>{name}</p>
               </div>
               {access.editTools && (
-                <Link className="primary" href={next}>
+                <Link className="primary" href={createToolHref}>
                   <Plus />
                   Create tool
                 </Link>
