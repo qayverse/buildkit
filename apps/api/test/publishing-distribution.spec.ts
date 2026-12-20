@@ -104,15 +104,27 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
     await app.close();
   });
 
+  it.each(['solar-estimator', 'eligibility-check', 'product-finder'])('keeps %s available privately only', async (templateId) => {
+    const path = '/api/v1/workspaces/' + workspaceId + '/widgets';
+    const auth = 'Bearer ' + tokenOwner;
+    const { body } = await request(app.getHttpServer())
+      .post(path).set('Authorization', auth)
+      .send({ source: 'template', templateId, name: templateId, slug: templateId + '-demo' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(path + '/' + body.id + '/versions/' + body.versions[0].id + '/approve')
+      .set('Authorization', auth).expect(400);
+  });
+
   it('enforces approval, publish race protection, allowlisted public projection, CSP, unpublish, and rollback', async () => {
     const created = await request(app.getHttpServer())
       .post(`/api/v1/workspaces/${workspaceId}/widgets`)
       .set('Authorization', `Bearer ${tokenEditor}`)
       .send({
         source: 'template',
-        templateId: 'solar-estimator',
-        name: 'Solar Estimator',
-        slug: 'solar-estimator-pub',
+        templateId: 'printing-quote',
+        name: 'Printing Quote',
+        slug: 'printing-quote-pub',
       })
       .expect(201);
 
@@ -163,20 +175,20 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
       })
       .expect(200);
 
-    expect(pub1.body.publicUrl).toContain('/w/solar-estimator-pub');
+    expect(pub1.body.publicUrl).toContain('/w/printing-quote-pub');
     expect(pub1.body.qrDestinationUrl).toContain('src=qr');
-    expect(pub1.body.embedScript).toContain('data-slug="solar-estimator-pub"');
+    expect(pub1.body.embedScript).toContain('data-slug="printing-quote-pub"');
     expect(pub1.body.iframeCode).toContain('<iframe');
 
     // Public projection strips workspaceId / internal metadata & sets CSP frame-ancestors
     const publicRes = await request(app.getHttpServer())
-      .get('/api/v1/public/widgets/solar-estimator-pub')
+      .get('/api/v1/public/widgets/printing-quote-pub')
       .expect(200);
 
     expect(publicRes.headers['content-security-policy']).toContain(
       'https://shop.lahoresolar.pk',
     );
-    expect(publicRes.body.slug).toBe('solar-estimator-pub');
+    expect(publicRes.body.slug).toBe('printing-quote-pub');
     expect(publicRes.body.versionNumber).toBe(1);
     expect(publicRes.body.isPreview).toBe(false);
     expect(publicRes.body).not.toHaveProperty('workspaceId');
@@ -218,7 +230,7 @@ describe('BE-09 Review, approval, publishing, distribution, and FR-17 client app
       .expect(200);
 
     await request(app.getHttpServer())
-      .get('/api/v1/public/widgets/solar-estimator-pub')
+      .get('/api/v1/public/widgets/printing-quote-pub')
       .expect(404);
   });
 
